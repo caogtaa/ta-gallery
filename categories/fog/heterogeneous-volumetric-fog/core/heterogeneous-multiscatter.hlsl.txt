@@ -1,0 +1,52 @@
+/*
+ * Technique: Heterogeneous Volumetric Fog - Multi-Scattering Octaves Core Reference (HLSL)
+ * Status: External-only architectural reference (paired with Sparse Volume Textures / OpenVDB).
+ *
+ * Implements Wrenninge (2013) / Frostbite multi-scattering octave approximation:
+ *   Instead of expensive Monte Carlo path tracing inside dense smoke/clouds, sum N octaves
+ *   with progressively lower extinction (b^n), lower luminance (a^n), and more isotropic phase (c^n).
+ */
+
+static const float PI = 3.14159265359;
+
+float HenyeyGreenstein(float cosTheta, float g)
+{
+    float g2 = g * g;
+    float denom = max(1.0 + g2 - 2.0 * g * cosTheta, 1e-4);
+    return (1.0 - g2) / (4.0 * PI * pow(denom, 1.5));
+}
+
+// Evaluates multi-scattered directional in-scattering from precomputed optical depth toward light (sunOpticalDepth)
+float3 EvaluateMultiScatteringOctaves(
+    float3 sunRadiance,
+    float3 scatteringAlbedo,
+    float  sunOpticalDepth,
+    float  cosTheta,
+    float  anisotropyG,
+    int    octaveCount
+)
+{
+    // Empirical multi-scattering octave decay constants (Oz: The Great and Powerful / Frostbite)
+    const float luminanceDecay   = 0.5;  // a: energy decay per bounce
+    const float extinctionDecay  = 0.5;  // b: deeper light penetration on higher bounces
+    const float eccentricityDecay = 0.5; // c: phase becomes more isotropic per bounce
+
+    float a = 1.0;
+    float b = 1.0;
+    float c = 1.0;
+
+    float3 totalScatter = 0.0;
+    [unroll(4)]
+    for (int i = 0; i < octaveCount; ++i)
+    {
+        float phase = HenyeyGreenstein(cosTheta, anisotropyG * c);
+        float transmittance = exp(-sunOpticalDepth * b);
+        totalScatter += (a * phase * transmittance) * sunRadiance;
+
+        a *= luminanceDecay;
+        b *= extinctionDecay;
+        c *= eccentricityDecay;
+    }
+
+    return totalScatter * scatteringAlbedo;
+}

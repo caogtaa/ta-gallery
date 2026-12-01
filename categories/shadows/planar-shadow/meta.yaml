@@ -1,0 +1,79 @@
+id: shadows/planar-shadow
+title: 平面投影阴影 (Planar Shadow)
+title_en: Planar Projection Shadow with Stencil Mask
+category: shadows
+order: 2
+tags: [ planar-shadow, stencil-mask, gles2, mobile-moba, sharp-silhouette ]
+summary: 将投射体顶点沿主光方向直接压扁投影至指定水平面，并借助 Stencil 缓冲防止半透明三角形重叠变黑，实现零 ShadowMap 的锐利剪影阴影。
+
+backend:
+  min_api: GLES2
+  webgl_support: webgl1
+  required_features:
+    - stencil_buffer
+    - alpha_blending
+  precision:
+    vertex_pos: highp
+    ray_projection: highp
+    fade_color: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "MOBA、ARPG、战棋及平坦关卡手游的黄金主力方案，在低中端机上表现远优于低分辨率 ShadowMap"
+  tbdr_notes: "无需额外 ShadowMap RenderTarget 与 Tile Resolve 带宽；仅增加一轮投射体的几何重绘与片元
+    Stencil Test（Stencil 常驻 Tile 内存，几乎零额外外部带宽），但需警惕高模角色重绘带来的顶点着色开销（推荐用 LOD
+    低模或简化代理模型投射）"
+  early_z_impact: none
+  overdraw_risk: medium
+
+cost_profile:
+  extra_passes: 1
+  render_targets: []
+  texture_taps_per_pixel: "0"
+  alu_level: very_low
+  bandwidth_level: low
+  memory_notes: "需确保主帧缓冲开启 D24S8 深度模板缓冲（多数引擎默认已开启）"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/planar-shadow.frag.glsl
+    work_registers: 19
+    uniform_registers: 2
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.03
+      load_store: 0
+      texture: 0
+      varying: 0.13
+      bound: varying
+    longest_path_cycles:
+      arithmetic: 0.06
+      load_store: 0
+      texture: 0
+      varying: 0.13
+      bound: varying
+
+tradeoffs:
+  gains: "轮廓无限锐利（彻底无 ShadowMap 分辨率锯齿）、零额外 RT 带宽、极佳的 GLES 2.0 兼容性、完美规避 Shadow Acne
+    与 Peter Panning"
+  sacrifices: "只能投射到已知单一平面（y = h），在斜坡、台阶或高低建筑上会穿模/悬空；无法产生任何物体自阴影；角色顶点数翻倍（除非单独挂低模代理）"
+  best_for: "平坦主战场（MOBA/RTS/俯视角 ARPG）、登录展示界面、低端机高质量主角阴影"
+  avoid_when: "大起伏野外地形、多层立体关卡、需要建筑/角色精细自阴影的场景"
+  fallback_to: shadows/blob-shadow
+  upgrade_to: shadows/pcf-shadow
+
+porting_hazards:
+  - stencil_op_mapping
+  - alpha_blend_overdraw
+  - ground_plane_z_fighting_offset
+  - flattened_mesh_winding_cull_off
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: shadow-gym
+  entry: ./demo.ts
+  external_repos: []

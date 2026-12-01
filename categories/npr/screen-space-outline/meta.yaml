@@ -1,0 +1,98 @@
+id: npr/screen-space-outline
+title: 屏幕空间深度/法线描边 (Screen-Space Outline)
+title_en: Screen-Space Depth & Normal Edge Detection (Roberts Cross)
+category: npr
+order: 6
+tags:
+  [
+    outline,
+    screen-space,
+    roberts-cross,
+    sobel,
+    post-process,
+    crease-lines,
+    gles3
+  ]
+summary: 通过后处理读取全屏深度缓冲与视空间法线缓冲，使用 Roberts Cross 算子与掠射角阈值校正，一次勾勒全场景外轮廓、建筑内部折痕与服装硬边。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - depth_texture
+    - multiple_render_targets_or_normal_pass
+  precision:
+    depth_linearize: highp
+    normal_gradient: mediump
+    ink_blend: mediump
+
+mobile:
+  suitability: conditional
+  tier_guidance: "中高端移动设备谨慎可用（需权衡全屏 Depth + Normal RT 读写带宽与后处理
+    Fill-Rate）；低端机角色描边请退回 Inverted Hull"
+  tbdr_notes: "要求输出全屏视空间法线图与可读深度图，并在全屏后处理执行 4~9 次邻域采样（每像素约 8~10 taps），在 TBDR
+    架构下带来显著帧缓冲外部带宽（~15~25 MB/帧）"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 2
+  render_targets:
+    - name: scene_color_plus_depth
+      scale: full
+      format: RGBA8_plus_D24
+      bytes_per_pixel: 8
+    - name: view_normal_matid_rt
+      scale: full
+      format: RGBA8
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: "9 (1 SceneColor + 4 Depth + 4 ViewNormal Roberts Cross)"
+  alu_level: medium
+  bandwidth_level: high
+  memory_notes: "开销完全与屏幕像素数成正比，与场景几何顶点数彻底解耦；在复杂高模建筑场景下反而可能比全场景 Inverted Hull 更省顶点算力"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/screen-outline.frag.glsl
+    work_registers: 32
+    uniform_registers: 48
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.99
+      load_store: 0
+      texture: 2.25
+      varying: 0.25
+      bound: texture
+    longest_path_cycles:
+      arithmetic: 1.24
+      load_store: 0
+      texture: 2.25
+      varying: 0.25
+      bound: texture
+
+tradeoffs:
+  gains: "与模型顶点数完全解耦；无需离线烘焙平滑法线；不仅勾外轮廓，还能精准画出建筑台阶折痕、木箱接缝与服装内部硬边（《无主之地》《Hi-Fi
+    Rush》标志性手感）"
+  sacrifices: "新增全屏 Normal+Depth 带宽与后处理
+    Pass；远景碎面或低精度深度处易出现线条噪点与时间闪烁（Shimmering）；难以像 Inverted Hull
+    那样用顶点色精细弱化角色脸部/鼻梁线条"
+  best_for: "全场景漫画/插画风建筑与关卡、硬表面机械与写实折痕勾线、支持 G-Buffer 现成 Normal+Depth 的延迟管线"
+  avoid_when: "追求极致干净柔和的二次元人脸特写（容易把五官法线折痕画脏），或极低带宽的入门移动机"
+  fallback_to: npr/inverted-hull-outline
+  upgrade_to: npr/stylized-multibuffer-pipeline
+
+porting_hazards:
+  - reversed_z_depth_linearization
+  - grazing_angle_depth_threshold_modulation
+  - normal_encoding_range_01_vs_signed
+  - urp_depth_normals_prepass_input
+  - linear_vs_srgb_fog_blend
+
+demo:
+  mode: webgl2
+  scene: npr-stage
+  entry: ./demo.ts
+  external_repos: []

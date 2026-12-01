@@ -1,0 +1,81 @@
+id: fog/heterogeneous-volumetric-fog
+title: 异质多散射体积雾 (Heterogeneous Multi-Scatter Volumes)
+title_en: Heterogeneous Sparse Voxel & Multi-Scattering Volumetric Fog
+category: fog
+order: 5
+tags: [volumetric-fog, heterogeneous-volumes, openvdb, multi-scattering, temporal-reprojection, next-gen, engine-only]
+summary: 基于稀疏 3D 体素（Sparse Voxel Tree / OpenVDB）、Beer-Powder 多重散射近似与自阴影透射率缓存，驱动局部浓烟、火焰与云雾无缝耦合的高端体积管线。
+
+backend:
+  min_api: WebGPU_Vulkan_Metal
+  webgl_support: none
+  required_features:
+    - compute_shader
+    - sparse_3d_texture_or_svt
+    - temporal_reprojection_3d
+    - async_compute_recommended
+    - deep_opacity_or_transmittance_map
+  precision:
+    world_ray: highp
+    svt_addressing: highp
+    multi_scatter_radiance: mediump
+
+mobile:
+  suitability: avoid
+  tier_guidance: "不适用于移动端（稀疏 3D 体素内存占用、每帧自阴影透射率构建与多级 Compute 步进远超移动 GPU 功耗墙）；面向 PC / PS5 / Xbox Series 次世代渲染"
+  tbdr_notes: "高度依赖大容量 3D 体素纹理流送、多重散射双步进（光线方向自阴影 + 视线方向积分）及跨帧时域重投影，带宽与 ALU 均远超移动端预算"
+  early_z_impact: none
+  overdraw_risk: high
+
+cost_profile:
+  extra_passes: 6
+  render_targets:
+    - name: sparse_volume_density_vdb
+      scale: sparse_brick_pool_3d
+      format: R8_or_RGBA16F
+      bytes_per_pixel: 4
+    - name: transmittance_self_shadow_map
+      scale: fixed_512x512x32
+      format: R16F
+      bytes_per_pixel: 2
+    - name: temporal_volumetric_history
+      scale: half_res_or_froxel_160x90x128
+      format: RGBA16F
+      bytes_per_pixel: 8
+  texture_taps_per_pixel: "24~96 (稀疏页表查址 + 视线/自阴影双步进 + 历史帧重投影)"
+  alu_level: very_high
+  bandwidth_level: very_high
+  memory_notes: "典型 VDB 动画序列 + 透射率缓存 + 时域历史帧占 64~256 MB 显存，常与 Async Compute 异步重叠以隐藏 GPU 耗时"
+
+static_analysis:
+  malioc: null
+
+tradeoffs:
+  gains: "支持任意 3D 流体模拟/OpenVDB 局部浓烟与爆炸体积、真实体积自阴影（Self-Shadowing）以及厚雾内部的柔和多重散射（银边/粉状通透感），电影级写实质感"
+  sacrifices: "极高的资产流送与显存压力、极其复杂的稀疏体素寻址与阴影缓存管线、镜头快速运动或动态烟雾剧烈变化时易出现时域重投影拖影（Ghosting）"
+  best_for: "次世代 3A 过场/Boss 战局部流体烟雾、高精细体积云与全局 Froxel 雾耦合（如 UE5 Heterogeneous Volumes / Unity HDRP Local Volumetric Fog）"
+  avoid_when: "移动端/Web 端项目、常规全局大气雾需求、缺乏离线流体资产管线（Houdini/EmberGen VDB）的中小团队"
+  fallback_to: fog/froxel-volumetric-fog
+  upgrade_to: null
+
+porting_hazards:
+  - sparse_voxel_tree_indirection
+  - multi_scattering_octave_energy_balance
+  - temporal_froxel_reprojection_ghosting
+  - reversed_z_depth_linearization
+  - compute_shader_3d_uav_barriers
+
+demo:
+  mode: external-only
+  scene: fog-valley
+  entry: null
+  preview_note: "异质多散射体积雾强依赖 OpenVDB/Sparse Volume Texture 流送、自阴影透射率体积烘焙、多重散射八度近似与时域 3D 重投影，无法在轻量浏览器库内托管动辄数十 MB 的 3D 流体资产。主库保留完整架构规约、多散射核心 HLSL 与外部引擎工程入口。"
+  external_repos:
+    - engine: Unreal Engine 5
+      title: UE5 Heterogeneous Volumes & Sparse Volume Textures
+      url: https://dev.epicgames.com/documentation/en-us/unreal-engine/heterogeneous-volumes-in-unreal-engine
+      notes: 支持 OpenVDB 稀疏体积导入、自阴影光栅化、Beer-Powder 多重散射与全局体积雾耦合的工业级标杆实现
+    - engine: Unity HDRP / URP
+      title: Unity HDRP Local Volumetric Fog & Volumetric Clouds (SIGGRAPH / Official Docs)
+      url: https://docs.unity3d.com/Packages/com.unity.render-pipelines.high-definition@latest/index.html?subfolder=/manual/Volumetric-Fog.html
+      notes: 基于 3D Density Mask 与 Froxel 时域重投影的局部异质体积雾参考架构

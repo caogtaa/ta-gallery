@@ -1,0 +1,1002 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-01T14:59:01.326Z",
+  "porting_guides": [
+    {
+      "id": "_conventions",
+      "title": "跨引擎图形学底层约定对照表",
+      "path": "porting-guides/_conventions.md"
+    },
+    {
+      "id": "threejs-to-unity-urp",
+      "title": "Three.js (WebGL2 GLSL 300 es) → Unity URP 移植手册",
+      "path": "porting-guides/threejs-to-unity-urp.md"
+    }
+  ],
+  "categories": [
+    {
+      "id": "fog",
+      "title": "雾效渲染",
+      "title_en": "Fog & Atmospheric Scattering",
+      "decision_guide": [
+        {
+          "scenario": "极低端机 / 休闲小游戏 / 仅需隐藏远裁切面",
+          "recommended_id": "fog/distance-exp-fog",
+          "reason": "前向着色器内零 Pass 零采样完成，ALU 成本近乎为零，完美兼容 GLES 2.0"
+        },
+        {
+          "scenario": "手游开放世界 / MMORPG / 风格化大场景（GLES 2.0 / 3.0 主力）",
+          "recommended_id": "fog/analytical-height-fog",
+          "reason": "解析积分无步进循环，兼具峡谷分层层次感与太阳前向散射氛围，且零额外 RT 带宽"
+        },
+        {
+          "scenario": "PC / 展台近景局部光柱、无需维护 3D 体素管线的快速体积光",
+          "recommended_id": "fog/raymarched-volumetric-fog",
+          "reason": "像素级精准边界无薄墙体素漏光，但每像素高频步进采样在移动端代价过高"
+        },
+        {
+          "scenario": "现代 PC / 主机 / 旗舰机全场景统一体积雾（多光源 + 低全屏成本）",
+          "recommended_id": "fog/froxel-volumetric-fog",
+          "reason": "将步进与光照解耦到低分辨率 3D 视锥网格，全屏合成仅 O(1) 采样，是 3A 工业标配"
+        },
+        {
+          "scenario": "次世代局部异质烟雾、3D 流体/VDB 驱动体积与多散射云雾耦合",
+          "recommended_id": "fog/heterogeneous-volumetric-fog",
+          "reason": "需 Compute/稀疏体素与时域重投影，属于重管线引擎特性，适合 PC/主机高端管线"
+        }
+      ]
+    },
+    {
+      "id": "npr",
+      "title": "风格化渲染 (NPR)",
+      "title_en": "Non-Photorealistic Rendering",
+      "decision_guide": [
+        {
+          "scenario": "极限低端机 / 陶瓷玉石特质材质 / 无需响应动态太阳光",
+          "recommended_id": "npr/matcap-stylized",
+          "reason": "单次视空间法线贴图采样即可伪造复杂打光质感，ALU 极致低廉但光向固定"
+        },
+        {
+          "scenario": "跨端卡通/开放世界场景与角色基础风格化着色（GLES 2.0+）",
+          "recommended_id": "npr/cel-toon-ramp",
+          "reason": "零额外 Pass，通过多阶色带 + 冷暖阴影色偏 + 硬边高光建立清晰明暗层次"
+        },
+        {
+          "scenario": "二次元/格斗/动作游戏角色主力外轮廓描边（《原神》《罪恶装备》路线）",
+          "recommended_id": "npr/inverted-hull-outline",
+          "reason": "配合平滑法线消除硬边裂口，线条贴合最稳无闪烁且可控部位粗细，但顶点量翻倍"
+        },
+        {
+          "scenario": "漫画/版画/蜘蛛宇宙风格化表现（暗部排线或 Ben-Day 网点）",
+          "recommended_id": "npr/hatching-halftone",
+          "reason": "极强印刷/手绘辨识度且零额外 RT，需在世界三平面映射与屏幕空间纱窗效应间取舍"
+        },
+        {
+          "scenario": "现代二次元精细角色（等宽锐利边缘光 + 头发天使环 + 柔和面部光影）",
+          "recommended_id": "npr/anime-character-npr",
+          "reason": "用屏幕深度偏移解决传统 Fresnel 边缘光在平坦表面糊成一片的痛点"
+        },
+        {
+          "scenario": "全场景手绘建筑折痕与外轮廓统一勾线（《无主之地》《Hi-Fi Rush》路线）",
+          "recommended_id": "npr/screen-space-outline",
+          "reason": "与顶点数解耦并能勾勒建筑内部折痕与服装褶皱，代价是 Depth+Normal 全屏带宽与远景闪烁风险"
+        },
+        {
+          "scenario": "PC 端浓郁油画 / 水彩绘本风或过场特写镜头",
+          "recommended_id": "npr/kuwahara-painterly",
+          "reason": "各向异性结构张量驱动色块笔触极富艺术感染力，但高采样成本与小人脸糊化不适合常规手游"
+        },
+        {
+          "scenario": "次世代 3A 定制风格化管线（消除油画闪烁与逐物体 Material ID 差异化处理）",
+          "recommended_id": "npr/stylized-multibuffer-pipeline",
+          "reason": "需多 G-Buffer 与光流重投影笔触管线，属于重管线引擎级方案"
+        }
+      ]
+    },
+    {
+      "id": "shadows",
+      "title": "阴影渲染",
+      "title_en": "Shadow Rendering",
+      "decision_guide": [
+        {
+          "scenario": "极限低端机 / 休闲小游戏 / 大量杂兵脚底定位",
+          "recommended_id": "shadows/blob-shadow",
+          "reason": "零 RenderTarget 切换与零深度采样，仅用单个径向衰减贴片建立空间落地感"
+        },
+        {
+          "scenario": "MOBA / ARPG / 俯视角平坦战场主角与单位阴影（GLES 2.0/3.0）",
+          "recommended_id": "shadows/planar-shadow",
+          "reason": "无 ShadowMap 分辨率锯齿与额外 RT 带宽，配合 Stencil 防叠黑即可获得锐利剪影"
+        },
+        {
+          "scenario": "通用 3D 地形、起伏场景与中高端移动端主光源实时阴影",
+          "recommended_id": "shadows/pcf-shadow",
+          "reason": "正确支持任意接收面与自阴影，使用旋转 Vogel Disk 4~9 tap 即可在移动端平衡柔度与成本"
+        },
+        {
+          "scenario": "PC / 主机端或旗舰机近景展示界面，需要真实“近实远虚”软阴影",
+          "recommended_id": "shadows/pcss-shadow",
+          "reason": "通过 Blocker Search 实现接触硬化与自然半影，但片元采样代价过高不适合常规手游场景"
+        },
+        {
+          "scenario": "次世代开放世界 / 大量动态光源与超高精细几何（UE5 等现代管线）",
+          "recommended_id": "shadows/virtual-shadow-maps",
+          "reason": "按需分页提供等效 16K 精度并消除 CSM 级联接缝，但强依赖现代 GPU Compute/虚拟纹理管线"
+        }
+      ]
+    }
+  ],
+  "techniques": [
+    {
+      "id": "fog/distance-exp-fog",
+      "title": "距离指数雾 (Distance / Exp² Fog)",
+      "title_en": "Distance Linear & Exponential Squared Fog",
+      "category": "fog",
+      "tags": [
+        "distance-fog",
+        "exp2",
+        "gles2",
+        "mobile-low-end",
+        "zero-rt",
+        "forward-inline"
+      ],
+      "min_api": "GLES2",
+      "webgl_support": "webgl1",
+      "required_features": [
+        "basic_fragment_alu"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 0,
+      "texture_taps": "0",
+      "alu_level": "very_low",
+      "bandwidth_level": "very_low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma/varying",
+      "gains": "零额外 Pass、零 RT 显存带宽、极低 ALU 成本（几条指令）、完美支持半透明物体与 GLES 2.0 全硬件兼容",
+      "sacrifices": "完全没有海拔高度分层（山顶与谷底同距同雾，容易把远山轮廓整体洗白）；无太阳遮挡光柱（体积阴影）；场景中所有材质 Shader 均需内联同一段雾函数",
+      "fallback_to": null,
+      "upgrade_to": "fog/analytical-height-fog",
+      "porting_hazards": [
+        "forward_shader_injection_consistency",
+        "linear_vs_srgb_fog_blend",
+        "view_z_vs_euclidean_distance",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/fog/distance-exp-fog/meta.yaml",
+        "spec": "categories/fog/distance-exp-fog/spec.md",
+        "core_files": [
+          "categories/fog/distance-exp-fog/core/distance-fog.frag.glsl",
+          "categories/fog/distance-exp-fog/core/distance-fog.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "fog/analytical-height-fog",
+      "title": "解析指数高度雾 (Analytical Height Fog)",
+      "title_en": "Exponential Height Fog (Closed-Form Ray Integral)",
+      "category": "fog",
+      "tags": [
+        "height-fog",
+        "analytical-integral",
+        "gles2",
+        "mobile-open-world",
+        "zero-rt",
+        "mie-inscatter"
+      ],
+      "min_api": "GLES2",
+      "webgl_support": "webgl1",
+      "required_features": [
+        "basic_fragment_alu"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 0,
+      "texture_taps": "0 (前向内联) 或 1 (全屏深度后处理)",
+      "alu_level": "low",
+      "bandwidth_level": "very_low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "gains": "严格物理一致的垂直海拔分层（低洼聚雾、高山透亮）、零步进条带/噪点、零额外 RT 带宽、支持与相机高度动态联动及方向性太阳辉光",
+      "sacrifices": "密度场只能随单一高度轴变化（无法表现局部团雾）；无法对建筑/山体做体积光遮挡（阳光散射会穿透实心拱门，无真实丁达尔光柱）",
+      "fallback_to": "fog/distance-exp-fog",
+      "upgrade_to": "fog/raymarched-volumetric-fog",
+      "porting_hazards": [
+        "height_fog_horizon_singularity_nan",
+        "exp_overflow_clamping",
+        "forward_shader_injection_consistency",
+        "linear_vs_srgb_fog_blend",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/fog/analytical-height-fog/meta.yaml",
+        "spec": "categories/fog/analytical-height-fog/spec.md",
+        "core_files": [
+          "categories/fog/analytical-height-fog/core/height-fog.frag.glsl",
+          "categories/fog/analytical-height-fog/core/height-fog.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "fog/raymarched-volumetric-fog",
+      "title": "屏幕空间阴影步进体积雾 (Raymarched Volumetric Fog)",
+      "title_en": "Screen-Space Depth & ShadowMap Volumetric Raymarching",
+      "category": "fog",
+      "tags": [
+        "volumetric-fog",
+        "raymarching",
+        "god-rays",
+        "henyey-greenstein",
+        "shadow-map",
+        "gles3"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "depth_texture",
+        "float_render_target",
+        "dynamic_loop_branching"
+      ],
+      "mobile_suitability": "avoid",
+      "extra_passes": 2,
+      "texture_taps": "18~66 (Scene Color/Depth + 16~64 步 ShadowMap 采样)",
+      "alu_level": "very_high",
+      "bandwidth_level": "very_high",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma (dynamic-loop/iter)",
+      "gains": "像素级精准的体积阴影边界（薄墙/细柱绝无体素漏光）、实现直观且无需维护 3D 体素网格或重投影管线、可直接呈现戏剧化的丁达尔光柱",
+      "sacrifices": "片元采样数随屏幕分辨率与步数乘积爆炸；低步数下出现严重步进分层条带或高频抖动噪点（需配合 IGN/蓝噪声 + TAA 或双边降噪）；多光源扩展性极差",
+      "fallback_to": "fog/analytical-height-fog",
+      "upgrade_to": "fog/froxel-volumetric-fog",
+      "porting_hazards": [
+        "reversed_z_depth_reconstruction",
+        "reversed_z_depth_comparison",
+        "half_res_bilateral_upsample_halos",
+        "raymarch_jitter_banding",
+        "linear_vs_srgb_fog_blend",
+        "urp_render_graph_depth_copy"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/fog/raymarched-volumetric-fog/meta.yaml",
+        "spec": "categories/fog/raymarched-volumetric-fog/spec.md",
+        "core_files": [
+          "categories/fog/raymarched-volumetric-fog/core/depth-pass.frag.glsl",
+          "categories/fog/raymarched-volumetric-fog/core/depth-pass.vert.glsl",
+          "categories/fog/raymarched-volumetric-fog/core/volumetric-raymarch.frag.glsl",
+          "categories/fog/raymarched-volumetric-fog/core/volumetric-raymarch.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "fog/froxel-volumetric-fog",
+      "title": "视锥体素体积雾 (Froxel Volumetric Fog)",
+      "title_en": "Frustum-Aligned Voxel (Froxel) Volumetric Fog",
+      "category": "fog",
+      "tags": [
+        "volumetric-fog",
+        "froxel",
+        "3d-texture",
+        "compute-shader",
+        "frostbite",
+        "god-rays",
+        "next-gen"
+      ],
+      "min_api": "GLES3.1_Compute",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "depth_texture",
+        "float_render_target",
+        "3d_texture_or_tiled_atlas",
+        "compute_shader_recommended"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 4,
+      "texture_taps": "2~4 (全屏合成仅 Scene Color/Depth + O(1) 体积三线性采样)",
+      "alu_level": "medium",
+      "bandwidth_level": "medium",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "texture",
+      "gains": "全屏合成阶段复杂度降至 O(1)（与分辨率和步数解耦）；天然支持半透明物体与多局部光源注入；无全屏步进颗粒噪点，画面顺滑稳定",
+      "sacrifices": "体素网格分辨率有限，在薄墙、细柱与锐利阴影边缘易产生“体素锯齿/漏光（Light Leaking）”；管线复杂度高于屏幕步进（需指数切片映射、防跨片采样与生产环境时域重投影 TAA）",
+      "fallback_to": "fog/raymarched-volumetric-fog",
+      "upgrade_to": "fog/heterogeneous-volumetric-fog",
+      "porting_hazards": [
+        "reversed_z_depth_linearization",
+        "reversed_z_depth_reconstruction",
+        "reversed_z_depth_comparison",
+        "linear_vs_srgb_fog_blend",
+        "urp_main_light_shadow_cascade_api",
+        "froxel_exponential_slice_mapping",
+        "froxel_thin_wall_light_leaking",
+        "compute_shader_3d_uav_barriers",
+        "urp_render_graph_compute_pass"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/fog/froxel-volumetric-fog/meta.yaml",
+        "spec": "categories/fog/froxel-volumetric-fog/spec.md",
+        "core_files": [
+          "categories/fog/froxel-volumetric-fog/core/depth-pass.frag.glsl",
+          "categories/fog/froxel-volumetric-fog/core/depth-pass.vert.glsl",
+          "categories/fog/froxel-volumetric-fog/core/froxel-accumulate.frag.glsl",
+          "categories/fog/froxel-volumetric-fog/core/froxel-apply.frag.glsl",
+          "categories/fog/froxel-volumetric-fog/core/froxel-compute.wgsl",
+          "categories/fog/froxel-volumetric-fog/core/froxel-inject.frag.glsl",
+          "categories/fog/froxel-volumetric-fog/core/fullscreen.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "fog/heterogeneous-volumetric-fog",
+      "title": "异质多散射体积雾 (Heterogeneous Multi-Scatter Volumes)",
+      "title_en": "Heterogeneous Sparse Voxel & Multi-Scattering Volumetric Fog",
+      "category": "fog",
+      "tags": [
+        "volumetric-fog",
+        "heterogeneous-volumes",
+        "openvdb",
+        "multi-scattering",
+        "temporal-reprojection",
+        "next-gen",
+        "engine-only"
+      ],
+      "min_api": "WebGPU_Vulkan_Metal",
+      "webgl_support": "none",
+      "required_features": [
+        "compute_shader",
+        "sparse_3d_texture_or_svt",
+        "temporal_reprojection_3d",
+        "async_compute_recommended",
+        "deep_opacity_or_transmittance_map"
+      ],
+      "mobile_suitability": "avoid",
+      "extra_passes": 6,
+      "texture_taps": "24~96 (稀疏页表查址 + 视线/自阴影双步进 + 历史帧重投影)",
+      "alu_level": "very_high",
+      "bandwidth_level": "very_high",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "gains": "支持任意 3D 流体模拟/OpenVDB 局部浓烟与爆炸体积、真实体积自阴影（Self-Shadowing）以及厚雾内部的柔和多重散射（银边/粉状通透感），电影级写实质感",
+      "sacrifices": "极高的资产流送与显存压力、极其复杂的稀疏体素寻址与阴影缓存管线、镜头快速运动或动态烟雾剧烈变化时易出现时域重投影拖影（Ghosting）",
+      "fallback_to": "fog/froxel-volumetric-fog",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "sparse_voxel_tree_indirection",
+        "multi_scattering_octave_energy_balance",
+        "temporal_froxel_reprojection_ghosting",
+        "reversed_z_depth_linearization",
+        "compute_shader_3d_uav_barriers"
+      ],
+      "demo_mode": "external-only",
+      "paths": {
+        "meta": "categories/fog/heterogeneous-volumetric-fog/meta.yaml",
+        "spec": "categories/fog/heterogeneous-volumetric-fog/spec.md",
+        "core_files": [
+          "categories/fog/heterogeneous-volumetric-fog/core/heterogeneous-multiscatter.hlsl.txt"
+        ]
+      }
+    },
+    {
+      "id": "npr/matcap-stylized",
+      "title": "MatCap 材质捕获渲染 (Stylized MatCap)",
+      "title_en": "Material Capture (View-Space Spherical Lighting)",
+      "category": "npr",
+      "tags": [
+        "matcap",
+        "view-space-normal",
+        "gles2",
+        "mobile-low-end",
+        "zero-lighting-loop",
+        "sculpt"
+      ],
+      "min_api": "GLES2",
+      "webgl_support": "webgl1",
+      "required_features": [
+        "basic_texture_sampling"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 0,
+      "texture_taps": "1 (MatCap 球图) + 可选 1 (Albedo 漫反射)",
+      "alu_level": "very_low",
+      "bandwidth_level": "very_low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "gains": "仅需 1 次采样即可伪造极其复杂的三点布光、各向异性金属、次表面玉石或绘本手绘质感；对低端机与美术所见即所得极其友好",
+      "sacrifices": "完全丧失动态场景光照方向响应（拖动主光方位角/仰角时材质明暗纹丝不动）；大面积平坦地面/墙面因法线单一会整片变成同一种颜色，无法接收实时投射阴影",
+      "fallback_to": null,
+      "upgrade_to": "npr/cel-toon-ramp",
+      "porting_hazards": [
+        "view_space_normal_orthographic_vs_perspective",
+        "matcap_flat_surface_artifact",
+        "linear_vs_srgb_matcap_encoding",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/npr/matcap-stylized/meta.yaml",
+        "spec": "categories/npr/matcap-stylized/spec.md",
+        "core_files": [
+          "categories/npr/matcap-stylized/core/matcap.frag.glsl",
+          "categories/npr/matcap-stylized/core/matcap.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "npr/cel-toon-ramp",
+      "title": "赛璐璐卡通色阶光照 (Cel / Toon Ramp)",
+      "title_en": "Cel / Toon Ramp Shading with Hue-Shifted Shadows",
+      "category": "npr",
+      "tags": [
+        "cel-shading",
+        "toon-ramp",
+        "gles2",
+        "mobile-standard",
+        "fresnel-rim",
+        "stylized-lighting"
+      ],
+      "min_api": "GLES2",
+      "webgl_support": "webgl1",
+      "required_features": [
+        "basic_fragment_alu"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 0,
+      "texture_taps": "0 (解析多阶 smoothstep) 或 1 (1D Ramp LUT)",
+      "alu_level": "low",
+      "bandwidth_level": "very_low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "gains": "完美响应实时主光方向、通过阴影冷暖色偏告别发灰脏暗部、零额外 Pass 与极佳的移动端性能",
+      "sacrifices": "缺少外轮廓描边时模型轮廓偏软、3D 多边形感较强；传统 Fresnel 边缘光在平坦表面（如胸甲/箱子）容易大面积糊亮一片",
+      "fallback_to": "npr/matcap-stylized",
+      "upgrade_to": "npr/inverted-hull-outline",
+      "porting_hazards": [
+        "half_lambert_shadow_terminator_aliasing",
+        "fresnel_rim_flat_surface_blowout",
+        "linear_vs_srgb_ramp_lut_sampling",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/npr/cel-toon-ramp/meta.yaml",
+        "spec": "categories/npr/cel-toon-ramp/spec.md",
+        "core_files": [
+          "categories/npr/cel-toon-ramp/core/cel-toon.frag.glsl",
+          "categories/npr/cel-toon-ramp/core/cel-toon.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "npr/inverted-hull-outline",
+      "title": "背面外扩平滑法线描边 (Inverted Hull Outline)",
+      "title_en": "Inverted Hull Backface Extrusion Outline with Smooth Normals",
+      "category": "npr",
+      "tags": [
+        "outline",
+        "inverted-hull",
+        "smooth-normal",
+        "gles2",
+        "mobile-anime",
+        "backface-extrusion"
+      ],
+      "min_api": "GLES2",
+      "webgl_support": "webgl1",
+      "required_features": [
+        "front_face_culling",
+        "vertex_attribute_smooth_normal"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 1,
+      "texture_taps": "0 (描边 Pass 零纹理采样)",
+      "alu_level": "low",
+      "bandwidth_level": "low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_sfu",
+      "gains": "线条与角色几何贴合最稳（零时间闪烁）、零额外 RT 显存带宽、支持按顶点色精准控粗细（如减弱脸部/鼻子线宽、加粗外轮廓）、完全兼容 GLES 2.0",
+      "sacrifices": "描边物体的顶点着色与蒙皮量翻倍；硬边几何（如立方体/硬装甲）必须离线烘焙平滑法线否则转角开裂；无法勾勒物体内部的凹陷折痕或建筑墙面纹理线条",
+      "fallback_to": "npr/cel-toon-ramp",
+      "upgrade_to": "npr/screen-space-outline",
+      "porting_hazards": [
+        "smooth_normal_tangent_space_encoding",
+        "skinned_mesh_scale_extrusion_space",
+        "distance_adaptive_outline_clamp",
+        "urp_custom_lightmode_render_objects",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/npr/inverted-hull-outline/meta.yaml",
+        "spec": "categories/npr/inverted-hull-outline/spec.md",
+        "core_files": [
+          "categories/npr/inverted-hull-outline/core/inverted-hull.frag.glsl",
+          "categories/npr/inverted-hull-outline/core/inverted-hull.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "npr/hatching-halftone",
+      "title": "手绘交叉排线与漫画网点 (Cross-Hatching & Halftone)",
+      "title_en": "Tonal Cross-Hatching & Ben-Day Halftone Shading",
+      "category": "npr",
+      "tags": [
+        "cross-hatching",
+        "halftone",
+        "ben-day-dots",
+        "spider-verse",
+        "comic",
+        "gles2",
+        "triplanar"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "screen_space_derivatives"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 0,
+      "texture_taps": "0 (程序化排线/网点) 或 1~2 (Tonal Art Map 纹理)",
+      "alu_level": "medium",
+      "bandwidth_level": "very_low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "gains": "极强的手绘素描/美漫印刷辨识度（《蜘蛛侠：平行宇宙》《战场女武神》路线），零额外 RT 带宽，对低模几何瑕疵有天然视觉掩盖能力",
+      "sacrifices": "面临经典的映射空间两难：屏幕空间映射画面最均匀但在相机/角色运动时出现明显“纱窗效应（Shower-Door Effect）”；世界/对象空间映射贴合几何但随远近缩放导致远景摩尔纹或笔触过密",
+      "fallback_to": "npr/cel-toon-ramp",
+      "upgrade_to": "npr/kuwahara-painterly",
+      "porting_hazards": [
+        "screen_space_shower_door_artifact",
+        "halftone_aliasing_fwidth_required",
+        "triplanar_skinned_mesh_swimming",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/npr/hatching-halftone/meta.yaml",
+        "spec": "categories/npr/hatching-halftone/spec.md",
+        "core_files": [
+          "categories/npr/hatching-halftone/core/hatching-halftone.frag.glsl",
+          "categories/npr/hatching-halftone/core/hatching-halftone.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "npr/anime-character-npr",
+      "title": "二次元角色增强渲染 (Anime Depth-Offset Rim & Ramp)",
+      "title_en": "Modern Anime Character NPR (Depth-Offset Crisp Rim & Hair Specular)",
+      "category": "npr",
+      "tags": [
+        "anime-npr",
+        "depth-rim-light",
+        "hair-angel-ring",
+        "genshin-style",
+        "gles3",
+        "character"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "depth_texture"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 1,
+      "texture_taps": "2 (Albedo + 1 次屏幕偏移 Depth 采样)",
+      "alu_level": "medium",
+      "bandwidth_level": "medium",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "gains": "边缘光呈刀刻般锐利且屏幕空间像素等宽（无论角色面片平坦或弯曲都不会大面积泛白）；配合头发天使环与面部柔化阴影达到现代商业二次元水准",
+      "sacrifices": "强依赖可读场景深度纹理（Depth Prepass / CopyDepth）；在极远视距或前景遮挡物后方，偏移采样可能误踩更近物体深度导致边缘光闪烁（需设定合理深度差阈值与上限）",
+      "fallback_to": "npr/cel-toon-ramp",
+      "upgrade_to": "npr/stylized-multibuffer-pipeline",
+      "porting_hazards": [
+        "reversed_z_depth_linearization",
+        "screen_space_rim_viewport_uv_flip",
+        "depth_rim_perspective_scale_clamp",
+        "srp_batcher_cbuffer",
+        "urp_render_graph_depth_copy"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/npr/anime-character-npr/meta.yaml",
+        "spec": "categories/npr/anime-character-npr/spec.md",
+        "core_files": [
+          "categories/npr/anime-character-npr/core/anime-npr.frag.glsl",
+          "categories/npr/anime-character-npr/core/anime-npr.vert.glsl",
+          "categories/npr/anime-character-npr/core/depth-prepass.frag.glsl",
+          "categories/npr/anime-character-npr/core/depth-prepass.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "npr/screen-space-outline",
+      "title": "屏幕空间深度/法线描边 (Screen-Space Outline)",
+      "title_en": "Screen-Space Depth & Normal Edge Detection (Roberts Cross)",
+      "category": "npr",
+      "tags": [
+        "outline",
+        "screen-space",
+        "roberts-cross",
+        "sobel",
+        "post-process",
+        "crease-lines",
+        "gles3"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "depth_texture",
+        "multiple_render_targets_or_normal_pass"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 2,
+      "texture_taps": "9 (1 SceneColor + 4 Depth + 4 ViewNormal Roberts Cross)",
+      "alu_level": "medium",
+      "bandwidth_level": "high",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "texture",
+      "gains": "与模型顶点数完全解耦；无需离线烘焙平滑法线；不仅勾外轮廓，还能精准画出建筑台阶折痕、木箱接缝与服装内部硬边（《无主之地》《Hi-Fi Rush》标志性手感）",
+      "sacrifices": "新增全屏 Normal+Depth 带宽与后处理 Pass；远景碎面或低精度深度处易出现线条噪点与时间闪烁（Shimmering）；难以像 Inverted Hull 那样用顶点色精细弱化角色脸部/鼻梁线条",
+      "fallback_to": "npr/inverted-hull-outline",
+      "upgrade_to": "npr/stylized-multibuffer-pipeline",
+      "porting_hazards": [
+        "reversed_z_depth_linearization",
+        "grazing_angle_depth_threshold_modulation",
+        "normal_encoding_range_01_vs_signed",
+        "urp_depth_normals_prepass_input",
+        "linear_vs_srgb_fog_blend"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/npr/screen-space-outline/meta.yaml",
+        "spec": "categories/npr/screen-space-outline/spec.md",
+        "core_files": [
+          "categories/npr/screen-space-outline/core/fullscreen.vert.glsl",
+          "categories/npr/screen-space-outline/core/normal-pass.frag.glsl",
+          "categories/npr/screen-space-outline/core/normal-pass.vert.glsl",
+          "categories/npr/screen-space-outline/core/screen-outline.frag.glsl"
+        ]
+      }
+    },
+    {
+      "id": "npr/kuwahara-painterly",
+      "title": "各向异性油画/水彩笔触 (Anisotropic Kuwahara)",
+      "title_en": "Anisotropic Kuwahara Oil & Watercolor Post-Process",
+      "category": "npr",
+      "tags": [
+        "kuwahara",
+        "painterly",
+        "oil-painting",
+        "watercolor",
+        "structure-tensor",
+        "post-process",
+        "gles3"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "dynamic_loop_branching",
+        "multiple_post_passes"
+      ],
+      "mobile_suitability": "avoid",
+      "extra_passes": 2,
+      "texture_taps": "49~169 (半径 3/5/7 对应 7×7 ~ 15×15 全屏滤波核)",
+      "alu_level": "very_high",
+      "bandwidth_level": "very_high",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "load_store (dynamic-loop/iter)",
+      "gains": "一键将任意 3D 场景与动画角色转化为极富表现力的油画/水彩色块笔触，边缘保持锐利而高频噪点被自然抹成笔触流向",
+      "sacrifices": "片元采样数随半径平方爆炸（极易触发移动端寄存器溢出）；大半径下远景小人物五官/细节容易被抹平糊成色块；无光流重投影时镜头转动可能伴随细微笔触闪烁",
+      "fallback_to": "npr/hatching-halftone",
+      "upgrade_to": "npr/stylized-multibuffer-pipeline",
+      "porting_hazards": [
+        "kuwahara_register_spilling_mobile",
+        "structure_tensor_smoothing_required",
+        "small_face_detail_smearing",
+        "temporal_flicker_without_optical_flow",
+        "linear_vs_srgb_fog_blend"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/npr/kuwahara-painterly/meta.yaml",
+        "spec": "categories/npr/kuwahara-painterly/spec.md",
+        "core_files": [
+          "categories/npr/kuwahara-painterly/core/anisotropic-kuwahara.frag.glsl",
+          "categories/npr/kuwahara-painterly/core/fullscreen.vert.glsl",
+          "categories/npr/kuwahara-painterly/core/structure-tensor.frag.glsl"
+        ]
+      }
+    },
+    {
+      "id": "npr/stylized-multibuffer-pipeline",
+      "title": "次世代多缓冲与光流笔触管线 (Stylized Multi-Buffer & Optical Flow)",
+      "title_en": "Next-Gen Multi-GBuffer & Temporally Coherent Brush-Stroke Pipeline",
+      "category": "npr",
+      "tags": [
+        "stylized-deferred",
+        "material-id",
+        "optical-flow",
+        "temporal-coherence",
+        "brush-splatting",
+        "next-gen",
+        "engine-only"
+      ],
+      "min_api": "WebGPU_Vulkan_Metal",
+      "webgl_support": "none",
+      "required_features": [
+        "compute_shader",
+        "multiple_render_targets_gbuffer",
+        "per_object_motion_vectors",
+        "indirect_draw"
+      ],
+      "mobile_suitability": "avoid",
+      "extra_passes": 6,
+      "texture_taps": "32~80 (多缓冲引导变半径滤波 + 双边时域重投影 + 笔触贴图阵列)",
+      "alu_level": "very_high",
+      "bandwidth_level": "very_high",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "gains": "彻底消除纯屏幕油画/水彩在相机和角色运动时的帧间闪烁与纱窗效应；通过 MaterialID 精准保护角色五官清晰度同时对远景/树木施以大笔触厚涂；可实现《双城之战》/3D 绘画般的艺术上限",
+      "sacrifices": "极高的自定义渲染管线改造成本（需修改引擎 G-Buffer 布局、接入蒙皮 Motion Vector、调试解遮挡空洞修复与笔触生命周期管理）",
+      "fallback_to": "npr/kuwahara-painterly",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "skinned_mesh_motion_vectors_required",
+        "disocclusion_hole_rejection_clamping",
+        "material_id_gbuffer_routing",
+        "compute_brush_splat_sorting_order",
+        "reversed_z_depth_linearization"
+      ],
+      "demo_mode": "external-only",
+      "paths": {
+        "meta": "categories/npr/stylized-multibuffer-pipeline/meta.yaml",
+        "spec": "categories/npr/stylized-multibuffer-pipeline/spec.md",
+        "core_files": [
+          "categories/npr/stylized-multibuffer-pipeline/core/temporal-brush-reproject.hlsl.txt"
+        ]
+      }
+    },
+    {
+      "id": "shadows/blob-shadow",
+      "title": "贴地圆斑阴影 (Blob Shadow)",
+      "title_en": "Blob Shadow (Analytical Ground Decal)",
+      "category": "shadows",
+      "tags": [
+        "fake-shadow",
+        "gles2",
+        "mobile-low-end",
+        "decal",
+        "zero-rt"
+      ],
+      "min_api": "GLES2",
+      "webgl_support": "webgl1",
+      "required_features": [
+        "alpha_blending"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 0,
+      "texture_taps": "0 (程序化径向衰减) 或 1 (预烘焙渐变贴图)",
+      "alu_level": "very_low",
+      "bandwidth_level": "very_low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "gains": "极致低廉的 CPU/GPU 与显存带宽开销、零 ShadowMap 锯齿、完美兼容 GLES 2.0 与任意老旧硬件",
+      "sacrifices": "完全丢失真实几何剪影（圆斑无法反映拱门/复杂轮廓）、无法随地形斜坡贴合（需投影贴花或网格贴地否则穿模）、无自阴影且不响应光照拉伸",
+      "fallback_to": null,
+      "upgrade_to": "shadows/planar-shadow",
+      "porting_hazards": [
+        "ground_plane_z_fighting_offset",
+        "alpha_blend_overdraw",
+        "height_attenuation_curve_tuning",
+        "non_flat_terrain_clipping"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/shadows/blob-shadow/meta.yaml",
+        "spec": "categories/shadows/blob-shadow/spec.md",
+        "core_files": [
+          "categories/shadows/blob-shadow/core/blob-shadow.frag.glsl",
+          "categories/shadows/blob-shadow/core/blob-shadow.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "shadows/planar-shadow",
+      "title": "平面投影阴影 (Planar Shadow)",
+      "title_en": "Planar Projection Shadow with Stencil Mask",
+      "category": "shadows",
+      "tags": [
+        "planar-shadow",
+        "stencil-mask",
+        "gles2",
+        "mobile-moba",
+        "sharp-silhouette"
+      ],
+      "min_api": "GLES2",
+      "webgl_support": "webgl1",
+      "required_features": [
+        "stencil_buffer",
+        "alpha_blending"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 1,
+      "texture_taps": "0",
+      "alu_level": "very_low",
+      "bandwidth_level": "low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "varying",
+      "gains": "轮廓无限锐利（彻底无 ShadowMap 分辨率锯齿）、零额外 RT 带宽、极佳的 GLES 2.0 兼容性、完美规避 Shadow Acne 与 Peter Panning",
+      "sacrifices": "只能投射到已知单一平面（y = h），在斜坡、台阶或高低建筑上会穿模/悬空；无法产生任何物体自阴影；角色顶点数翻倍（除非单独挂低模代理）",
+      "fallback_to": "shadows/blob-shadow",
+      "upgrade_to": "shadows/pcf-shadow",
+      "porting_hazards": [
+        "stencil_op_mapping",
+        "alpha_blend_overdraw",
+        "ground_plane_z_fighting_offset",
+        "flattened_mesh_winding_cull_off",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/shadows/planar-shadow/meta.yaml",
+        "spec": "categories/shadows/planar-shadow/spec.md",
+        "core_files": [
+          "categories/shadows/planar-shadow/core/planar-shadow.frag.glsl",
+          "categories/shadows/planar-shadow/core/planar-shadow.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "shadows/pcf-shadow",
+      "title": "百分比渐近过滤阴影 (PCF ShadowMap)",
+      "title_en": "Percentage-Closer Filtering Shadow Map",
+      "category": "shadows",
+      "tags": [
+        "shadow-map",
+        "pcf",
+        "vogel-disk",
+        "gles3",
+        "mobile-standard",
+        "self-shadow"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "depth_texture",
+        "screen_space_derivatives"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 1,
+      "texture_taps": "4 / 9 / 16 (可按画质档位配置)",
+      "alu_level": "medium",
+      "bandwidth_level": "medium",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "gains": "完美支持任意起伏地形、斜坡、台阶与复杂几何自阴影；软硬可控且硬件通用性高",
+      "sacrifices": "受限于 ShadowMap 纹素分辨率（低分辨率锯齿明显）；固定半径模糊导致近处不锐利、远处不够柔；对 Depth/Normal Bias 调校敏感（容易出现 Shadow Acne 或 Peter Panning）",
+      "fallback_to": "shadows/planar-shadow",
+      "upgrade_to": "shadows/pcss-shadow",
+      "porting_hazards": [
+        "reversed_z_depth_comparison",
+        "shadow_bias_handedness",
+        "shadow_texel_snapping",
+        "half_precision_depth_acne",
+        "srp_batcher_cbuffer",
+        "urp_main_light_shadow_cascade_api"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/shadows/pcf-shadow/meta.yaml",
+        "spec": "categories/shadows/pcf-shadow/spec.md",
+        "core_files": [
+          "categories/shadows/pcf-shadow/core/depth-pass.frag.glsl",
+          "categories/shadows/pcf-shadow/core/depth-pass.vert.glsl",
+          "categories/shadows/pcf-shadow/core/pcf-receive.frag.glsl",
+          "categories/shadows/pcf-shadow/core/pcf-receive.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "shadows/pcss-shadow",
+      "title": "百分比接近软阴影 (PCSS)",
+      "title_en": "Percentage-Closer Soft Shadows",
+      "category": "shadows",
+      "tags": [
+        "shadow-map",
+        "pcss",
+        "soft-shadow",
+        "contact-hardening",
+        "blocker-search",
+        "desktop"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "depth_texture",
+        "screen_space_derivatives",
+        "dynamic_loop_branching"
+      ],
+      "mobile_suitability": "avoid",
+      "extra_passes": 1,
+      "texture_taps": "20~56 (Blocker Search + Variable-Radius PCF)",
+      "alu_level": "very_high",
+      "bandwidth_level": "very_high",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "gains": "具备接近真实面光源的接触硬化（Contact Hardening）与随距离自然扩张的半影，物体接地感远超固定半径 PCF",
+      "sacrifices": "极高的片元纹理采样数、缓存未命中率与动态分支发散；低采样数下大半径半影噪点明显，通常需额外配合 TAA 或屏幕空间降噪 Pass",
+      "fallback_to": "shadows/pcf-shadow",
+      "upgrade_to": "shadows/virtual-shadow-maps",
+      "porting_hazards": [
+        "shadow_depth_raw_vs_compare_sampler",
+        "reversed_z_depth_comparison",
+        "shadow_bias_handedness",
+        "half_precision_depth_acne",
+        "screen_space_dither_banding",
+        "srp_batcher_cbuffer",
+        "urp_main_light_shadow_cascade_api"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/shadows/pcss-shadow/meta.yaml",
+        "spec": "categories/shadows/pcss-shadow/spec.md",
+        "core_files": [
+          "categories/shadows/pcss-shadow/core/depth-pass.frag.glsl",
+          "categories/shadows/pcss-shadow/core/depth-pass.vert.glsl",
+          "categories/shadows/pcss-shadow/core/pcss-receive.frag.glsl",
+          "categories/shadows/pcss-shadow/core/pcss-receive.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "shadows/virtual-shadow-maps",
+      "title": "虚拟阴影贴图 (Virtual Shadow Maps / VSM)",
+      "title_en": "Virtual Shadow Maps (Clipmap Paged Shadows)",
+      "category": "shadows",
+      "tags": [
+        "vsm",
+        "virtual-texture",
+        "clipmap",
+        "gpu-driven",
+        "next-gen",
+        "engine-only"
+      ],
+      "min_api": "DX12_MeshShader",
+      "webgl_support": "none",
+      "required_features": [
+        "compute_shader",
+        "atomic_uint_buffer",
+        "indirect_draw",
+        "texture_array_physical_pool",
+        "hi_z_culling"
+      ],
+      "mobile_suitability": "avoid",
+      "extra_passes": 5,
+      "texture_taps": "1 (页表间接寻址) + 1~16 (物理页内 SMRT/PCF)",
+      "alu_level": "high",
+      "bandwidth_level": "very_high",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "gains": "近乎像素级稳定的 16K 等效阴影精度、彻底消除传统 CSM 级联切换跳跃感、极少 Bias 调参、支持海量动态点/聚光源与静态页跨帧缓存",
+      "sacrifices": "极高的管线架构复杂度（需反馈 Pass、页表管理、物理页 LRU 池、Compute/Indirect 剔除与静态缓存失效逻辑）；固定基线显存与 Compute 开销高；传统非虚拟化网格未做页级剔除时会大幅掉帧",
+      "fallback_to": "shadows/pcss-shadow",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "virtual_page_table_indirection",
+        "static_vs_dynamic_page_invalidation",
+        "compute_atomic_page_marking",
+        "gpu_driven_cluster_culling_required",
+        "reversed_z_depth_comparison"
+      ],
+      "demo_mode": "external-only",
+      "paths": {
+        "meta": "categories/shadows/virtual-shadow-maps/meta.yaml",
+        "spec": "categories/shadows/virtual-shadow-maps/spec.md",
+        "core_files": [
+          "categories/shadows/virtual-shadow-maps/core/vsm-page-lookup.hlsl.txt"
+        ]
+      }
+    }
+  ]
+}

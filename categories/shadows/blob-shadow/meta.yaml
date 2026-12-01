@@ -1,0 +1,75 @@
+id: shadows/blob-shadow
+title: 贴地圆斑阴影 (Blob Shadow)
+title_en: Blob Shadow (Analytical Ground Decal)
+category: shadows
+order: 1
+tags: [ fake-shadow, gles2, mobile-low-end, decal, zero-rt ]
+summary: 在物体正下方贴地绘制程序化径向衰减暗斑，并随离地高度动态缩放半径与透明度，以极低代价提供基础接地感。
+
+backend:
+  min_api: GLES2
+  webgl_support: webgl1
+  required_features:
+    - alpha_blending
+  precision:
+    vertex_pos: highp
+    uv_falloff: mediump
+    color_alpha: lowp
+
+mobile:
+  suitability: recommended
+  tier_guidance: "全档位移动设备（含百元入门机、WebGL1 小游戏）闭眼可用，适合大群同屏单位"
+  tbdr_notes: "零额外 RenderTarget 与 Tile Resolve 开销；唯一需关注的是大量单位聚集时透明贴片的
+    Overdraw，可通过裁剪透明外缘（紧致多边形或八边形）进一步降填充率"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "0 (程序化径向衰减) 或 1 (预烘焙渐变贴图)"
+  alu_level: very_low
+  bandwidth_level: very_low
+  memory_notes: "几乎零显存占用；多单位可用单次 GPU Instancing 合批完成"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/blob-shadow.frag.glsl
+    work_registers: 21
+    uniform_registers: 6
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.17
+      load_store: 0
+      texture: 0
+      varying: 0.13
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 0.17
+      load_store: 0
+      texture: 0
+      varying: 0.13
+      bound: arith_fma
+
+tradeoffs:
+  gains: "极致低廉的 CPU/GPU 与显存带宽开销、零 ShadowMap 锯齿、完美兼容 GLES 2.0 与任意老旧硬件"
+  sacrifices: "完全丢失真实几何剪影（圆斑无法反映拱门/复杂轮廓）、无法随地形斜坡贴合（需投影贴花或网格贴地否则穿模）、无自阴影且不响应光照拉伸"
+  best_for: "休闲/竞速/动作手游的远景小兵、大量同屏 NPC、极低端机阴影降级档位"
+  avoid_when: "需要清晰角色剪影、强戏剧化光影角度、或复杂斜坡/楼梯/建筑穿插的主场景"
+  fallback_to: null
+  upgrade_to: shadows/planar-shadow
+
+porting_hazards:
+  - ground_plane_z_fighting_offset
+  - alpha_blend_overdraw
+  - height_attenuation_curve_tuning
+  - non_flat_terrain_clipping
+
+demo:
+  mode: webgl2
+  scene: shadow-gym
+  entry: ./demo.ts
+  external_repos: []

@@ -1,0 +1,176 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import YAML from 'yaml';
+import type {
+  CatalogData,
+  CatalogTechnique,
+  CategoryMeta,
+  CoreShaderFile,
+  TechniqueMeta,
+} from '../shared/types/technique.ts';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
+const CATEGORIES_DIR = path.join(ROOT, 'categories');
+const PORTING_DIR = path.join(ROOT, 'porting-guides');
+const AGENT_INDEX_PATH = path.join(ROOT, 'agent', 'index.json');
+const WEB_CATALOG_PATH = path.join(ROOT, 'web', 'src', 'generated', 'catalog.json');
+
+function detectShaderLanguage(filename: string): CoreShaderFile['language'] {
+  const lower = filename.toLowerCase();
+  if (lower.endsWith('.glsl') || lower.endsWith('.vert') || lower.endsWith('.frag')) return 'glsl';
+  if (lower.endsWith('.wgsl')) return 'wgsl';
+  if (lower.endsWith('.hlsl') || lower.endsWith('.hlsl.txt')) return 'hlsl';
+  return 'txt';
+}
+
+function readPortingGuides() {
+  if (!fs.existsSync(PORTING_DIR)) return [];
+  return fs
+    .readdirSync(PORTING_DIR)
+    .filter((f) => f.endsWith('.md'))
+    .sort()
+    .map((filename) => {
+      const fullPath = path.join(PORTING_DIR, filename);
+      const content = fs.readFileSync(fullPath, 'utf8');
+      const headingMatch = content.match(/^#\s+(.+)$/m);
+      return {
+        id: filename.replace(/\.md$/, ''),
+        title: headingMatch ? headingMatch[1].trim() : filename,
+        path: `porting-guides/${filename}`,
+      };
+    });
+}
+
+function main() {
+  const categories: CategoryMeta[] = [];
+  const techniques: CatalogTechnique[] = [];
+
+  const categoryDirs = fs
+    .readdirSync(CATEGORIES_DIR, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => d.name)
+    .sort();
+
+  for (const catName of categoryDirs) {
+    const catDir = path.join(CATEGORIES_DIR, catName);
+    const catYamlPath = path.join(catDir, '_category.yaml');
+    if (!fs.existsSync(catYamlPath)) continue;
+
+    const catMeta = YAML.parse(fs.readFileSync(catYamlPath, 'utf8')) as CategoryMeta;
+    categories.push(catMeta);
+
+    const techDirs = fs
+      .readdirSync(catDir, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => d.name)
+      .sort();
+
+    for (const techName of techDirs) {
+      const techDir = path.join(catDir, techName);
+      const metaPath = path.join(techDir, 'meta.yaml');
+      const specPath = path.join(techDir, 'spec.md');
+      const coreDir = path.join(techDir, 'core');
+
+      if (!fs.existsSync(metaPath) || !fs.existsSync(specPath)) continue;
+
+      const meta = YAML.parse(fs.readFileSync(metaPath, 'utf8')) as TechniqueMeta;
+      const specMarkdown = fs.readFileSync(specPath, 'utf8');
+
+      const coreFiles: CoreShaderFile[] = fs.existsSync(coreDir)
+        ? fs
+            .readdirSync(coreDir)
+            .filter((f) => fs.statSync(path.join(coreDir, f)).isFile())
+            .sort()
+            .map((filename) => ({
+              filename,
+              language: detectShaderLanguage(filename),
+              content: fs.readFileSync(path.join(coreDir, filename), 'utf8'),
+            }))
+        : [];
+
+      const relBase = `categories/${catName}/${techName}`;
+      techniques.push({
+        ...meta,
+        spec_markdown: specMarkdown,
+        core_files: coreFiles,
+        paths: {
+          meta: `${relBase}/meta.yaml`,
+          spec: `${relBase}/spec.md`,
+          core_dir: `${relBase}/core`,
+          demo: meta.demo.entry ? `${relBase}/${meta.demo.entry.replace(/^\.\//, '')}` : null,
+        },
+      });
+    }
+  }
+
+  techniques.sort((a, b) => {
+    if (a.category !== b.category) return a.category.localeCompare(b.category);
+    return (a.order ?? 999) - (b.order ?? 999) || a.id.localeCompare(b.id);
+  });
+
+  const portingGuides = readPortingGuides();
+  const generatedAt = new Date().toISOString();
+
+  // 1. Full catalog for static web app
+  const webCatalog: CatalogData = {
+    generated_at: generatedAt,
+    categories,
+    techniques,
+    porting_guides: portingGuides,
+  };
+  fs.mkdirSync(path.dirname(WEB_CATALOG_PATH), { recursive: true });
+  fs.writeFileSync(WEB_CATALOG_PATH, JSON.stringify(webCatalog, null, 2), 'utf8');
+
+  // 2. Ultra-compact routing index for AI Agents (minimizes token usage)
+  const agentIndex = {
+    schema_version: '1.0',
+    generated_at: generatedAt,
+    porting_guides: portingGuides,
+    categories: categories.map((c) => ({
+      id: c.id,
+      title: c.title,
+      title_en: c.title_en,
+      decision_guide: c.decision_guide,
+    })),
+    techniques: techniques.map((t) => ({
+      id: t.id,
+      title: t.title,
+      title_en: t.title_en,
+      category: t.category,
+      tags: t.tags,
+      min_api: t.backend.min_api,
+      webgl_support: t.backend.webgl_support,
+      required_features: t.backend.required_features,
+      mobile_suitability: t.mobile.suitability,
+      extra_passes: t.cost_profile.extra_passes,
+      texture_taps: t.cost_profile.texture_taps_per_pixel,
+      alu_level: t.cost_profile.alu_level,
+      bandwidth_level: t.cost_profile.bandwidth_level,
+      malioc_gpu: t.static_analysis?.malioc?.gpu ?? null,
+      malioc_longest_bound: t.static_analysis?.malioc?.longest_path_cycles.bound ?? null,
+      gains: t.tradeoffs.gains,
+      sacrifices: t.tradeoffs.sacrifices,
+      fallback_to: t.tradeoffs.fallback_to,
+      upgrade_to: t.tradeoffs.upgrade_to,
+      porting_hazards: t.porting_hazards,
+      demo_mode: t.demo.mode,
+      paths: {
+        meta: t.paths.meta,
+        spec: t.paths.spec,
+        core_files: t.core_files.map((f) => `${t.paths.core_dir}/${f.filename}`),
+      },
+    })),
+  };
+
+  fs.mkdirSync(path.dirname(AGENT_INDEX_PATH), { recursive: true });
+  fs.writeFileSync(AGENT_INDEX_PATH, JSON.stringify(agentIndex, null, 2), 'utf8');
+
+  const agentKb = (fs.statSync(AGENT_INDEX_PATH).size / 1024).toFixed(2);
+  console.log(
+    `[build-index] Generated agent/index.json (${agentKb} KB) and web/src/generated/catalog.json (${techniques.length} techniques).`
+  );
+}
+
+main();

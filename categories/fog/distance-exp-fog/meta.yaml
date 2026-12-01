@@ -1,0 +1,75 @@
+id: fog/distance-exp-fog
+title: 距离指数雾 (Distance / Exp² Fog)
+title_en: Distance Linear & Exponential Squared Fog
+category: fog
+order: 1
+tags: [ distance-fog, exp2, gles2, mobile-low-end, zero-rt, forward-inline ]
+summary: 直接在前向表面着色器中依据相机到片元的欧氏距离计算线性/指数衰减雾权重，零额外 Pass 与零深度采样，是极低端机隐藏远裁切面的基线方案。
+
+backend:
+  min_api: GLES2
+  webgl_support: webgl1
+  required_features:
+    - basic_fragment_alu
+  precision:
+    world_pos: highp
+    fog_distance: highp
+    fog_factor_color: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "全档位移动设备（含最老旧 GLES 2.0 / WebGL1 小游戏）闭眼可用；几乎零额外功耗与带宽"
+  tbdr_notes: "直接内联在前向 Opaque 着色器末尾，不引入任何 Depth Prepass、Depth Texture 拷贝或全屏后处理
+    Pass，对 TBDR Tile Memory 零额外压力"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "0"
+  alu_level: very_low
+  bandwidth_level: very_low
+  memory_notes: "零额外显存占用；在顶点着色器计算雾因子传给片元可进一步压缩低端机 ALU（但超大三角面会丢失平滑度）"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/distance-fog.frag.glsl
+    work_registers: 27
+    uniform_registers: 46
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 1.11
+      load_store: 0
+      texture: 0
+      varying: 1.13
+      bound: varying
+    longest_path_cycles:
+      arithmetic: 1.13
+      load_store: 0
+      texture: 0
+      varying: 1.13
+      bound: arith_fma/varying
+
+tradeoffs:
+  gains: "零额外 Pass、零 RT 显存带宽、极低 ALU 成本（几条指令）、完美支持半透明物体与 GLES 2.0 全硬件兼容"
+  sacrifices: "完全没有海拔高度分层（山顶与谷底同距同雾，容易把远山轮廓整体洗白）；无太阳遮挡光柱（体积阴影）；场景中所有材质 Shader 均需内联同一段雾函数"
+  best_for: "低端手游、室内/平坦关卡远裁切面淡出、风格化色块远景层次"
+  avoid_when: "需要低洼谷底起雾而山顶清晰的开放世界，或需要阳光穿透建筑形成丁达尔光柱的氛围场景"
+  fallback_to: null
+  upgrade_to: fog/analytical-height-fog
+
+porting_hazards:
+  - forward_shader_injection_consistency
+  - linear_vs_srgb_fog_blend
+  - view_z_vs_euclidean_distance
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: fog-valley
+  entry: ./demo.ts
+  external_repos: []

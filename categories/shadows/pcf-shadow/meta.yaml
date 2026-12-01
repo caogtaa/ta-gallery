@@ -1,0 +1,86 @@
+id: shadows/pcf-shadow
+title: 百分比渐近过滤阴影 (PCF ShadowMap)
+title_en: Percentage-Closer Filtering Shadow Map
+category: shadows
+order: 3
+tags: [ shadow-map, pcf, vogel-disk, gles3, mobile-standard, self-shadow ]
+summary: 通过独立深度 Pass 生成正交 ShadowMap，并在着色阶段用旋转 Vogel Disk
+  多次深度比较平均，支持任意地形接收与物体自阴影，是移动端 3D 游戏的主流通用方案。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - depth_texture
+    - screen_space_derivatives
+  precision:
+    world_pos: highp
+    shadow_coord: highp
+    shadow_depth: highp
+    pcf_accum: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "主流与中高端移动设备（GLES 3.0+）通用主力方案；建议 1024 分辨率 + 4~9 tap 旋转 PCF，低端机可降至
+    512 分辨率或退回 Planar Shadow"
+  tbdr_notes: "引入 1 张额外 Depth RenderTarget（1024×1024 D24 约 8 MB/帧
+    读写带宽），需注意尽量裁剪阴影视锥、关闭阴影 Pass 颜色写入（ColorMask 0），并在接收端控制采样数为 4~9 tap 以避免纹理单元阻塞"
+  early_z_impact: none
+  overdraw_risk: medium
+
+cost_profile:
+  extra_passes: 1
+  render_targets:
+    - name: shadow_depth_map
+      scale: fixed_1024
+      format: D24
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: "4 / 9 / 16 (可按画质档位配置)"
+  alu_level: medium
+  bandwidth_level: medium
+  memory_notes: "1024×1024 D24 深度图占 4 MB 显存；大世界室外通常需扩展为 2~4 级 CSM（开销随级联倍增）"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/pcf-receive.frag.glsl
+    work_registers: 26
+    uniform_registers: 104
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.97
+      load_store: 0
+      texture: 0
+      varying: 0.75
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 5.13
+      load_store: 1
+      texture: 4
+      varying: 0.75
+      bound: arith_fma
+
+tradeoffs:
+  gains: "完美支持任意起伏地形、斜坡、台阶与复杂几何自阴影；软硬可控且硬件通用性高"
+  sacrifices: "受限于 ShadowMap 纹素分辨率（低分辨率锯齿明显）；固定半径模糊导致近处不锐利、远处不够柔；对 Depth/Normal
+    Bias 调校敏感（容易出现 Shadow Acne 或 Peter Panning）"
+  best_for: "绝大多数 3D 动作/开放世界/RPG 游戏的主方向光实时阴影"
+  avoid_when: "极低端 GLES 2.0 硬件、超大开阔场景不配 CSM、或追求真实近实远虚软阴影的特写镜头"
+  fallback_to: shadows/planar-shadow
+  upgrade_to: shadows/pcss-shadow
+
+porting_hazards:
+  - reversed_z_depth_comparison
+  - shadow_bias_handedness
+  - shadow_texel_snapping
+  - half_precision_depth_acne
+  - srp_batcher_cbuffer
+  - urp_main_light_shadow_cascade_api
+
+demo:
+  mode: webgl2
+  scene: shadow-gym
+  entry: ./demo.ts
+  external_repos: []

@@ -1,0 +1,90 @@
+id: npr/anime-character-npr
+title: 二次元角色增强渲染 (Anime Depth-Offset Rim & Ramp)
+title_en: Modern Anime Character NPR (Depth-Offset Crisp Rim & Hair Specular)
+category: npr
+order: 5
+tags:
+  [
+    anime-npr,
+    depth-rim-light,
+    hair-angel-ring,
+    genshin-style,
+    gles3,
+    character
+  ]
+summary: 结合深度预通道实现屏幕空间等宽锐利边缘光（彻底根治传统 Fresnel 在平坦表面糊白问题），配合暖冷三阶色带、面部柔化阴影与各向异性头发天使环高光。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - depth_texture
+  precision:
+    depth_linearize: highp
+    screen_uv: highp
+    anime_ramp_color: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "中高端二次元手游（《原神》《崩铁》《鸣潮》标准配置）角色主力方案；若项目未开全屏 Depth
+    Prepass，可降级回仅角色层深度渲染或退回 Fresnel Rim"
+  tbdr_notes: "需要可读的深度纹理（Depth Prepass 或 CopyDepth），在移动端会增加约 1 次深度 RT 写入与片元端 1
+    次邻域深度采样；仅对主角开启即可将带宽影响控制在极低水平"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 1
+  render_targets:
+    - name: scene_depth_prepass
+      scale: full
+      format: D24
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: "2 (Albedo + 1 次屏幕偏移 Depth 采样)"
+  alu_level: medium
+  bandwidth_level: medium
+  memory_notes: "若管线已因雾效/水体/阴影开启了 Camera Depth Texture，则该方案零额外显存占用"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/anime-npr.frag.glsl
+    work_registers: 32
+    uniform_registers: 90
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 1.16
+      load_store: 0
+      texture: 0.25
+      varying: 1
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 2.8
+      load_store: 1
+      texture: 0.5
+      varying: 1.38
+      bound: arith_fma
+
+tradeoffs:
+  gains: "边缘光呈刀刻般锐利且屏幕空间像素等宽（无论角色面片平坦或弯曲都不会大面积泛白）；配合头发天使环与面部柔化阴影达到现代商业二次元水准"
+  sacrifices: "强依赖可读场景深度纹理（Depth Prepass /
+    CopyDepth）；在极远视距或前景遮挡物后方，偏移采样可能误踩更近物体深度导致边缘光闪烁（需设定合理深度差阈值与上限）"
+  best_for: "商业二次元动作/RPG 主角、角色展示界面、高质量风格化近景人物"
+  avoid_when: "完全禁止开启 Depth Texture 的极低端 GLES 2.0 硬件"
+  fallback_to: npr/cel-toon-ramp
+  upgrade_to: npr/stylized-multibuffer-pipeline
+
+porting_hazards:
+  - reversed_z_depth_linearization
+  - screen_space_rim_viewport_uv_flip
+  - depth_rim_perspective_scale_clamp
+  - srp_batcher_cbuffer
+  - urp_render_graph_depth_copy
+
+demo:
+  mode: webgl2
+  scene: npr-stage
+  entry: ./demo.ts
+  external_repos: []

@@ -1,0 +1,85 @@
+id: npr/inverted-hull-outline
+title: 背面外扩平滑法线描边 (Inverted Hull Outline)
+title_en: Inverted Hull Backface Extrusion Outline with Smooth Normals
+category: npr
+order: 3
+tags:
+  [
+    outline,
+    inverted-hull,
+    smooth-normal,
+    gles2,
+    mobile-anime,
+    backface-extrusion
+  ]
+summary: 通过额外几何 Pass 剔除正面并将背面顶点沿平滑法线在视空间外扩，实现贴合度极高、零闪烁的角色与道具外轮廓线，是二次元手游的主力描边方案。
+
+backend:
+  min_api: GLES2
+  webgl_support: webgl1
+  required_features:
+    - front_face_culling
+    - vertex_attribute_smooth_normal
+  precision:
+    extrude_pos: highp
+    outline_color: lowp
+
+mobile:
+  suitability: recommended
+  tier_guidance: "二次元/动作手游（《原神》《崩铁》《罪恶装备》同源路线）的角色主力描边；无需额外 RenderTarget 与全屏后处理带宽，非常适合移动端 TBDR"
+  tbdr_notes: "零 RenderTarget 切换带宽；但会对每个描边物体提交第二轮几何绘制，需严格控制仅对主角/重要 NPC
+    开启，并避免全场景植被/远景建筑使用该方案导致顶点量翻倍"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 1
+  render_targets: []
+  texture_taps_per_pixel: "0 (描边 Pass 零纹理采样)"
+  alu_level: low
+  bandwidth_level: low
+  memory_notes: "需离线将平滑法线写入顶点切线（Tangent）或顶点色（VertexColor）通道，每个顶点略增属性内存"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/inverted-hull.frag.glsl
+    work_registers: 26
+    uniform_registers: 14
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.38
+      load_store: 0
+      texture: 0.25
+      varying: 0.25
+      bound: arith_sfu
+    longest_path_cycles:
+      arithmetic: 0.38
+      load_store: 0
+      texture: 0.25
+      varying: 0.25
+      bound: arith_sfu
+
+tradeoffs:
+  gains: "线条与角色几何贴合最稳（零时间闪烁）、零额外 RT 显存带宽、支持按顶点色精准控粗细（如减弱脸部/鼻子线宽、加粗外轮廓）、完全兼容 GLES 2.0"
+  sacrifices: "描边物体的顶点着色与蒙皮量翻倍；硬边几何（如立方体/硬装甲）必须离线烘焙平滑法线否则转角开裂；无法勾勒物体内部的凹陷折痕或建筑墙面纹理线条"
+  best_for: "二次元/卡通主角、重要道具与封闭光滑曲面物体"
+  avoid_when: "需要勾勒建筑内部折痕/台阶缝隙的全场景漫画风（应选用或叠加
+    `npr/screen-space-outline`），或顶点数极高且极度顶点受限的群集小兵"
+  fallback_to: npr/cel-toon-ramp
+  upgrade_to: npr/screen-space-outline
+
+porting_hazards:
+  - smooth_normal_tangent_space_encoding
+  - skinned_mesh_scale_extrusion_space
+  - distance_adaptive_outline_clamp
+  - urp_custom_lightmode_render_objects
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: npr-stage
+  entry: ./demo.ts
+  external_repos: []

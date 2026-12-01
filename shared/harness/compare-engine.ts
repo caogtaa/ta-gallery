@@ -1,0 +1,325 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import type { GlobalConstraints, RuntimeStats, TechniqueRuntime, ViewportRect } from '../types/technique';
+
+export type CompareLayoutMode = 'single' | 'split' | 'side-by-side';
+export type SceneCameraPreset = 'shadow-gym' | 'fog-valley' | 'npr-stage';
+
+const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number]; target: [number, number, number] }> = {
+  'shadow-gym': {
+    pos: [6.8, 6.2, 9.6],
+    target: [0.0, 0.95, -0.35],
+  },
+  'fog-valley': {
+    pos: [1.4, 5.6, 15.8],
+    target: [0.0, 2.2, -16.0],
+  },
+  'npr-stage': {
+    pos: [0.8, 2.85, 8.8],
+    target: [0.0, 1.05, -0.4],
+  },
+};
+
+export interface CompareEngineCallbacks {
+  onStats?: (left: RuntimeStats | null, right: RuntimeStats | null, fps: number) => void;
+}
+
+/**
+ * Single-WebGLRenderer comparison engine supporting:
+ * - Single technique inspection
+ * - Split-curtain (Scissor-clipped pixel-aligned A vs B comparison)
+ * - Side-by-side synced camera viewports
+ *
+ * Uses stencil: true so Planar Shadow stencil masking works identically in all modes.
+ */
+export class CompareEngine {
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly camera: THREE.PerspectiveCamera;
+  private readonly controls: OrbitControls;
+  private readonly container: HTMLElement;
+  private readonly callbacks: CompareEngineCallbacks;
+
+  private layoutMode: CompareLayoutMode = 'single';
+  private cameraPreset: SceneCameraPreset = 'shadow-gym';
+  private splitRatio = 0.5;
+  private constraints: GlobalConstraints;
+
+  private leftRuntime: TechniqueRuntime | null = null;
+  private rightRuntime: TechniqueRuntime | null = null;
+
+  private rafId: number | null = null;
+  private startTime = performance.now();
+  private pausedElapsed = 0.85;
+  private lastFrameTime = performance.now();
+  private fpsFrames = 0;
+  private fpsLastSample = performance.now();
+  private currentFps = 60;
+  private lastStatsEmit = 0;
+
+  private resizeObserver: ResizeObserver;
+  private width = 800;
+  private height = 500;
+  private disposed = false;
+
+  constructor(container: HTMLElement, initialConstraints: GlobalConstraints, callbacks: CompareEngineCallbacks = {}) {
+    this.container = container;
+    this.constraints = { ...initialConstraints };
+    this.callbacks = callbacks;
+
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: false,
+      stencil: true,
+      depth: true,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.autoClear = false;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.setClearColor(new THREE.Color('#131722'), 1.0);
+
+    container.appendChild(this.renderer.domElement);
+    this.renderer.domElement.style.display = 'block';
+    this.renderer.domElement.style.width = '100%';
+    this.renderer.domElement.style.height = '100%';
+
+    this.camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.25, 220);
+    this.camera.position.set(6.8, 6.2, 9.6);
+
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.06;
+    this.controls.target.set(0.0, 0.95, -0.35);
+    this.controls.minDistance = 3.0;
+    this.controls.maxDistance = 55.0;
+    this.controls.maxPolarAngle = Math.PI * 0.495;
+    this.controls.update();
+
+    this.resizeObserver = new ResizeObserver(() => {
+      requestAnimationFrame(() => this.handleResize());
+    });
+    this.resizeObserver.observe(container);
+    this.handleResize();
+
+    this.startLoop();
+  }
+
+  private handleResize() {
+    if (this.disposed) return;
+    const rect = this.container.getBoundingClientRect();
+    this.width = Math.max(1, Math.floor(rect.width));
+    this.height = Math.max(1, Math.floor(rect.height));
+    this.renderer.setSize(this.width, this.height, false);
+  }
+
+  public setCameraPreset(preset: SceneCameraPreset, applyImmediately = true) {
+    if (this.cameraPreset === preset && !applyImmediately) return;
+    this.cameraPreset = preset;
+    if (applyImmediately) {
+      this.resetCamera();
+    }
+  }
+
+  public resetCamera() {
+    const cfg = CAMERA_PRESETS[this.cameraPreset];
+    this.camera.position.set(...cfg.pos);
+    this.controls.target.set(...cfg.target);
+    this.controls.update();
+  }
+
+  public setLayoutMode(mode: CompareLayoutMode) {
+    this.layoutMode = mode;
+  }
+
+  public setSplitRatio(ratio: number) {
+    this.splitRatio = THREE.MathUtils.clamp(ratio, 0.04, 0.96);
+  }
+
+  public setConstraints(next: GlobalConstraints) {
+    const wasAnimating = this.constraints.animate;
+    this.constraints = { ...next };
+    if (!wasAnimating && next.animate) {
+      this.startTime = performance.now() - this.pausedElapsed * 1000;
+    }
+  }
+
+  public setRuntimes(left: TechniqueRuntime | null, right: TechniqueRuntime | null) {
+    if (this.leftRuntime && this.leftRuntime !== left && this.leftRuntime !== right) {
+      this.leftRuntime.dispose();
+    }
+    if (this.rightRuntime && this.rightRuntime !== right && this.rightRuntime !== left && this.rightRuntime !== this.leftRuntime) {
+      this.rightRuntime.dispose();
+    }
+    this.leftRuntime = left;
+    this.rightRuntime = right;
+  }
+
+  private startLoop() {
+    const tick = (now: number) => {
+      if (this.disposed) return;
+      this.rafId = requestAnimationFrame(tick);
+
+      this.controls.update();
+
+      if (this.constraints.animate) {
+        this.pausedElapsed = (now - this.startTime) / 1000;
+      }
+      const elapsed = this.pausedElapsed;
+
+      this.fpsFrames++;
+      if (now - this.fpsLastSample >= 500) {
+        this.currentFps = Math.round((this.fpsFrames * 1000) / (now - this.fpsLastSample));
+        this.fpsFrames = 0;
+        this.fpsLastSample = now;
+      }
+      this.lastFrameTime = now;
+
+      this.renderFrame(elapsed);
+
+      if (this.callbacks.onStats && now - this.lastStatsEmit >= 250) {
+        this.lastStatsEmit = now;
+        this.callbacks.onStats(
+          this.leftRuntime ? this.leftRuntime.getStats() : null,
+          this.layoutMode !== 'single' && this.rightRuntime ? this.rightRuntime.getStats() : null,
+          this.currentFps
+        );
+      }
+    };
+    this.rafId = requestAnimationFrame(tick);
+  }
+
+  private renderFrame(elapsed: number) {
+    const w = this.width;
+    const h = this.height;
+    if (w <= 0 || h <= 0) return;
+
+    const activeLeft = this.leftRuntime;
+    const activeRight = this.layoutMode !== 'single' ? this.rightRuntime : null;
+
+    // 1. Update animations & offscreen passes (e.g. shadow depth maps) with scissor disabled
+    this.renderer.setScissorTest(false);
+    if (activeLeft) {
+      activeLeft.update(elapsed, this.constraints);
+      activeLeft.prepareFrame(this.renderer, this.constraints);
+    }
+    if (activeRight && activeRight !== activeLeft) {
+      activeRight.update(elapsed, this.constraints);
+      activeRight.prepareFrame(this.renderer, this.constraints);
+    }
+
+    // 2. Render to default framebuffer according to comparison mode
+    this.renderer.setRenderTarget(null);
+    this.renderer.setScissorTest(true);
+
+    if (this.layoutMode === 'single') {
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+
+      const vp: ViewportRect = {
+        x: 0,
+        y: 0,
+        width: w,
+        height: h,
+        scissorX: 0,
+        scissorY: 0,
+        scissorWidth: w,
+        scissorHeight: h,
+      };
+      this.renderSide(activeLeft, vp);
+    } else if (this.layoutMode === 'split') {
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+
+      const splitX = Math.floor(w * this.splitRatio);
+      const leftVp: ViewportRect = {
+        x: 0,
+        y: 0,
+        width: w,
+        height: h,
+        scissorX: 0,
+        scissorY: 0,
+        scissorWidth: splitX,
+        scissorHeight: h,
+      };
+      const rightVp: ViewportRect = {
+        x: 0,
+        y: 0,
+        width: w,
+        height: h,
+        scissorX: splitX,
+        scissorY: 0,
+        scissorWidth: Math.max(0, w - splitX),
+        scissorHeight: h,
+      };
+      this.renderSide(activeLeft, leftVp);
+      this.renderSide(activeRight, rightVp);
+    } else {
+      // Side-by-side: two synchronized cameras with half-width aspect
+      const halfW = Math.floor(w / 2);
+      const rightW = w - halfW;
+      this.camera.aspect = Math.max(1, halfW) / h;
+      this.camera.updateProjectionMatrix();
+
+      const leftVp: ViewportRect = {
+        x: 0,
+        y: 0,
+        width: halfW,
+        height: h,
+        scissorX: 0,
+        scissorY: 0,
+        scissorWidth: halfW,
+        scissorHeight: h,
+      };
+      const rightVp: ViewportRect = {
+        x: halfW,
+        y: 0,
+        width: rightW,
+        height: h,
+        scissorX: halfW,
+        scissorY: 0,
+        scissorWidth: rightW,
+        scissorHeight: h,
+      };
+      this.renderSide(activeLeft, leftVp);
+      this.renderSide(activeRight, rightVp);
+    }
+
+    this.renderer.setScissorTest(false);
+  }
+
+  private renderSide(runtime: TechniqueRuntime | null, vp: ViewportRect) {
+    if (vp.scissorWidth <= 0 || vp.scissorHeight <= 0) return;
+
+    this.renderer.setViewport(vp.x, vp.y, vp.width, vp.height);
+    this.renderer.setScissor(vp.scissorX, vp.scissorY, vp.scissorWidth, vp.scissorHeight);
+    this.renderer.clear(true, true, true);
+
+    if (runtime) {
+      runtime.renderViewport(this.renderer, this.camera, vp, this.constraints);
+    }
+  }
+
+  public getLastFrameTime(): number {
+    return this.lastFrameTime;
+  }
+
+  public dispose() {
+    this.disposed = true;
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    this.resizeObserver.disconnect();
+    if (this.leftRuntime) this.leftRuntime.dispose();
+    if (this.rightRuntime && this.rightRuntime !== this.leftRuntime) {
+      this.rightRuntime.dispose();
+    }
+    this.leftRuntime = null;
+    this.rightRuntime = null;
+    this.controls.dispose();
+    this.renderer.dispose();
+    if (this.renderer.domElement.parentNode === this.container) {
+      this.container.removeChild(this.renderer.domElement);
+    }
+  }
+}

@@ -1,0 +1,98 @@
+id: fog/raymarched-volumetric-fog
+title: 屏幕空间阴影步进体积雾 (Raymarched Volumetric Fog)
+title_en: Screen-Space Depth & ShadowMap Volumetric Raymarching
+category: fog
+order: 3
+tags:
+  [
+    volumetric-fog,
+    raymarching,
+    god-rays,
+    henyey-greenstein,
+    shadow-map,
+    gles3
+  ]
+summary: 在全屏后处理 Pass 中基于场景深度重建视线，沿视线步进采样主光 ShadowMap 与高度密度场，叠加 Henyey-Greenstein
+  相位函数渲染真实丁达尔光柱。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - depth_texture
+    - float_render_target
+    - dynamic_loop_branching
+  precision:
+    world_pos_reconstruct: highp
+    shadow_coord: highp
+    raymarch_accum: highp
+    phase_color: mediump
+
+mobile:
+  suitability: avoid
+  tier_guidance: "中低端移动设备强烈不推荐；若必须在高端旗舰机落地，需降至半/四分之一分辨率步进 + 双边模糊上采样 + 时域 TAA
+    降噪，并将步数压至 12~16 步"
+  tbdr_notes: "引入全屏 Color+Depth 离屏捕获（增加全屏 Load/Store 带宽）以及每像素 16~64 次长跨度 ShadowMap
+    随机采样，导致移动端纹理缓存命中率暴跌与严重发热降频"
+  early_z_impact: none
+  overdraw_risk: high
+
+cost_profile:
+  extra_passes: 2
+  render_targets:
+    - name: shadow_depth_map
+      scale: fixed_1024
+      format: D24
+      bytes_per_pixel: 4
+    - name: scene_color_depth_capture
+      scale: full
+      format: RGBA16F_plus_D24
+      bytes_per_pixel: 12
+  texture_taps_per_pixel: "18~66 (Scene Color/Depth + 16~64 步 ShadowMap 采样)"
+  alu_level: very_high
+  bandwidth_level: very_high
+  memory_notes: "开销与屏幕像素数 × 步进次数线性相乘；高分辨率屏幕（2K/4K）下极易成为绝对片元瓶颈"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/volumetric-raymarch.frag.glsl
+    work_registers: 32
+    uniform_registers: 108
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 1.16
+      load_store: 1
+      texture: 0.5
+      varying: 0.25
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 2.77
+      load_store: 1
+      texture: 0.75
+      varying: 0.25
+      bound: arith_fma (dynamic-loop/iter)
+
+tradeoffs:
+  gains: "像素级精准的体积阴影边界（薄墙/细柱绝无体素漏光）、实现直观且无需维护 3D 体素网格或重投影管线、可直接呈现戏剧化的丁达尔光柱"
+  sacrifices: "片元采样数随屏幕分辨率与步数乘积爆炸；低步数下出现严重步进分层条带或高频抖动噪点（需配合 IGN/蓝噪声 + TAA 或双边降噪）；多光源扩展性极差"
+  best_for: "PC 端单主方向光特写光柱、渲染原型快速验证、半分辨率 + 双边滤波的定制体积光管线"
+  avoid_when: "全分辨率移动端大世界、多点光/聚光灯复杂体积雾场景、无降噪支撑的低步数预算"
+  fallback_to: fog/analytical-height-fog
+  upgrade_to: fog/froxel-volumetric-fog
+
+porting_hazards:
+  - reversed_z_depth_reconstruction
+  - reversed_z_depth_comparison
+  - half_res_bilateral_upsample_halos
+  - raymarch_jitter_banding
+  - linear_vs_srgb_fog_blend
+  - urp_render_graph_depth_copy
+
+demo:
+  mode: webgl2
+  scene: fog-valley
+  entry: ./demo.ts
+  external_repos: []

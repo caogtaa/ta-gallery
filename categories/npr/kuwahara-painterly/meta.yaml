@@ -1,0 +1,95 @@
+id: npr/kuwahara-painterly
+title: 各向异性油画/水彩笔触 (Anisotropic Kuwahara)
+title_en: Anisotropic Kuwahara Oil & Watercolor Post-Process
+category: npr
+order: 7
+tags:
+  [
+    kuwahara,
+    painterly,
+    oil-painting,
+    watercolor,
+    structure-tensor,
+    post-process,
+    gles3
+  ]
+summary: 通过结构张量估算局部边缘主方向与各向异性，驱动 8 扇区椭圆 Kuwahara 方差加权滤波生成沿轮廓流动的油画与水彩笔触，可选叠加颜料边缘沉淀与冷压纸纹。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - dynamic_loop_branching
+    - multiple_post_passes
+  precision:
+    tensor_eigen: highp
+    sector_variance: highp
+    final_color: mediump
+
+mobile:
+  suitability: avoid
+  tier_guidance: "中低端移动设备强烈不推荐（半径 r=5 时每像素超过 120 次纹理采样 + 8 扇区均值方差数组寄存器压力极大）；仅适合 PC
+    端、拍照滤镜模式或四分之一分辨率离线过场"
+  tbdr_notes: "2D 嵌套大半径邻域采样（(2r+1)² taps/px）叠加 8 组 vec4 累加数组极易在移动 GPU 上触发 Register
+    Stack Spilling 与严重纹理缓存抖动"
+  early_z_impact: none
+  overdraw_risk: high
+
+cost_profile:
+  extra_passes: 2
+  render_targets:
+    - name: scene_color_capture
+      scale: full
+      format: RGBA8
+      bytes_per_pixel: 4
+    - name: structure_tensor_rt
+      scale: full
+      format: RGBA8
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: "49~169 (半径 3/5/7 对应 7×7 ~ 15×15 全屏滤波核)"
+  alu_level: very_high
+  bandwidth_level: very_high
+  memory_notes: "典型计算瓶颈在片元 ALU 寄存器占用与 2D 采样数；工业界常通过降半分辨率运行或用 4 扇区分离近似压低成本"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/anisotropic-kuwahara.frag.glsl
+    work_registers: 64
+    uniform_registers: 44
+    stack_spilling: true
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 2.49
+      load_store: 29
+      texture: 0.5
+      varying: 0.25
+      bound: load_store
+    longest_path_cycles:
+      arithmetic: 6.69
+      load_store: 88
+      texture: 0.75
+      varying: 0.25
+      bound: load_store (dynamic-loop/iter)
+
+tradeoffs:
+  gains: "一键将任意 3D 场景与动画角色转化为极富表现力的油画/水彩色块笔触，边缘保持锐利而高频噪点被自然抹成笔触流向"
+  sacrifices: "片元采样数随半径平方爆炸（极易触发移动端寄存器溢出）；大半径下远景小人物五官/细节容易被抹平糊成色块；无光流重投影时镜头转动可能伴随细微笔触闪烁"
+  best_for: "PC 端绘本/油画/水彩风格独立游戏、游戏内拍照滤镜、过场风格化转场"
+  avoid_when: "常规移动端实时大世界、对远景小角色脸部清晰度要求极高的动作竞技游戏"
+  fallback_to: npr/hatching-halftone
+  upgrade_to: npr/stylized-multibuffer-pipeline
+
+porting_hazards:
+  - kuwahara_register_spilling_mobile
+  - structure_tensor_smoothing_required
+  - small_face_detail_smearing
+  - temporal_flicker_without_optical_flow
+  - linear_vs_srgb_fog_blend
+
+demo:
+  mode: webgl2
+  scene: npr-stage
+  entry: ./demo.ts
+  external_repos: []

@@ -1,0 +1,84 @@
+id: fog/analytical-height-fog
+title: 解析指数高度雾 (Analytical Height Fog)
+title_en: Exponential Height Fog (Closed-Form Ray Integral)
+category: fog
+order: 2
+tags:
+  [
+    height-fog,
+    analytical-integral,
+    gles2,
+    mobile-open-world,
+    zero-rt,
+    mie-inscatter
+  ]
+summary: 对沿海拔呈指数衰减的雾密度场沿视线求闭式解析积分，精准营造“谷底浓雾、山顶清朗”的立体层次感，零步进循环且零额外 RT，是手游大世界的主力标准方案。
+
+backend:
+  min_api: GLES2
+  webgl_support: webgl1
+  required_features:
+    - basic_fragment_alu
+  precision:
+    world_pos: highp
+    ray_integral: highp
+    fog_color_mix: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "手游开放世界与跨端 3D 项目的首选主力方案（GLES 2.0/3.0 全档位流畅运行），画质/开销比极高"
+  tbdr_notes: "支持前向内联（零额外 RT 与带宽，兼顾半透明）或后处理深度重建（1 次 Depth
+    采样，统一覆盖所有不透明材质）；移动端优先推荐前向内联以避开深度拷贝开销"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "0 (前向内联) 或 1 (全屏深度后处理)"
+  alu_level: low
+  bandwidth_level: very_low
+  memory_notes: "零额外显存占用；仅比距离雾多约 1 次 exp() 与 1 次水平视线泰勒防除零分支"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/height-fog.frag.glsl
+    work_registers: 32
+    uniform_registers: 48
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 1.27
+      load_store: 0
+      texture: 0
+      varying: 1.13
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 1.27
+      load_store: 0
+      texture: 0
+      varying: 1.13
+      bound: arith_fma
+
+tradeoffs:
+  gains: "严格物理一致的垂直海拔分层（低洼聚雾、高山透亮）、零步进条带/噪点、零额外 RT 带宽、支持与相机高度动态联动及方向性太阳辉光"
+  sacrifices: "密度场只能随单一高度轴变化（无法表现局部团雾）；无法对建筑/山体做体积光遮挡（阳光散射会穿透实心拱门，无真实丁达尔光柱）"
+  best_for: "开放世界手游（原神/鸣潮/MMO 类大地形）、高低落差明显的峡谷/浮空岛场景、全平台中高端基线大气雾"
+  avoid_when: "核心美术诉求是室内/森林/拱门穿透的实体体积光柱（God Rays）或动态局部烟雾团"
+  fallback_to: fog/distance-exp-fog
+  upgrade_to: fog/raymarched-volumetric-fog
+
+porting_hazards:
+  - height_fog_horizon_singularity_nan
+  - exp_overflow_clamping
+  - forward_shader_injection_consistency
+  - linear_vs_srgb_fog_blend
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: fog-valley
+  entry: ./demo.ts
+  external_repos: []

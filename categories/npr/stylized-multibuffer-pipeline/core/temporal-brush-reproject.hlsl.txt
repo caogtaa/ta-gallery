@@ -1,0 +1,63 @@
+/*
+ * Technique: Next-Gen Multi-GBuffer & Temporally Coherent Painterly Reprojection (HLSL Reference)
+ * Status: External-only architectural reference (requires MotionVectorPass + MaterialID G-Buffer).
+ *
+ * Solves the two classic limitations of screen-space Kuwahara / painterly post-processing:
+ *   1. Protects character facial details via MaterialID-routed per-object filter radii.
+ *   2. Stabilizes brush strokes across camera & skinned-character motion via velocity reprojection
+ *      with depth/normal disocclusion rejection + 3x3 YCoCg neighborhood clamping.
+ */
+
+static const uint MAT_ID_SKY            = 0u;
+static const uint MAT_ID_ARCHITECTURE   = 1u;
+static const uint MAT_ID_FOLIAGE        = 2u;
+static const uint MAT_ID_CHARACTER_BODY = 3u;
+static const uint MAT_ID_CHARACTER_FACE = 4u;
+
+int RoutePainterlyRadiusByMaterialId(uint matId, float linearEyeDepth)
+{
+    if (matId == MAT_ID_CHARACTER_FACE) return 1; // Preserve crisp anime/character facial features
+    if (matId == MAT_ID_CHARACTER_BODY) return (linearEyeDepth < 8.0) ? 2 : 3;
+    if (matId == MAT_ID_FOLIAGE)        return 6; // Bold impasto strokes on trees & foliage
+    if (matId == MAT_ID_SKY)            return 4;
+    return 4;                                     // Architecture & props
+}
+
+float3 ReprojectCoherentPainterlyBrush(
+    float2 uv,
+    float2 velocityUv,
+    float3 currentStylized,
+    float3 curNeighborhoodMin,
+    float3 curNeighborhoodMax,
+    float  curLinearDepth,
+    float3 curWorldNormal,
+    Texture2D<float4> prevStylizedHistory,
+    Texture2D<float>  prevLinearDepthTex,
+    Texture2D<float4> prevWorldNormalTex,
+    SamplerState linearClamp
+)
+{
+    float2 prevUv = uv - velocityUv;
+    bool inBounds = all(prevUv >= 0.0) && all(prevUv <= 1.0);
+    if (!inBounds)
+    {
+        return currentStylized;
+    }
+
+    float  prevDepth  = prevLinearDepthTex.SampleLevel(linearClamp, prevUv, 0).r;
+    float3 prevNormal = normalize(prevWorldNormalTex.SampleLevel(linearClamp, prevUv, 0).xyz * 2.0 - 1.0);
+    float3 historyCol = prevStylizedHistory.SampleLevel(linearClamp, prevUv, 0).rgb;
+
+    // Disocclusion rejection prevents painterly ghosting behind moving characters
+    bool depthValid  = abs(prevDepth - curLinearDepth) < max(0.04 * curLinearDepth, 0.12);
+    bool normalValid = dot(prevNormal, curWorldNormal) > 0.85;
+
+    if (!depthValid || !normalValid)
+    {
+        return currentStylized;
+    }
+
+    // Clamp history inside current 3x3 color AABB to kill residual lag while locking strokes
+    float3 clampedHistory = clamp(historyCol, curNeighborhoodMin, curNeighborhoodMax);
+    return lerp(currentStylized, clampedHistory, 0.86);
+}

@@ -1,0 +1,145 @@
+@import "tailwindcss";
+@source "../";
+
+:root {
+  color-scheme: dark;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2c3446 #0f131c;
+}
+
+/* Custom sleek range input for TA parameter controls */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: #232b3b;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 14px;
+  width: 14px;
+  border-radius: 9999px;
+  background: #38bdf8;
+  border: 2px solid #0b0e14;
+  margin-top: -5px;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+}
+
+/* Markdown specification prose styling */
+.ta-prose {
+  color: #cbd5e1;
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+
+.ta-prose h1 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #f8fafc;
+  margin-bottom: 0.75rem;
+}
+
+.ta-prose h2 {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #e2e8f0;
+  margin-top: 1.25rem;
+  margin-bottom: 0.5rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid #1e293b;
+}
+
+.ta-prose p {
+  margin-bottom: 0.65rem;
+}
+
+.ta-prose ul,
+.ta-prose ol {
+  padding-left: 1.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.ta-prose ul {
+  list-style-type: disc;
+}
+
+.ta-prose ol {
+  list-style-type: decimal;
+}
+
+.ta-prose li {
+  margin-bottom: 0.3rem;
+}
+
+.ta-prose strong {
+  color: #f1f5f9;
+  font-weight: 600;
+}
+
+.ta-prose code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8em;
+  background: #171d2b;
+  color: #7dd3fc;
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.25rem;
+}
+
+.ta-prose pre {
+  background: #0d1119;
+  border: 1px solid #1e293b;
+  border-radius: 0.5rem;
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  margin: 0.75rem 0;
+}
+
+.ta-prose pre code {
+  background: transparent;
+  padding: 0;
+  color: #e2e8f0;
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+
+.ta-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.75rem 0;
+  font-size: 0.8rem;
+}
+
+.ta-prose th {
+  text-align: left;
+  background: #141a27;
+  color: #e2e8f0;
+  font-weight: 600;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #243044;
+}
+
+.ta-prose td {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #1e2738;
+  vertical-align: top;
+}
+
+.ta-prose blockquote {
+  border-left: 3px solid #38bdf8;
+  background: rgba(56, 189, 248, 0.06);
+  padding: 0.5rem 0.75rem;
+  margin: 0.75rem 0;
+  border-radius: 0 0.375rem 0.375rem 0;
+  color: #bae6fd;
+}

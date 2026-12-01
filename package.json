@@ -1,0 +1,36 @@
+{
+  "name": "ta-gallery",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Industrial Technical Art rendering techniques benchmark, comparison gallery, and AI Agent cross-engine porting kit.",
+  "scripts": {
+    "dev": "pnpm run build:index && vite",
+    "build": "pnpm run validate && pnpm run build:index && tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "validate": "tsx scripts/validate.ts",
+    "build:index": "tsx scripts/build-index.ts",
+    "bench:malioc": "tsx scripts/malioc-bench.ts"
+  },
+  "dependencies": {
+    "lucide-react": "^0.511.0",
+    "marked": "^15.0.12",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "three": "^0.176.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.8",
+    "@types/node": "^22.15.29",
+    "@types/react": "^19.1.4",
+    "@types/react-dom": "^19.1.4",
+    "@types/three": "^0.176.0",
+    "@vitejs/plugin-react": "^4.5.2",
+    "ajv": "^8.17.1",
+    "tailwindcss": "^4.1.8",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "yaml": "^2.8.0"
+  }
+}

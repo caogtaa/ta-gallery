@@ -1,0 +1,83 @@
+id: npr/cel-toon-ramp
+title: 赛璐璐卡通色阶光照 (Cel / Toon Ramp)
+title_en: Cel / Toon Ramp Shading with Hue-Shifted Shadows
+category: npr
+order: 2
+tags:
+  [
+    cel-shading,
+    toon-ramp,
+    gles2,
+    mobile-standard,
+    fresnel-rim,
+    stylized-lighting
+  ]
+summary: 将 Half-Lambert / N·L 离散化为硬朗可控的多段卡通色带，叠加暗部冷暖色相偏移、块状风格化高光与菲涅尔边缘光，是跨端风格化渲染的基石方案。
+
+backend:
+  min_api: GLES2
+  webgl_support: webgl1
+  required_features:
+    - basic_fragment_alu
+  precision:
+    world_pos: highp
+    lighting_ndotl: mediump
+    ramp_color: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "全档位移动设备（GLES 2.0/3.0）主力风格化光照基线，极低开销且完全响应动态主光与昼夜变化"
+  tbdr_notes: "零额外 RenderTarget 与零后处理带宽，全部逻辑在前向 Opaque Pass 内以纯 ALU（或 1 次极小 1D
+    Ramp LUT 采样）完成"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "0 (解析多阶 smoothstep) 或 1 (1D Ramp LUT)"
+  alu_level: low
+  bandwidth_level: very_low
+  memory_notes: "若改用 1D/2D Ramp LUT 仅需 256×4 极小纹理（< 4 KB），可实现美术逐区域自定义阴影色相"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/cel-toon.frag.glsl
+    work_registers: 32
+    uniform_registers: 46
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 1.46
+      load_store: 0
+      texture: 0.25
+      varying: 0.88
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 2.21
+      load_store: 0
+      texture: 0.25
+      varying: 0.88
+      bound: arith_fma
+
+tradeoffs:
+  gains: "完美响应实时主光方向、通过阴影冷暖色偏告别发灰脏暗部、零额外 Pass 与极佳的移动端性能"
+  sacrifices: "缺少外轮廓描边时模型轮廓偏软、3D 多边形感较强；传统 Fresnel 边缘光在平坦表面（如胸甲/箱子）容易大面积糊亮一片"
+  best_for: "《塞尔达：旷野之息》类开放世界卡通场景、移动端风格化 RPG/动作游戏统一基础着色器"
+  avoid_when: "追求强烈手绘黑线漫画感（需叠加 Inverted Hull 或屏幕空间描边）或电影级写实 PBR"
+  fallback_to: npr/matcap-stylized
+  upgrade_to: npr/inverted-hull-outline
+
+porting_hazards:
+  - half_lambert_shadow_terminator_aliasing
+  - fresnel_rim_flat_surface_blowout
+  - linear_vs_srgb_ramp_lut_sampling
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: npr-stage
+  entry: ./demo.ts
+  external_repos: []

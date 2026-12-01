@@ -1,0 +1,43 @@
+id: npr
+title: 风格化渲染 (NPR)
+title_en: Non-Photorealistic Rendering
+description: 覆盖从极低端 GLES 2.0 MatCap 与赛璐璐卡通色阶、背面外扩平滑法线描边、手绘排线与半调网点、二次元深度偏移等宽边缘光、屏幕空间折痕描边到高成本各向异性 Kuwahara 油画笔触与次世代光流风格化管线的全栈实用 NPR 选型。
+default_scene: npr-stage
+comparison_axes:
+  - key: silhouette_and_crease
+    label: 外轮廓与内部折痕能力
+    description: 能否稳定勾勒角色外轮廓、建筑硬折痕及服装褶皱，并避免硬边裂开或远景闪烁
+  - key: dynamic_lighting_fidelity
+    label: 动态光照与色阶控制
+    description: 是否随主光方向实时响应、支持冷暖暗部色相偏移与角色分区美术控光
+  - key: motion_coherence
+    label: 运动连贯性（防纱窗/闪烁）
+    description: 角色行走与镜头旋转时线条、网点与油画笔触是否稳定贴合几何而不抖动漂移
+  - key: mobile_cost_and_pipeline
+    label: 移动端成本与资产管线代价
+    description: 额外几何/全屏 Pass、带宽与离线烘焙（平滑法线、ILM/SDF 通道贴图）的综合成本
+decision_guide:
+  - scenario: 极限低端机 / 陶瓷玉石特质材质 / 无需响应动态太阳光
+    recommended_id: npr/matcap-stylized
+    reason: 单次视空间法线贴图采样即可伪造复杂打光质感，ALU 极致低廉但光向固定
+  - scenario: 跨端卡通/开放世界场景与角色基础风格化着色（GLES 2.0+）
+    recommended_id: npr/cel-toon-ramp
+    reason: 零额外 Pass，通过多阶色带 + 冷暖阴影色偏 + 硬边高光建立清晰明暗层次
+  - scenario: 二次元/格斗/动作游戏角色主力外轮廓描边（《原神》《罪恶装备》路线）
+    recommended_id: npr/inverted-hull-outline
+    reason: 配合平滑法线消除硬边裂口，线条贴合最稳无闪烁且可控部位粗细，但顶点量翻倍
+  - scenario: 漫画/版画/蜘蛛宇宙风格化表现（暗部排线或 Ben-Day 网点）
+    recommended_id: npr/hatching-halftone
+    reason: 极强印刷/手绘辨识度且零额外 RT，需在世界三平面映射与屏幕空间纱窗效应间取舍
+  - scenario: 现代二次元精细角色（等宽锐利边缘光 + 头发天使环 + 柔和面部光影）
+    recommended_id: npr/anime-character-npr
+    reason: 用屏幕深度偏移解决传统 Fresnel 边缘光在平坦表面糊成一片的痛点
+  - scenario: 全场景手绘建筑折痕与外轮廓统一勾线（《无主之地》《Hi-Fi Rush》路线）
+    recommended_id: npr/screen-space-outline
+    reason: 与顶点数解耦并能勾勒建筑内部折痕与服装褶皱，代价是 Depth+Normal 全屏带宽与远景闪烁风险
+  - scenario: PC 端浓郁油画 / 水彩绘本风或过场特写镜头
+    recommended_id: npr/kuwahara-painterly
+    reason: 各向异性结构张量驱动色块笔触极富艺术感染力，但高采样成本与小人脸糊化不适合常规手游
+  - scenario: 次世代 3A 定制风格化管线（消除油画闪烁与逐物体 Material ID 差异化处理）
+    recommended_id: npr/stylized-multibuffer-pipeline
+    reason: 需多 G-Buffer 与光流重投影笔触管线，属于重管线引擎级方案

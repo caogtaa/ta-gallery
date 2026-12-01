@@ -1,0 +1,117 @@
+#version 300 es
+/*
+ * Technique: Froxel Volumetric Fog - Stage 1: Froxel Light & Density Injection (Tiled 2D Atlas)
+ * Contract:
+ *   Inputs:
+ *     - gl_FragCoord.xy  (vec2): Pixel coordinate in packed 2D Froxel Atlas (cols*W x rows*H)
+ *   Uniforms:
+ *     - uShadowMap       (highp sampler2D): Directional light DEPTH_COMPONENT24 shadow map
+ *     - uInvViewProj     (mat4): Inverse camera view-projection matrix
+ *     - uLightViewProj   (mat4): Orthographic directional light view-projection matrix
+ *     - uCameraPos       (vec3): Camera world position
+ *     - uCameraForward   (vec3): Normalized camera forward direction (-Z in view space)
+ *     - uLightDir        (vec3): Normalized vector pointing toward directional sun
+ *     - uGridDim         (ivec3): Froxel dimensions (W, H, D)
+ *     - uAtlasGrid       (ivec2): Tile layout (cols, rows) where cols * rows >= D
+ *     - uFogNear         (float): Near depth of slice 0 (meters)
+ *     - uFogFar          (float): Far depth of slice D (meters)
+ *     - uHdrScale        (float): 1.0 for RGBA16F; >1.0 when packing into RGBA8 fallback
+ *   Outputs:
+ *     - fragColor        (vec4): rgb = analytically integrated slice scattering, a = slice transmittance
+ */
+precision highp float;
+
+uniform highp sampler2D uShadowMap;
+uniform mat4 uInvViewProj;
+uniform mat4 uLightViewProj;
+uniform vec3 uCameraPos;
+uniform vec3 uCameraForward;
+uniform vec3 uLightDir;
+
+uniform ivec3 uGridDim;
+uniform ivec2 uAtlasGrid;
+uniform float uFogNear;
+uniform float uFogFar;
+uniform float uFogDensity;
+uniform float uFogBaseHeight;
+uniform float uHeightFalloff;
+uniform float uAnisotropyG;
+uniform float uSunIntensity;
+uniform float uAmbientScatter;
+uniform float uNoiseStrength;
+uniform float uTime;
+uniform float uHdrScale;
+
+uniform vec3 uFogColor;
+uniform vec3 uSunScatterColor;
+
+out vec4 fragColor;
+
+const float PI = 3.14159265359;
+
+float proceduralMistNoise(vec3 p) {
+    float n1 = sin(p.x * 1.15 + sin(p.z * 0.92 + uTime * 0.35)) * cos(p.y * 1.35 + p.z * 0.65);
+    float n2 = sin(p.x * 2.4 - p.z * 2.1 + uTime * 0.5) * cos(p.y * 2.2 - p.x * 1.3);
+    return clamp(0.68 + 0.28 * n1 + 0.14 * n2, 0.25, 1.35);
+}
+
+float henyeyGreenstein(float cosTheta, float g) {
+    float g2 = g * g;
+    float denom = max(1.0 + g2 - 2.0 * g * cosTheta, 1e-4);
+    return (1.0 - g2) / (4.0 * PI * pow(denom, 1.5));
+}
+
+float sampleLightVisibility(vec3 worldPos) {
+    vec4 lc = uLightViewProj * vec4(worldPos, 1.0);
+    vec3 sc = (lc.xyz / lc.w) * 0.5 + 0.5;
+    if (sc.x < 0.0 || sc.x > 1.0 || sc.y < 0.0 || sc.y > 1.0 || sc.z > 1.0) {
+        return 1.0;
+    }
+    float mapDepth = texture(uShadowMap, sc.xy).r;
+    return (sc.z - 0.0025 <= mapDepth) ? 1.0 : 0.0;
+}
+
+void main() {
+    vec2 atlasPixel = floor(gl_FragCoord.xy);
+    vec2 gridXY = vec2(uGridDim.xy);
+    vec2 tileIdx = floor(atlasPixel / gridXY);
+    int sliceZ = int(tileIdx.y) * uAtlasGrid.x + int(tileIdx.x);
+
+    if (sliceZ >= uGridDim.z) {
+        fragColor = vec4(0.0, 0.0, 0.0, 1.0);
+        return;
+    }
+
+    vec2 cellXY = atlasPixel - tileIdx * gridXY;
+    vec2 screenUv = (cellXY + 0.5) / gridXY;
+
+    // Exponential depth slicing: dense near camera, smoothly stretched in distance
+    float invD = 1.0 / float(uGridDim.z);
+    float ratio = uFogFar / max(uFogNear, 0.01);
+    float z0 = uFogNear * pow(ratio, float(sliceZ) * invD);
+    float z1 = uFogNear * pow(ratio, float(sliceZ + 1) * invD);
+
+    vec4 farWorld = uInvViewProj * vec4(screenUv * 2.0 - 1.0, 1.0, 1.0);
+    vec3 rayDir = normalize(farWorld.xyz / farWorld.w - uCameraPos);
+    float cosView = max(dot(rayDir, normalize(uCameraForward)), 0.15);
+
+    float dist0 = z0 / cosView;
+    float dist1 = z1 / cosView;
+    float ds = max(dist1 - dist0, 0.001);
+    vec3 samplePos = uCameraPos + rayDir * (0.5 * (dist0 + dist1));
+
+    float hArg = clamp(-uHeightFalloff * (samplePos.y - uFogBaseHeight), -20.0, 4.0);
+    float baseDensity = uFogDensity * exp(hArg);
+    float density = baseDensity * mix(1.0, proceduralMistNoise(samplePos * 0.14), uNoiseStrength);
+
+    vec3 L = normalize(uLightDir);
+    float phase = henyeyGreenstein(dot(rayDir, L), clamp(uAnisotropyG, 0.0, 0.88)) * 4.0 * PI;
+    float vis = sampleLightVisibility(samplePos);
+
+    vec3 stepScattering = (uFogColor * uAmbientScatter + uSunScatterColor * (phase * uSunIntensity * vis)) * density;
+    float extinction = max(density * 1.15, 1e-5);
+    float stepTrans = exp(-extinction * ds);
+    vec3 sliceIntegral = (stepScattering - stepScattering * stepTrans) / extinction;
+
+    fragColor = vec4(sliceIntegral / uHdrScale, stepTrans);
+}

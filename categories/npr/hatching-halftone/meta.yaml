@@ -1,0 +1,86 @@
+id: npr/hatching-halftone
+title: 手绘交叉排线与漫画网点 (Cross-Hatching & Halftone)
+title_en: Tonal Cross-Hatching & Ben-Day Halftone Shading
+category: npr
+order: 4
+tags:
+  [
+    cross-hatching,
+    halftone,
+    ben-day-dots,
+    spider-verse,
+    comic,
+    gles2,
+    triplanar
+  ]
+summary: 在暗部过渡带按明暗层次叠层绘制 fwidth 抗锯齿手绘交叉排线或美漫 Ben-Day 半调圆点，支持一键对比世界三平面映射与屏幕空间“纱窗效应”。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - screen_space_derivatives
+  precision:
+    world_pos: highp
+    pattern_coords: highp
+    tone_blend: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "主流移动端（GLES 3.0，或 GLES 2.0 开启 OES_standard_derivatives）流畅运行；零额外
+    RenderTarget 带宽，风格辨识度极强"
+  tbdr_notes: "全部在单前向 Pass 内用程序化数学完成（或配合 1~2 张 Tonal Art Map
+    纹理），零离屏缓冲带宽；注意控制三平面投影的分支开销与高频笔触抗锯齿"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "0 (程序化排线/网点) 或 1~2 (Tonal Art Map 纹理)"
+  alu_level: medium
+  bandwidth_level: very_low
+  memory_notes: "程序化版本零额外显存占用；写实铅笔/炭笔风格可改为 6 通道打包的 2 张 TAM 纹理（约 1 MB）"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/hatching-halftone.frag.glsl
+    work_registers: 64
+    uniform_registers: 108
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 2.69
+      load_store: 0
+      texture: 0.25
+      varying: 1
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 6.81
+      load_store: 0
+      texture: 0.25
+      varying: 1
+      bound: arith_fma
+
+tradeoffs:
+  gains: "极强的手绘素描/美漫印刷辨识度（《蜘蛛侠：平行宇宙》《战场女武神》路线），零额外 RT 带宽，对低模几何瑕疵有天然视觉掩盖能力"
+  sacrifices: "面临经典的映射空间两难：屏幕空间映射画面最均匀但在相机/角色运动时出现明显“纱窗效应（Shower-Door
+    Effect）”；世界/对象空间映射贴合几何但随远近缩放导致远景摩尔纹或笔触过密"
+  best_for: "美漫/波普漫画风、铅笔素描/版画风、风格化阴影暗部质感强化"
+  avoid_when: "追求柔和写实材质表现，或缺乏 Mipmap/fwidth 抗锯齿的高频细密印刷点阵（极易在低分辨率手机屏产生闪烁摩尔纹）"
+  fallback_to: npr/cel-toon-ramp
+  upgrade_to: npr/kuwahara-painterly
+
+porting_hazards:
+  - screen_space_shower_door_artifact
+  - halftone_aliasing_fwidth_required
+  - triplanar_skinned_mesh_swimming
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: npr-stage
+  entry: ./demo.ts
+  external_repos: []

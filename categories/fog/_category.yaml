@@ -1,0 +1,34 @@
+id: fog
+title: 雾效渲染
+title_en: Fog & Atmospheric Scattering
+description: 覆盖从极低端 GLES 2.0 距离雾、大世界主力解析高度雾、屏幕空间阴影步进体积雾（Raymarching）到现代 3D Froxel 体积雾与次世代异质多散射体积雾的完整选型梯队。
+default_scene: fog-valley
+comparison_axes:
+  - key: altitude_stratification
+    label: 垂直分层与地形贴合
+    description: 能否让雾气沉在低洼河谷、高耸山脊清晰露出，而非均匀糊住整帧画面
+  - key: volumetric_occlusion
+    label: 体积光遮挡（丁达尔光柱）
+    description: 能否在拱门、建筑与山体遮挡后投射出真实立体光束与阴影通道
+  - key: pixel_vs_grid_cost
+    label: 全屏步进 vs 视锥体素成本
+    description: 随分辨率和 Overdraw 增长的片元开销扩展性与移动端 TBDR 带宽压力
+  - key: temporal_and_aliasing
+    label: 噪点、条带与体素漏光
+    description: 低采样下的步进条带/噪点 vs 低体素网格分辨率下的薄墙漏光瑕疵
+decision_guide:
+  - scenario: 极低端机 / 休闲小游戏 / 仅需隐藏远裁切面
+    recommended_id: fog/distance-exp-fog
+    reason: 前向着色器内零 Pass 零采样完成，ALU 成本近乎为零，完美兼容 GLES 2.0
+  - scenario: 手游开放世界 / MMORPG / 风格化大场景（GLES 2.0 / 3.0 主力）
+    recommended_id: fog/analytical-height-fog
+    reason: 解析积分无步进循环，兼具峡谷分层层次感与太阳前向散射氛围，且零额外 RT 带宽
+  - scenario: PC / 展台近景局部光柱、无需维护 3D 体素管线的快速体积光
+    recommended_id: fog/raymarched-volumetric-fog
+    reason: 像素级精准边界无薄墙体素漏光，但每像素高频步进采样在移动端代价过高
+  - scenario: 现代 PC / 主机 / 旗舰机全场景统一体积雾（多光源 + 低全屏成本）
+    recommended_id: fog/froxel-volumetric-fog
+    reason: 将步进与光照解耦到低分辨率 3D 视锥网格，全屏合成仅 O(1) 采样，是 3A 工业标配
+  - scenario: 次世代局部异质烟雾、3D 流体/VDB 驱动体积与多散射云雾耦合
+    recommended_id: fog/heterogeneous-volumetric-fog
+    reason: 需 Compute/稀疏体素与时域重投影，属于重管线引擎特性，适合 PC/主机高端管线

@@ -1,0 +1,229 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://ta-gallery.dev/schema/technique.schema.json",
+  "title": "TA Gallery Technique Metadata",
+  "type": "object",
+  "required": [
+    "id",
+    "title",
+    "title_en",
+    "category",
+    "tags",
+    "summary",
+    "backend",
+    "mobile",
+    "cost_profile",
+    "tradeoffs",
+    "porting_hazards",
+    "demo"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+/[a-z0-9-]+$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "title_en": {
+      "type": "string",
+      "minLength": 1
+    },
+    "category": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "order": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "minItems": 1
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1
+    },
+    "backend": {
+      "type": "object",
+      "required": ["min_api", "webgl_support", "required_features", "precision"],
+      "additionalProperties": false,
+      "properties": {
+        "min_api": {
+          "type": "string",
+          "enum": ["GLES2", "GLES3", "GLES3.1_Compute", "WebGPU_Vulkan_Metal", "DX12_MeshShader"]
+        },
+        "webgl_support": {
+          "type": "string",
+          "enum": ["webgl1", "webgl2", "webgpu", "none"]
+        },
+        "required_features": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "precision": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "enum": ["lowp", "mediump", "highp"]
+          }
+        }
+      }
+    },
+    "mobile": {
+      "type": "object",
+      "required": ["suitability", "tier_guidance", "tbdr_notes", "early_z_impact", "overdraw_risk"],
+      "additionalProperties": false,
+      "properties": {
+        "suitability": {
+          "type": "string",
+          "enum": ["recommended", "conditional", "avoid"]
+        },
+        "tier_guidance": { "type": "string", "minLength": 1 },
+        "tbdr_notes": { "type": "string", "minLength": 1 },
+        "early_z_impact": {
+          "type": "string",
+          "enum": ["none", "alpha_test_break", "depth_write_break"]
+        },
+        "overdraw_risk": {
+          "type": "string",
+          "enum": ["low", "medium", "high"]
+        }
+      }
+    },
+    "cost_profile": {
+      "type": "object",
+      "required": ["extra_passes", "render_targets", "texture_taps_per_pixel", "alu_level", "bandwidth_level"],
+      "additionalProperties": false,
+      "properties": {
+        "extra_passes": { "type": "integer", "minimum": 0 },
+        "render_targets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "scale", "format", "bytes_per_pixel"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string" },
+              "scale": { "type": "string" },
+              "format": { "type": "string" },
+              "bytes_per_pixel": { "type": "number", "minimum": 1 }
+            }
+          }
+        },
+        "texture_taps_per_pixel": { "type": "string" },
+        "alu_level": {
+          "type": "string",
+          "enum": ["very_low", "low", "medium", "high", "very_high"]
+        },
+        "bandwidth_level": {
+          "type": "string",
+          "enum": ["very_low", "low", "medium", "high", "very_high"]
+        },
+        "memory_notes": { "type": "string" }
+      }
+    },
+    "static_analysis": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "malioc": {
+          "type": ["object", "null"],
+          "required": [
+            "gpu",
+            "compiler_version",
+            "shader_file",
+            "work_registers",
+            "uniform_registers",
+            "stack_spilling",
+            "shortest_path_cycles",
+            "longest_path_cycles"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "gpu": { "type": "string" },
+            "compiler_version": { "type": "string" },
+            "shader_file": { "type": "string" },
+            "work_registers": { "type": "number" },
+            "uniform_registers": { "type": "number" },
+            "stack_spilling": { "type": "boolean" },
+            "has_late_zs_update": { "type": "boolean" },
+            "shortest_path_cycles": {
+              "type": "object",
+              "required": ["arithmetic", "load_store", "texture", "varying", "bound"],
+              "additionalProperties": false,
+              "properties": {
+                "arithmetic": { "type": "number" },
+                "load_store": { "type": "number" },
+                "texture": { "type": "number" },
+                "varying": { "type": "number" },
+                "bound": { "type": "string" }
+              }
+            },
+            "longest_path_cycles": {
+              "type": "object",
+              "required": ["arithmetic", "load_store", "texture", "varying", "bound"],
+              "additionalProperties": false,
+              "properties": {
+                "arithmetic": { "type": "number" },
+                "load_store": { "type": "number" },
+                "texture": { "type": "number" },
+                "varying": { "type": "number" },
+                "bound": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "tradeoffs": {
+      "type": "object",
+      "required": ["gains", "sacrifices", "best_for", "avoid_when", "fallback_to", "upgrade_to"],
+      "additionalProperties": false,
+      "properties": {
+        "gains": { "type": "string", "minLength": 1 },
+        "sacrifices": { "type": "string", "minLength": 1 },
+        "best_for": { "type": "string", "minLength": 1 },
+        "avoid_when": { "type": "string", "minLength": 1 },
+        "fallback_to": { "type": ["string", "null"] },
+        "upgrade_to": { "type": ["string", "null"] }
+      }
+    },
+    "porting_hazards": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "demo": {
+      "type": "object",
+      "required": ["mode", "scene", "entry", "external_repos"],
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["webgl2", "webgpu", "external-only"]
+        },
+        "scene": { "type": "string" },
+        "entry": { "type": ["string", "null"] },
+        "preview_note": { "type": "string" },
+        "external_repos": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["engine", "title", "url", "notes"],
+            "additionalProperties": false,
+            "properties": {
+              "engine": { "type": "string" },
+              "title": { "type": "string" },
+              "url": { "type": "string" },
+              "notes": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

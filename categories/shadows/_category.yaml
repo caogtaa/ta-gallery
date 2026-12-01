@@ -1,0 +1,34 @@
+id: shadows
+title: 阴影渲染
+title_en: Shadow Rendering
+description: 覆盖从极低端 GLES 2.0 假阴影、平面投影、实时 ShadowMap PCF、物理接触硬化软阴影 PCSS 到次世代虚拟阴影贴图（VSM）的完整工业选型梯队。
+default_scene: shadow-gym
+comparison_axes:
+  - key: contact_fidelity
+    label: 接触与轮廓精度
+    description: 物体落地根部是否贴合锐利、剪影是否与真实几何一致
+  - key: non_planar_support
+    label: 非平面与自阴影
+    description: 能否正确投射到斜坡、台阶及物体自身表面
+  - key: bandwidth_and_taps
+    label: 带宽与采样成本
+    description: 移动端 TBDR 的 RenderTarget 读写开销与片元纹理采样数
+  - key: artifact_sensitivity
+    label: 瑕疵敏感度
+    description: 对 Shadow Acne、Peter Panning、分辨率锯齿与噪点的容忍度
+decision_guide:
+  - scenario: 极限低端机 / 休闲小游戏 / 大量杂兵脚底定位
+    recommended_id: shadows/blob-shadow
+    reason: 零 RenderTarget 切换与零深度采样，仅用单个径向衰减贴片建立空间落地感
+  - scenario: MOBA / ARPG / 俯视角平坦战场主角与单位阴影（GLES 2.0/3.0）
+    recommended_id: shadows/planar-shadow
+    reason: 无 ShadowMap 分辨率锯齿与额外 RT 带宽，配合 Stencil 防叠黑即可获得锐利剪影
+  - scenario: 通用 3D 地形、起伏场景与中高端移动端主光源实时阴影
+    recommended_id: shadows/pcf-shadow
+    reason: 正确支持任意接收面与自阴影，使用旋转 Vogel Disk 4~9 tap 即可在移动端平衡柔度与成本
+  - scenario: PC / 主机端或旗舰机近景展示界面，需要真实“近实远虚”软阴影
+    recommended_id: shadows/pcss-shadow
+    reason: 通过 Blocker Search 实现接触硬化与自然半影，但片元采样代价过高不适合常规手游场景
+  - scenario: 次世代开放世界 / 大量动态光源与超高精细几何（UE5 等现代管线）
+    recommended_id: shadows/virtual-shadow-maps
+    reason: 按需分页提供等效 16K 精度并消除 CSM 级联接缝，但强依赖现代 GPU Compute/虚拟纹理管线

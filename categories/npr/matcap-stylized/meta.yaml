@@ -1,0 +1,82 @@
+id: npr/matcap-stylized
+title: MatCap 材质捕获渲染 (Stylized MatCap)
+title_en: Material Capture (View-Space Spherical Lighting)
+category: npr
+order: 1
+tags:
+  [
+    matcap,
+    view-space-normal,
+    gles2,
+    mobile-low-end,
+    zero-lighting-loop,
+    sculpt
+  ]
+summary: 将视空间法线直接映射为球形贴图 UV，以单次纹理采样烘焙复杂光照、环境反射与艺术边缘光，零实时光照计算，是移动端极致省算力的风格化捷径。
+
+backend:
+  min_api: GLES2
+  webgl_support: webgl1
+  required_features:
+    - basic_texture_sampling
+  precision:
+    view_normal: mediump
+    matcap_uv: mediump
+    output_color: lowp
+
+mobile:
+  suitability: recommended
+  tier_guidance: "全档位移动设备（含最老旧 GLES 2.0 硬件）闭眼可用；非常适合大量同屏道具、金属/玉石/陶瓷质感与角色展示界面"
+  tbdr_notes: "零额外 RenderTarget、零深度/阴影采样；整个片元着色器仅 1~2 次贴图采样与极少 ALU，带宽与寄存器占用几乎触底"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "1 (MatCap 球图) + 可选 1 (Albedo 漫反射)"
+  alu_level: very_low
+  bandwidth_level: very_low
+  memory_notes: "单张 256×256 ASTC 压缩 MatCap 仅占 ~32 KB 显存，全场景同材质共享"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/matcap.frag.glsl
+    work_registers: 26
+    uniform_registers: 20
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.84
+      load_store: 0
+      texture: 0.5
+      varying: 0.75
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 1.28
+      load_store: 0
+      texture: 0.5
+      varying: 1.13
+      bound: arith_fma
+
+tradeoffs:
+  gains: "仅需 1 次采样即可伪造极其复杂的三点布光、各向异性金属、次表面玉石或绘本手绘质感；对低端机与美术所见即所得极其友好"
+  sacrifices: "完全丧失动态场景光照方向响应（拖动主光方位角/仰角时材质明暗纹丝不动）；大面积平坦地面/墙面因法线单一会整片变成同一种颜色，无法接收实时投射阴影"
+  best_for: "固定相机或弱动态光的手游角色、金属/宝石/陶器材质替身、雕塑感风格化场景配件"
+  avoid_when: "昼夜交替动态光照大世界、大面积平坦建筑表面，或需要与实时阴影方向严格一致的写实/二次元主场景"
+  fallback_to: null
+  upgrade_to: npr/cel-toon-ramp
+
+porting_hazards:
+  - view_space_normal_orthographic_vs_perspective
+  - matcap_flat_surface_artifact
+  - linear_vs_srgb_matcap_encoding
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: npr-stage
+  entry: ./demo.ts
+  external_repos: []

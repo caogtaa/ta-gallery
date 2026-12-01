@@ -1,0 +1,69 @@
+/*
+ * Technique: Virtual Shadow Maps (VSM) - Reference Page Table Lookup Core (HLSL)
+ * Status: External-only architectural reference (requires Compute page marking + GPU-Driven culling).
+ *
+ * Contract:
+ *   Inputs:
+ *     - worldPos            (float3): Receiver world-space position
+ *     - cameraPos           (float3): Main camera world-space position
+ *     - clipmapViewProj[]   (float4x4): Orthographic VP matrices per Clipmap level
+ *     - pageTableBuffer     (StructuredBuffer<uint>): Indirection table mapping (clipLevel, vPageXY) -> physPageXY
+ *     - physicalPagePool    (Texture2D<float>): Packed 128x128 physical depth pages (Reversed-Z)
+ *
+ * Key Hazard Reminder:
+ *   - Physical pages are NOT spatially contiguous in the pool!
+ *     Multi-tap PCF/SMRT filters MUST offset in virtual space and re-query the page table per tap
+ *     whenever the offset crosses a 128-texel page boundary.
+ */
+
+static const uint VSM_PAGE_SIZE      = 128u;
+static const uint VSM_PAGE_SIZE_LOG2 = 7u;
+static const uint VSM_VIRTUAL_PAGES  = 128u; // 128 * 128 = 16384 virtual resolution
+static const uint VSM_VIRTUAL_RES    = VSM_PAGE_SIZE * VSM_VIRTUAL_PAGES;
+static const uint VSM_PAGE_VALID_BIT = 0x80000000u;
+
+struct VsmSampleResult {
+    bool  valid;
+    float depth;
+    uint  clipLevel;
+};
+
+uint PackPageTableIndex(uint clipLevel, uint2 vPageCoord) {
+    return (clipLevel * VSM_VIRTUAL_PAGES + vPageCoord.y) * VSM_VIRTUAL_PAGES + vPageCoord.x;
+}
+
+uint2 DecodePhysicalOrigin(uint pageEntry) {
+    uint physPageX = (pageEntry & 0xFFu);
+    uint physPageY = (pageEntry >> 8u) & 0xFFu;
+    return uint2(physPageX, physPageY) * VSM_PAGE_SIZE;
+}
+
+VsmSampleResult SampleVsmVirtualTexel(
+    uint clipLevel,
+    float2 virtualUV,
+    StructuredBuffer<uint> pageTableBuffer,
+    Texture2D<float> physicalPagePool
+) {
+    VsmSampleResult res;
+    res.valid = false;
+    res.depth = 0.0;
+    res.clipLevel = clipLevel;
+
+    if (any(virtualUV < 0.0) || any(virtualUV >= 1.0)) {
+        return res;
+    }
+
+    uint2 virtualTexel = uint2(virtualUV * float(VSM_VIRTUAL_RES));
+    uint2 vPageCoord   = virtualTexel >> VSM_PAGE_SIZE_LOG2;
+    uint2 inPageTexel  = virtualTexel & (VSM_PAGE_SIZE - 1u);
+
+    uint entry = pageTableBuffer[PackPageTableIndex(clipLevel, vPageCoord)];
+    if ((entry & VSM_PAGE_VALID_BIT) == 0u) {
+        return res; // Unmapped page -> caller may fall back to coarser clipLevel + 1
+    }
+
+    uint2 physOrigin = DecodePhysicalOrigin(entry);
+    res.depth = physicalPagePool.Load(int3(physOrigin + inPageTexel, 0));
+    res.valid = true;
+    return res;
+}

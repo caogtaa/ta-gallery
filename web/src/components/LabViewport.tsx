@@ -1,0 +1,530 @@
+import React from 'react';
+import {
+  ArrowLeftRight,
+  Columns2,
+  ExternalLink,
+  Layers,
+  RotateCcw,
+  Square,
+  AlertTriangle,
+} from 'lucide-react';
+import { CompareEngine, type CompareLayoutMode, type SceneCameraPreset } from '@shared/harness/compare-engine';
+import type {
+  CatalogTechnique,
+  CategoryMeta,
+  GlobalConstraints,
+  RuntimeStats,
+  TechniqueControlDef,
+  TechniqueRuntime,
+} from '@shared/types/technique';
+import { loadTechniqueFactory } from '../registry/demos';
+import { getApiBadgeClass, getMobileBadgeMeta } from '../utils/badges';
+import { ConstraintPanel } from './ConstraintPanel';
+import { SpecInspector } from './SpecInspector';
+
+interface LabViewportProps {
+  categories: CategoryMeta[];
+  techniques: CatalogTechnique[];
+  leftId: string;
+  rightId: string;
+  layoutMode: CompareLayoutMode;
+  constraints: GlobalConstraints;
+  onChangeLeftId: (id: string) => void;
+  onChangeRightId: (id: string) => void;
+  onChangeLayoutMode: (mode: CompareLayoutMode) => void;
+  onChangeConstraints: (next: GlobalConstraints) => void;
+}
+
+function ExternalOnlyCard({
+  tech,
+  onSwitchFallback,
+  compact = false,
+}: {
+  tech: CatalogTechnique;
+  onSwitchFallback?: (fallbackId: string) => void;
+  compact?: boolean;
+}) {
+  const mobileBadge = getMobileBadgeMeta(tech.mobile.suitability);
+  return (
+    <div
+      className={`flex h-full w-full flex-col items-center overflow-y-auto bg-[#0d111a]/95 px-5 pt-14 pb-16 text-center backdrop-blur-sm ${
+        compact ? 'px-3.5' : 'justify-center'
+      }`}
+    >
+      <div className={`w-full max-w-lg space-y-3 rounded-2xl border border-orange-500/30 bg-[#121723] text-left shadow-2xl ${compact ? 'p-4' : 'p-6'}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-orange-500/40 bg-orange-500/15 px-2 py-0.5 text-[11px] font-semibold text-orange-300">
+            <AlertTriangle className="h-3.5 w-3.5" />
+            引擎专属方案（浏览器无实时 Demo）
+          </span>
+          <div className="flex gap-1.5">
+            <span className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${getApiBadgeClass(tech.backend.min_api)}`}>
+              {tech.backend.min_api}
+            </span>
+            <span className={`rounded border px-1.5 py-0.5 text-[10px] ${mobileBadge.className}`}>
+              {mobileBadge.label}
+            </span>
+          </div>
+        </div>
+
+        <div>
+          <h3 className="text-base font-bold text-slate-50">{tech.title}</h3>
+          <p className="mt-1 text-xs leading-relaxed text-slate-400">
+            {tech.demo.preview_note ?? tech.summary}
+          </p>
+        </div>
+
+        <div className="space-y-1.5 rounded-lg border border-slate-800 bg-[#0b0e14] p-3 text-xs">
+          <div>
+            <span className="font-semibold text-emerald-300">获得：</span>
+            <span className="text-slate-300">{tech.tradeoffs.gains}</span>
+          </div>
+          <div>
+            <span className="font-semibold text-rose-300">牺牲：</span>
+            <span className="text-slate-300">{tech.tradeoffs.sacrifices}</span>
+          </div>
+        </div>
+
+        {tech.demo.external_repos.length > 0 && (
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              外部引擎参考工程与文档
+            </div>
+            {tech.demo.external_repos.map((repo) => (
+              <a
+                key={repo.url}
+                href={repo.url}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-start justify-between gap-2 rounded-lg border border-slate-800 bg-[#0b0e14] p-2.5 text-xs transition hover:border-cyan-500/40"
+              >
+                <div>
+                  <div className="font-medium text-cyan-300">
+                    [{repo.engine}] {repo.title}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-slate-500">{repo.notes}</div>
+                </div>
+                <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+              </a>
+            ))}
+          </div>
+        )}
+
+        {tech.tradeoffs.fallback_to && onSwitchFallback && (
+          <button
+            onClick={() => onSwitchFallback(tech.tradeoffs.fallback_to!)}
+            className="w-full rounded-lg bg-cyan-500/15 py-2 text-xs font-semibold text-cyan-200 ring-1 ring-cyan-500/40 transition hover:bg-cyan-500/25"
+          >
+            切换到可实时预览的降级方案 ({tech.tradeoffs.fallback_to})
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function StatsBadgeStrip({
+  label,
+  tech,
+  stats,
+  accent,
+}: {
+  label?: string;
+  tech: CatalogTechnique;
+  stats: RuntimeStats | null;
+  accent: 'cyan' | 'indigo';
+}) {
+  const mali = tech.static_analysis?.malioc;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-800/90 bg-[#0b0e14]/90 px-3 py-1.5 text-[11px] backdrop-blur-md">
+      {label && (
+        <span className={`font-semibold ${accent === 'cyan' ? 'text-cyan-300' : 'text-indigo-300'}`}>
+          {label}
+        </span>
+      )}
+      <span className="font-medium text-slate-100">{tech.title}</span>
+      {stats ? (
+        <>
+          <span className="font-mono text-slate-400">
+            Pass <strong className="text-slate-200">{stats.passes}</strong>
+          </span>
+          <span className="font-mono text-slate-400">
+            DC <strong className="text-slate-200">{stats.drawCalls}</strong>
+          </span>
+          <span className="font-mono text-slate-400">
+            RT带宽 <strong className={stats.estimatedRtBandwidthMb > 0 ? 'text-amber-300' : 'text-emerald-300'}>
+              {stats.estimatedRtBandwidthMb.toFixed(2)} MB/f
+            </strong>
+          </span>
+          {stats.shadowMapRes && (
+            <span className="font-mono text-slate-400">
+              SM <strong className="text-cyan-300">{stats.shadowMapRes}²</strong>
+            </span>
+          )}
+        </>
+      ) : (
+        <span className="font-mono text-orange-300">External-Only</span>
+      )}
+      {mali && (
+        <span className="font-mono text-slate-400">
+          G78: <strong className="text-cyan-300">{mali.longest_path_cycles.arithmetic}c/{mali.longest_path_cycles.texture}t</strong>
+        </span>
+      )}
+    </div>
+  );
+}
+
+export const LabViewport: React.FC<LabViewportProps> = ({
+  categories,
+  techniques,
+  leftId,
+  rightId,
+  layoutMode,
+  constraints,
+  onChangeLeftId,
+  onChangeRightId,
+  onChangeLayoutMode,
+  onChangeConstraints,
+}) => {
+  const canvasHostRef = React.useRef<HTMLDivElement | null>(null);
+  const engineRef = React.useRef<CompareEngine | null>(null);
+  const leftRuntimeRef = React.useRef<TechniqueRuntime | null>(null);
+  const rightRuntimeRef = React.useRef<TechniqueRuntime | null>(null);
+
+  const [splitRatio, setSplitRatio] = React.useState(0.5);
+  const [leftControls, setLeftControls] = React.useState<TechniqueControlDef[]>([]);
+  const [leftParams, setLeftParams] = React.useState<Record<string, number | boolean | string>>({});
+  const [rightControls, setRightControls] = React.useState<TechniqueControlDef[]>([]);
+  const [rightParams, setRightParams] = React.useState<Record<string, number | boolean | string>>({});
+  const [leftStats, setLeftStats] = React.useState<RuntimeStats | null>(null);
+  const [rightStats, setRightStats] = React.useState<RuntimeStats | null>(null);
+  const [fps, setFps] = React.useState(60);
+
+  const leftTech = techniques.find((t) => t.id === leftId) ?? techniques[0];
+  const rightTech = techniques.find((t) => t.id === rightId) ?? techniques[Math.min(1, techniques.length - 1)];
+  const isComparing = layoutMode !== 'single';
+  const activeScene = (
+    leftTech.demo.scene === 'fog-valley'
+      ? 'fog-valley'
+      : leftTech.demo.scene === 'npr-stage'
+        ? 'npr-stage'
+        : 'shadow-gym'
+  ) as SceneCameraPreset;
+  const lastSceneRef = React.useRef<SceneCameraPreset | null>(null);
+
+  // Initialize single CompareEngine once
+  React.useEffect(() => {
+    const host = canvasHostRef.current;
+    if (!host) return;
+    const engine = new CompareEngine(host, constraints, {
+      onStats: (l, r, nextFps) => {
+        setLeftStats(l);
+        setRightStats(r);
+        setFps(nextFps);
+      },
+    });
+    engine.setCameraPreset(activeScene, true);
+    lastSceneRef.current = activeScene;
+    engineRef.current = engine;
+    return () => {
+      engine.dispose();
+      engineRef.current = null;
+      leftRuntimeRef.current = null;
+      rightRuntimeRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Switch camera preset whenever the active testbed scene changes (shadow-gym <-> fog-valley)
+  React.useEffect(() => {
+    if (lastSceneRef.current !== activeScene) {
+      lastSceneRef.current = activeScene;
+      engineRef.current?.setCameraPreset(activeScene, true);
+    }
+  }, [activeScene]);
+
+  // Sync constraints, layout mode, and split ratio to engine
+  React.useEffect(() => {
+    engineRef.current?.setConstraints(constraints);
+  }, [constraints]);
+
+  React.useEffect(() => {
+    engineRef.current?.setLayoutMode(layoutMode);
+  }, [layoutMode]);
+
+  React.useEffect(() => {
+    engineRef.current?.setSplitRatio(splitRatio);
+  }, [splitRatio]);
+
+  // Load left & right runtimes dynamically when selected IDs or layout mode change
+  React.useEffect(() => {
+    let cancelled = false;
+
+    async function mountRuntimes() {
+      const [leftFactory, rightFactory] = await Promise.all([
+        loadTechniqueFactory(leftId),
+        isComparing ? loadTechniqueFactory(rightId) : Promise.resolve(null),
+      ]);
+      if (cancelled || !engineRef.current) return;
+
+      const nextLeft = leftFactory ? leftFactory() : null;
+      const nextRight = isComparing && rightFactory ? rightFactory() : null;
+
+      leftRuntimeRef.current = nextLeft;
+      rightRuntimeRef.current = nextRight;
+
+      setLeftControls(nextLeft ? nextLeft.getControls() : []);
+      setLeftParams(nextLeft ? nextLeft.getParams() : {});
+      setRightControls(nextRight ? nextRight.getControls() : []);
+      setRightParams(nextRight ? nextRight.getParams() : {});
+
+      engineRef.current.setRuntimes(nextLeft, nextRight);
+    }
+
+    mountRuntimes();
+    return () => {
+      cancelled = true;
+    };
+  }, [leftId, rightId, isComparing]);
+
+  const handleLeftParam = (key: string, value: number | boolean | string) => {
+    leftRuntimeRef.current?.setParam(key, value);
+    setLeftParams((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleRightParam = (key: string, value: number | boolean | string) => {
+    rightRuntimeRef.current?.setParam(key, value);
+    setRightParams((prev) => ({ ...prev, [key]: value }));
+  };
+
+  // Drag handler for Split Curtain divider
+  const startSplitDrag = (e: React.PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const host = canvasHostRef.current;
+    if (!host) return;
+
+    const onMove = (ev: PointerEvent) => {
+      const rect = host.getBoundingClientRect();
+      const next = (ev.clientX - rect.left) / Math.max(rect.width, 1);
+      setSplitRatio(Math.min(0.95, Math.max(0.05, next)));
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
+  return (
+    <div className="flex flex-col">
+      {/* Main Interactive Lab Grid */}
+      <div className="grid min-h-[600px] grid-cols-1 lg:grid-cols-[1fr_320px]">
+        {/* Left: Viewport Column */}
+        <div className="flex flex-col bg-[#0b0e14]">
+          {/* Viewport Top Toolbar */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-800 bg-[#10141f] px-4 py-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-lg border border-slate-800 bg-[#0b0e14] p-0.5 text-xs">
+                <button
+                  onClick={() => onChangeLayoutMode('single')}
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition ${
+                    layoutMode === 'single' ? 'bg-cyan-500 text-slate-950' : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <Square className="h-3 w-3" />
+                  单视图
+                </button>
+                <button
+                  onClick={() => onChangeLayoutMode('split')}
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition ${
+                    layoutMode === 'split' ? 'bg-cyan-500 text-slate-950' : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <ArrowLeftRight className="h-3 w-3" />
+                  卷帘对比
+                </button>
+                <button
+                  onClick={() => onChangeLayoutMode('side-by-side')}
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition ${
+                    layoutMode === 'side-by-side' ? 'bg-cyan-500 text-slate-950' : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <Columns2 className="h-3 w-3" />
+                  并排双视口
+                </button>
+              </div>
+
+              {/* Technique A selector (grouped by category) */}
+              <div className="flex items-center gap-1.5">
+                <span className="rounded bg-cyan-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-cyan-300">
+                  {isComparing ? 'A' : '方案'}
+                </span>
+                <select
+                  value={leftId}
+                  onChange={(e) => onChangeLeftId(e.target.value)}
+                  className="rounded-lg border border-slate-700 bg-[#0b0e14] px-2.5 py-1 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none"
+                >
+                  {categories.map((cat) => (
+                    <optgroup key={cat.id} label={`${cat.title} (${cat.title_en})`}>
+                      {techniques
+                        .filter((t) => t.category === cat.id)
+                        .map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.title} ({t.backend.min_api})
+                          </option>
+                        ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </div>
+
+              {/* Technique B selector (scoped to same scene for seamless A/B comparison) */}
+              {isComparing && (
+                <div className="flex items-center gap-1.5">
+                  <span className="rounded bg-indigo-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-indigo-300">
+                    B
+                  </span>
+                  <select
+                    value={rightId}
+                    onChange={(e) => onChangeRightId(e.target.value)}
+                    className="rounded-lg border border-slate-700 bg-[#0b0e14] px-2.5 py-1 text-xs text-slate-100 focus:border-indigo-500 focus:outline-none"
+                  >
+                    {techniques
+                      .filter((t) => t.demo.scene === leftTech.demo.scene)
+                      .map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.title} ({t.backend.min_api})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="hidden font-mono text-[11px] text-slate-500 sm:inline">
+                PC参考帧率: {fps} FPS (不代表移动端)
+              </span>
+              <button
+                onClick={() => engineRef.current?.resetCamera()}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-[#0b0e14] px-2.5 py-1 text-xs text-slate-300 transition hover:border-cyan-500/50 hover:text-cyan-200"
+              >
+                <RotateCcw className="h-3 w-3" />
+                重置视角
+              </button>
+            </div>
+          </div>
+
+          {/* 3D WebGL Canvas Stage */}
+          <div className="relative h-[540px] w-full flex-1 overflow-hidden bg-[#131722]">
+            <div ref={canvasHostRef} className="h-full w-full" />
+
+            {/* External-only Overlay for Single Mode */}
+            {layoutMode === 'single' && leftTech.demo.mode === 'external-only' && (
+              <div className="absolute inset-0 z-20">
+                <ExternalOnlyCard tech={leftTech} onSwitchFallback={(fb) => onChangeLeftId(fb)} />
+              </div>
+            )}
+
+            {/* External-only Half Overlays in Split / Side-by-Side */}
+            {isComparing && leftTech.demo.mode === 'external-only' && (
+              <div
+                className="absolute inset-y-0 left-0 z-20 overflow-hidden border-r border-slate-800"
+                style={{ width: layoutMode === 'split' ? `${splitRatio * 100}%` : '50%' }}
+              >
+                <ExternalOnlyCard tech={leftTech} compact onSwitchFallback={(fb) => onChangeLeftId(fb)} />
+              </div>
+            )}
+            {isComparing && rightTech.demo.mode === 'external-only' && (
+              <div
+                className="absolute inset-y-0 right-0 z-20 overflow-hidden border-l border-slate-800"
+                style={{ width: layoutMode === 'split' ? `${(1 - splitRatio) * 100}%` : '50%' }}
+              >
+                <ExternalOnlyCard tech={rightTech} compact onSwitchFallback={(fb) => onChangeRightId(fb)} />
+              </div>
+            )}
+
+            {/* Split Curtain Draggable Divider */}
+            {layoutMode === 'split' && (
+              <div
+                onPointerDown={startSplitDrag}
+                style={{ left: `${splitRatio * 100}%` }}
+                className="group absolute inset-y-0 z-30 -ml-3 flex w-6 cursor-ew-resize items-center justify-center select-none"
+                title="拖动卷帘对比左右方案"
+              >
+                <div className="h-full w-[2px] bg-cyan-400/90 shadow-[0_0_12px_rgba(56,189,248,0.85)]" />
+                <div className="absolute flex items-center gap-0.5 rounded-full border border-cyan-300/80 bg-[#0b0e14]/95 px-2 py-1 text-[10px] font-semibold text-cyan-200 shadow-lg transition group-hover:scale-105">
+                  <ArrowLeftRight className="h-3 w-3" />
+                </div>
+              </div>
+            )}
+
+            {/* Side-by-Side Center Divider */}
+            {layoutMode === 'side-by-side' && (
+              <div className="pointer-events-none absolute inset-y-0 left-1/2 z-20 w-[1px] bg-slate-700/90" />
+            )}
+
+            {/* Top Corner Floating Labels */}
+            <div className="pointer-events-none absolute top-3 left-3 z-20 flex items-center gap-2 rounded-lg border border-cyan-500/30 bg-[#0b0e14]/85 px-2.5 py-1 text-xs backdrop-blur-md">
+              <span className="h-2 w-2 rounded-full bg-cyan-400" />
+              <span className="font-semibold text-slate-100">
+                {isComparing ? `A · ${leftTech.title}` : leftTech.title}
+              </span>
+              <span className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${getApiBadgeClass(leftTech.backend.min_api)}`}>
+                {leftTech.backend.min_api}
+              </span>
+            </div>
+
+            {isComparing && (
+              <div className="pointer-events-none absolute top-3 right-3 z-20 flex items-center gap-2 rounded-lg border border-indigo-500/30 bg-[#0b0e14]/85 px-2.5 py-1 text-xs backdrop-blur-md">
+                <span className="h-2 w-2 rounded-full bg-indigo-400" />
+                <span className="font-semibold text-slate-100">B · {rightTech.title}</span>
+                <span className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${getApiBadgeClass(rightTech.backend.min_api)}`}>
+                  {rightTech.backend.min_api}
+                </span>
+              </div>
+            )}
+
+            {/* Bottom Architectural Cost HUD */}
+            <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex flex-wrap items-end justify-between gap-2">
+              <div className="flex flex-wrap gap-2">
+                <StatsBadgeStrip label={isComparing ? 'A' : undefined} tech={leftTech} stats={leftStats} accent="cyan" />
+                {isComparing && (
+                  <StatsBadgeStrip label="B" tech={rightTech} stats={rightStats} accent="indigo" />
+                )}
+              </div>
+
+              {leftStats?.note && layoutMode === 'single' && (
+                <div className="hidden items-center gap-1.5 rounded-lg border border-slate-800 bg-[#0b0e14]/85 px-2.5 py-1 text-[11px] text-slate-300 backdrop-blur-md xl:flex">
+                  <Layers className="h-3 w-3 text-cyan-400" />
+                  <span>{leftStats.note}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Hardware Constraints & Technique Params */}
+        <ConstraintPanel
+          activeScene={activeScene}
+          constraints={constraints}
+          onChangeConstraints={onChangeConstraints}
+          leftTitle={leftTech.title}
+          leftControls={leftControls}
+          leftParams={leftParams}
+          onLeftParamChange={handleLeftParam}
+          showRight={isComparing}
+          rightTitle={rightTech.title}
+          rightControls={rightControls}
+          rightParams={rightParams}
+          onRightParamChange={handleRightParam}
+        />
+      </div>
+
+      {/* Bottom Knowledge Drawer: Spec + Core GLSL + Mali-G78 + AI Porting Prompt */}
+      <SpecInspector leftTech={leftTech} rightTech={isComparing ? rightTech : null} isComparing={isComparing} />
+    </div>
+  );
+};

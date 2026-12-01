@@ -1,0 +1,77 @@
+id: shadows/virtual-shadow-maps
+title: 虚拟阴影贴图 (Virtual Shadow Maps / VSM)
+title_en: Virtual Shadow Maps (Clipmap Paged Shadows)
+category: shadows
+order: 5
+tags: [vsm, virtual-texture, clipmap, gpu-driven, next-gen, engine-only]
+summary: 为每个光源分配等效 16K×16K 的虚拟阴影空间，通过屏幕可见性反馈按需分配与缓存 128×128 物理深度页，消除传统 CSM 级联接缝并匹配高精度几何。
+
+backend:
+  min_api: DX12_MeshShader
+  webgl_support: none
+  required_features:
+    - compute_shader
+    - atomic_uint_buffer
+    - indirect_draw
+    - texture_array_physical_pool
+    - hi_z_culling
+  precision:
+    world_pos: highp
+    page_table_index: highp
+    physical_depth: highp
+
+mobile:
+  suitability: avoid
+  tier_guidance: "不适用于移动端（显存物理页池占用、Compute/Atomics 带宽以及缺乏虚拟化几何管线使其在移动 GPU 上性价比极低）；主要用于 PC / PS5 / Xbox Series 次世代项目"
+  tbdr_notes: "依赖全屏深度反馈标记可见页、Compute 页表分配、GPU-Driven 多视口簇剔除与大物理池原子写入，与移动端 TBDR 内存模型严重冲突"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 5
+  render_targets:
+    - name: physical_page_pool
+      scale: fixed_pool_2048_pages_128x128
+      format: R32_UINT_or_D32F
+      bytes_per_pixel: 4
+    - name: page_table_buffer
+      scale: virtual_128x128_pages_x_clipmaps
+      format: R32_UINT
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: "1 (页表间接寻址) + 1~16 (物理页内 SMRT/PCF)"
+  alu_level: high
+  bandwidth_level: very_high
+  memory_notes: "典型物理页池占 64~256 MB 显存，且强烈依赖静态页缓存机制（仅重绘动态物体或失效页）控制每帧开销"
+
+static_analysis:
+  malioc: null
+
+tradeoffs:
+  gains: "近乎像素级稳定的 16K 等效阴影精度、彻底消除传统 CSM 级联切换跳跃感、极少 Bias 调参、支持海量动态点/聚光源与静态页跨帧缓存"
+  sacrifices: "极高的管线架构复杂度（需反馈 Pass、页表管理、物理页 LRU 池、Compute/Indirect 剔除与静态缓存失效逻辑）；固定基线显存与 Compute 开销高；传统非虚拟化网格未做页级剔除时会大幅掉帧"
+  best_for: "PC / 主机次世代开放世界、UE5 Nanite 管线或具备 GPU-Driven 剔除能力的自研/HDRP 引擎"
+  avoid_when: "任何移动端/WebGL 项目、轻量化独立游戏、或未接入 GPU-Driven 剔除的传统前向渲染管线"
+  fallback_to: shadows/pcss-shadow
+  upgrade_to: null
+
+porting_hazards:
+  - virtual_page_table_indirection
+  - static_vs_dynamic_page_invalidation
+  - compute_atomic_page_marking
+  - gpu_driven_cluster_culling_required
+  - reversed_z_depth_comparison
+
+demo:
+  mode: external-only
+  scene: shadow-gym
+  entry: null
+  preview_note: "VSM 强依赖 Compute Shader 原子页标记、GPU-Driven Indirect Draw、大物理页池与跨帧静态页缓存，无法在轻量 WebGL2 环境中高保真复现。本主库保留完整架构规约、选型权衡与核心页表寻址 HLSL，完整实现请参考外部引擎仓库。"
+  external_repos:
+    - engine: Unreal Engine 5
+      title: UE5 Official Virtual Shadow Maps Documentation & Source
+      url: https://dev.epicgames.com/documentation/en-us/unreal-engine/virtual-shadow-maps-in-unreal-engine
+      notes: 业界最成熟的 VSM 生产级实现（16K Clipmaps + 128x128 物理页池 + Nanite 软光栅页级剔除）
+    - engine: Unity URP / HDRP
+      title: Unity Adaptive / Virtual Shadow Architecture Reference (Community & SIGGRAPH)
+      url: https://advances.realtimerendering.com/s2021/
+      notes: 参考 SIGGRAPH 2021 Advances in Real-Time Rendering 中 Nanite/VSM 讲座与 Unity SRP Compute 管线适配思路

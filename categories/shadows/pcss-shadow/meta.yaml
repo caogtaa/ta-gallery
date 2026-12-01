@@ -1,0 +1,93 @@
+id: shadows/pcss-shadow
+title: 百分比接近软阴影 (PCSS)
+title_en: Percentage-Closer Soft Shadows
+category: shadows
+order: 4
+tags:
+  [
+    shadow-map,
+    pcss,
+    soft-shadow,
+    contact-hardening,
+    blocker-search,
+    desktop
+  ]
+summary: 通过 Blocker Search 估算遮挡物平均深度，按遮挡物到接收面的物理距离动态缩放 PCF 滤波半径，实现“近实远虚”的接触硬化软阴影。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - depth_texture
+    - screen_space_derivatives
+    - dynamic_loop_branching
+  precision:
+    world_pos: highp
+    shadow_coord: highp
+    shadow_depth: highp
+    blocker_accum: highp
+
+mobile:
+  suitability: avoid
+  tier_guidance: "低中端移动设备强烈不推荐；仅高端旗舰机在主角特写/展示界面、低 Overdraw 且配合时域降噪（TAA）时谨慎开启"
+  tbdr_notes: "片元阶段两轮随机分布高频纹理采样（Blocker Search 8~24 taps + 变半径 PCF 12~32
+    taps），大半径采样导致 Texture Cache 严重抖动与热降频；即便有无遮挡 Early-Out，半影区仍构成显著填充率热点"
+  early_z_impact: none
+  overdraw_risk: high
+
+cost_profile:
+  extra_passes: 1
+  render_targets:
+    - name: shadow_depth_map
+      scale: fixed_1024
+      format: D24
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: "20~56 (Blocker Search + Variable-Radius PCF)"
+  alu_level: very_high
+  bandwidth_level: very_high
+  memory_notes: "与标准 ShadowMap 共享同一张深度图，显存占用相同，但片元采样纹理带宽和缓存缺失率成倍飙升"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/pcss-receive.frag.glsl
+    work_registers: 32
+    uniform_registers: 128
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.97
+      load_store: 0
+      texture: 0
+      varying: 0.75
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 14.38
+      load_store: 1
+      texture: 14
+      varying: 0.75
+      bound: arith_fma
+
+tradeoffs:
+  gains: "具备接近真实面光源的接触硬化（Contact Hardening）与随距离自然扩张的半影，物体接地感远超固定半径 PCF"
+  sacrifices: "极高的片元纹理采样数、缓存未命中率与动态分支发散；低采样数下大半径半影噪点明显，通常需额外配合 TAA 或屏幕空间降噪 Pass"
+  best_for: "PC / 主机端高质量实时阴影、角色捏脸/展台近景特写、渲染品质基准对照"
+  avoid_when: "常规中低端手游大世界、高 Overdraw 复杂场景、无 TAA 且无法承受高采样数的低带宽平台"
+  fallback_to: shadows/pcf-shadow
+  upgrade_to: shadows/virtual-shadow-maps
+
+porting_hazards:
+  - shadow_depth_raw_vs_compare_sampler
+  - reversed_z_depth_comparison
+  - shadow_bias_handedness
+  - half_precision_depth_acne
+  - screen_space_dither_banding
+  - srp_batcher_cbuffer
+  - urp_main_light_shadow_cascade_api
+
+demo:
+  mode: webgl2
+  scene: shadow-gym
+  entry: ./demo.ts
+  external_repos: []

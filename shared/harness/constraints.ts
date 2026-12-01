@@ -1,0 +1,64 @@
+import type { GlobalConstraints } from '../types/technique';
+
+export const DEFAULT_CONSTRAINTS: GlobalConstraints = {
+  shadowMapSize: 1024,
+  qualityTier: 'medium',
+  lightAzimuthDeg: 38,
+  lightElevationDeg: 44,
+  animate: true,
+  showWireframe: false,
+  nprCharacter: 'auto',
+  nprLocomotion: 'patrol',
+  nprGait: 'walk',
+};
+
+export const SCENE_DEFAULT_LIGHTING: Record<string, Pick<GlobalConstraints, 'lightAzimuthDeg' | 'lightElevationDeg'>> = {
+  'shadow-gym': {
+    lightAzimuthDeg: 38,
+    lightElevationDeg: 44,
+  },
+  'fog-valley': {
+    // Low sun shining forward-right THROUGH the viaduct arches toward the camera for dramatic God Rays
+    lightAzimuthDeg: -162,
+    lightElevationDeg: 22,
+  },
+  'npr-stage': {
+    // Warm 3/4 key light illuminating character face/body and courtyard props cleanly
+    lightAzimuthDeg: 42,
+    lightElevationDeg: 38,
+  },
+};
+
+export interface ConstraintPreset {
+  id: string;
+  label: string;
+  description: string;
+  patch: Partial<GlobalConstraints>;
+}
+
+export const CONSTRAINT_PRESETS: ConstraintPreset[] = [
+  {
+    id: 'mobile-low',
+    label: '中低端手游',
+    description: '512 ShadowMap · 低采样档位（快速暴露分辨率锯齿与噪点）',
+    patch: { shadowMapSize: 512, qualityTier: 'low' },
+  },
+  {
+    id: 'mobile-mid',
+    label: '主流移动机',
+    description: '1024 ShadowMap · 中采样档位',
+    patch: { shadowMapSize: 1024, qualityTier: 'medium' },
+  },
+  {
+    id: 'desktop-high',
+    label: 'PC / 主机高配',
+    description: '2048 ShadowMap · 高采样档位',
+    patch: { shadowMapSize: 2048, qualityTier: 'high' },
+  },
+  {
+    id: 'extreme-low',
+    label: '极限 256 压力',
+    description: '256 ShadowMap · 用于直观观察锯齿与滤波半径放大效应',
+    patch: { shadowMapSize: 256, qualityTier: 'low' },
+  },
+];
