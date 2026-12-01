@@ -1,0 +1,87 @@
+id: terrain/height-blend-terrain
+title: 高度混合与细节融合地形 (Height-Based Splat Blending)
+title_en: Height-Lerped Splatmap Terrain with Micro/Macro Breakup
+category: terrain
+order: 2
+tags:
+  [
+    terrain,
+    height-blend,
+    splatmap,
+    detail-crevices,
+    mobile-standard,
+    gles2
+  ]
+summary: 复用每层 Albedo 的 Alpha
+  通道打包高度图（零新增采样器），按“权重+局部高度”竞争决定接缝归属，彻底消除线性混叠的半透明糊泥感，让草皮自然钻入鹅卵石缝隙、积雪落进岩石沟壑。
+
+backend:
+  min_api: GLES2
+  webgl_support: webgl1
+  required_features:
+    - basic_texture_sampling
+  precision:
+    world_uv: highp
+    height_blend_and_shading: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "所有现代 3D 手游与 PC 写实/风格化地形的绝对性价比之王：只需把单通道高度图打包进
+    Albedo.a（零新增纹理采样！），增加不足 15 条标量 ALU 指令即可实现质的画质飞跃"
+  tbdr_notes: "纹理采样数与传统 Linear Splatmap
+    完全一致（零带宽增加）；需注意在移动端必须做零权重防渗漏保护（smoothstep(0, 0.12, w)），防止 w=0
+    的高耸石块层在纯草地上意外露头"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "9 (与线性 Splatmap 完全一致：高度打包在 Albedo.a)"
+  alu_level: low
+  bandwidth_level: medium
+  memory_notes: "零额外纹理或 RT 显存！只需规范美术出图管线，将各层 Heightmap 打包进 Albedo 贴图的 Alpha 通道（或 MaskMap.b）。"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/height-blend.frag.glsl
+    work_registers: 64
+    uniform_registers: 86
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.38
+      load_store: 0
+      texture: 2.25
+      varying: 0.63
+      bound: texture
+    longest_path_cycles:
+      arithmetic: 6.09
+      load_store: 0
+      texture: 2.25
+      varying: 1
+      bound: arith_fma
+
+tradeoffs:
+  gains: "零新增纹理采样与零带宽代价下，彻底消灭过渡带半透明糊泥感；鹅卵石路缝隙长草、岩石沟壑积雪的物理层次极强；配合宏观低频色彩微扰可轻微缓解单调感"
+  sacrifices: "仍使用平面 XZ UV，75°+ 垂直悬崖岩壁依然存在纵向拉丝；过渡深度过小（如
+    0.02）时在低分辨率贴图远景可能出现微弱锯齿闪烁（需随距离适当放宽 blendDepth）"
+  best_for: "几乎所有移动端与 PC 3D 项目的标准地表混叠方案（Unity HDRP / URP 自定义地形 / Unreal HeightLerp 标配）"
+  avoid_when: "连 Alpha 通道也被完全占满且极端受限于 4-bit 压缩的古老低端包体（此时可退回线性混叠）"
+  fallback_to: terrain/linear-splatmap
+  upgrade_to: terrain/triplanar-cliff-terrain
+
+porting_hazards:
+  - terrain_height_blend_zero_weight_leak
+  - terrain_height_blend_distance_aliasing
+  - terrain_splatmap_addpass_overdraw
+  - linear_vs_srgb_terrain_albedo
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: terrain-ridge
+  entry: ./demo.ts
+  external_repos: []

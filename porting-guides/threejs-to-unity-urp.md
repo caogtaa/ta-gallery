@@ -291,6 +291,55 @@ float  viewZ    = LinearEyeDepth(rawDepth, _ZBufferParams);
 
 ---
 
+### 模式 F：地形渲染专项移植模板（Height-Blend · Triplanar/Biplanar · Hex-Tiling · Instanced CDLOD · RVT）
+
+> **Unity URP 地形共性铁律（所有地形条目必查）**：
+> 1. **删除手动 Gamma 与 Tonemap**：WebGL2 原型中的 `pow(albedoSrgb, 2.2)` 与 `tonemapAndSrgb()` 仅用于浏览器自包含展示；Unity URP 为原生 Linear 管线，Albedo 贴图勾选 `sRGB` 由硬件自动解码，片元直接接入 `UniversalFragmentPBR` 或输出 Linear HDR 交给 URP 后处理。
+> 2. **严格规避 `AddPass` 整块重绘**：URP 内置 `Terrain/Lit` 超过 4 层会自动触发第二轮 `AddPass`；移动端应限制单块 ≤ 4 层，或用自定义 `Texture2DArray` Shader 在单 Pass 内按 Top-3 权重采样。
+> 3. **Unity 地形法线格式与粗糙度通道冲突**：Unity 移动端法线图（ASTCnm / DXT5nm / BC5）必须用 `UnpackNormalScale(raw, scale)` 解包，切忌直接 `raw.rgb * 2 - 1`！且 Unity 压缩法线会占用 `.a` 存法线 X 通道（BC5 为 `1.0`），**严禁沿用原型中从 `NormalMap.a` 读取粗糙度的写法**，应改读 `MaskMap.a`（Smoothness）或每层标量 `half4 _LayerRoughness`。
+
+#### F1. 高度混合与三平面/双平面悬崖（`terrain/height-blend-terrain` & `terrain/triplanar-cliff-terrain`）
+- **复用 Unity `MaskMap.b`（零额外采样器）**：Unity `TerrainLayer` 原生 `MaskMap` 的 `B` 通道即为 Height，直接送入零权重防渗漏公式（注意未涂刷全零像素须回退至 `splatW` / `half4(1,0,0,0)` 防 `normalize(0)=NaN`）：
+  ```hlsl
+  half  sSum     = splat.r + splat.g + splat.b + splat.a;
+  half4 splatW   = (sSum > 1e-4h) ? (splat / sSum) : half4(1.0h, 0.0h, 0.0h, 0.0h);
+  half4 gatedH   = heights * smoothstep(0.0h, 0.12h, splatW);
+  half4 score    = splatW + gatedH;
+  half  maxScore = max(max(score.r, score.g), max(score.b, score.a));
+  half4 b        = max(score - (maxScore - max(depth, 0.015h)), 0.0h) * step(0.001h, splatW);
+  half  bSum     = b.r + b.g + b.b + b.a;
+  half4 finalW   = (bSum > 1e-4h) ? (b / bSum) : splatW;
+  ```
+- **坡度自适应 Triplanar 与 IQ Biplanar 显式导数铁律**：
+  - 必须在任何 `if (geomN.y > _CliffThreshold)` 分支或 Biplanar 选轴之前计算 `float3 dpdx = ddx(pScaled); float3 dpdy = ddy(pScaled);`，分支内一律调用 `SAMPLE_TEXTURE2D_GRAD`（严禁普通 `SAMPLE_TEXTURE2D` 引发棱角 Mip 亮线！）；
+  - Whiteout 三平面法线在 Unity（OpenGL 绿通道 `+Y` 法线）下与原型一致，必须乘带符号的 `geomN.x / geomN.y / geomN.z`（防 `-X/-Z` 背向悬崖法线翻转！）。
+
+#### F2. Hex/Simplex 3-Tap 随机反平铺（`terrain/stochastic-antitiling`）
+- **GLSL `mat2` vs HLSL `float2x2` 矩阵乘法陷阱（高危！）**：
+  - GLSL `mat2(c, -s, s, c)` 是**按列填充**的，而 HLSL `float2x2(c, s, -s, c)` 是**按行填充**的！移植旋转矩阵与 `transpose(r)` 反向法线旋转时务必核对行列顺序：
+    ```hlsl
+    // HLSL 行主序 2D 逆时针旋转矩阵: uv' = mul(rot, uv)
+    float2x2 rot = float2x2(c, -s, s, c);
+    float2   uvK = mul(rot, uv) + h;
+    float2   dxK = mul(rot, duvdx);
+    float2   dyK = mul(rot, duvdy);
+    // 法线贴图反向旋转 (rot^T)
+    nTS.xy = mul(transpose(rot), nTS.xy);
+    ```
+  - 严禁把 `Triplanar(3×)` 和 `Hex-Tiling(3×)` 在移动端直接叠加成 `9×` 采样！
+
+#### F3. GPU 实例化 CDLOD 地形（`terrain/gpu-clipmap-cdlod`）
+- **严格双侧零裂缝参数与单 DrawCall 接入**：
+  - C# 每帧按 **2D XZ AABB 距离**（须与顶点着色器一致！）执行四叉树节点选取，保证 `(2 * morphStartRatio - 1) * lodFactor >= sqrt(2)`（推荐 `morphStartRatio = 0.86`, `lodFactor >= 2.0`，且最粗根 LOD 禁用形变），在 DX11+/Metal/Vulkan（`#pragma target 4.5`）下将 `Vector4(originX, originZ, nodeSize, lodLevel)` 上传至 `GraphicsBuffer` (`StructuredBuffer<float4> _NodeBuffer`)，用 `Graphics.RenderMeshPrimitives` 搭配 `RenderParams`（**务必显式设置 `shadowCastingMode = On` 与覆盖 `[baseY, baseY + maxHeight]` 的 `worldBounds`**）单次实例化绘制 `M×M`（偶数格、Unity CW 正面绕序、对角线 `(x,z)→(x+1,z+1)`）静态 Patch 网格；
+  - **GLES 3.0 / 3.1 兼容回退（关键！）**：Android GLES 3.0 无 SSBO，GLES 3.1 规范 `GL_MAX_VERTEX_SHADER_STORAGE_BLOCKS == 0`，面向 GLES 3.x 设备不可在 VS 中使用 `StructuredBuffer`——应改用 `Graphics.RenderMeshInstanced` + 每实例 UBO 数组，或将节点列表写入 `RGBAFloat` 纹理以 `LOAD_TEXTURE2D` 读取；
+  - **VS 整数安全、半纹素对齐与高度/法线拆分**：顶点着色器通过 `SV_InstanceID` 索引节点，先 `floor(grid + 0.5)` 再用 `frac(gridInt * 0.5) * 2.0` 计算奇偶（防 `fmod(1.99999, 2.0)` 炸裂）；先完成 `morphedXZ` 再用半纹素居中 UV `(normUv*(N-1)+0.5)/N` 采样 **`R16_UNorm` 高度图**（消除大世界 FP16 高度台阶），片元宏法线从**独立 `RG8/BC5` 宏法线图**重建 `ny = sqrt(saturate(1 - dot(nXZ, nXZ)))`（勿把 `R16_UNorm` 当 `RGBA16F` 读 `.gba`！）；
+  - **多 Pass 严格对齐**：必须内联共享同一套 `EvaluateCDLODVertex` 与全局主相机焦点 `_CDLODFocusPos`（**严禁在 `ShadowCaster` 中用 `_WorldSpaceCameraPos`**！）的 `ShadowCaster`（含 `ApplyShadowBias` + `_CASTING_PUNCTUAL_LIGHT_SHADOW` + `UNITY_REVERSED_Z` 钳位）、`DepthOnly` 与 `DepthNormals`（支撑 URP SSAO 与 Decal）Pass；片元光照主体使用 `half` 保住 Mali-G78 100% 线程占用率。
+
+#### F4. RVT 与 GPU 细分（`terrain/rvt-and-tessellation`）
+- 参考 `core/rvt-terrain-sample.hlsl.txt`：在 Unity 6 RenderGraph 中新增 `1/8` 屏 Feedback Pass（`AsyncGPUReadback` 驱动 C# LRU 页表）与限额 Bake Pass（每帧烘焙 2~4 个带 4px Border Padding 的物理瓦片），主地表及静态岩石底边统一调用 `SampleTerrainRVT(worldPos)` 实现恒定 $O(1)$ 采样与零接缝融边。
+
+---
+
 ## 5. Agent 输出前必检 Checklist（8 项硬验收）
 
 每次完成向 Unity URP 的代码翻译后，必须逐项自查并在回复中简要确认：

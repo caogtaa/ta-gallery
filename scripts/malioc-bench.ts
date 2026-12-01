@@ -145,7 +145,12 @@ function pickPrimaryFragmentShader(coreDir: string): string | null {
       f.includes('bloom-upsample') ||
       f.includes('ssao-gtao') ||
       f.includes('bokeh-dof') ||
-      f === 'fxaa.frag.glsl'
+      f === 'fxaa.frag.glsl' ||
+      f.includes('linear-splat') ||
+      f.includes('height-blend') ||
+      f.includes('triplanar-terrain') ||
+      f.includes('stochastic-terrain') ||
+      f.includes('clipmap-cdlod')
   );
   if (priority) return priority;
   const nonHelper = frags.find(

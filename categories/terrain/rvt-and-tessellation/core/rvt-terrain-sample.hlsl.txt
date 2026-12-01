@@ -1,0 +1,129 @@
+// ============================================================================
+// TA Gallery — Runtime Virtual Texturing (RVT) Sampling & Feedback Reference (HLSL)
+// Engine-Only Architecture Reference (Unity URP/HDRP RenderGraph & UE5 Compatible)
+//
+// Core Idea:
+//   Main terrain & rock-blending shaders pay a CONSTANT O(1) cost (1 PageTable tap +
+//   2 Physical Cache taps), completely independent of whether the terrain blends 4 or 32
+//   layers + splines + decals + Hex-Tiling!
+// ============================================================================
+
+TEXTURE2D(_RVTPageTableTex);       // Indirection table: R = physTileX/255, G = physTileY/255, B = residentMip/255
+TEXTURE2D(_RVTPhysicalAlbedoTex);  // Physical cache atlas (sRGB RGB = Albedo, A = Height/AO)
+TEXTURE2D(_RVTPhysicalNormalTex);  // Physical cache atlas (RG = Oct/XY Normal, B = Roughness, A = Specular)
+SAMPLER(sampler_PointClamp);
+SAMPLER(sampler_LinearClamp);      // Or Aniso4x Clamp (safe ONLY with physical border padding!)
+
+// RVT layout constants bound per-terrain volume
+float4 _RVTWorldBounds;     // xy = worldMinXZ, zw = 1.0 / worldExtentXZ
+float4 _RVTVirtualParams;   // x = virtualPagesPerSide (e.g. 1024), y = maxMipLevel (e.g. 10),
+                            // z = tileInnerSizePx (e.g. 248), w = tileBorderPx (e.g. 4 -> total 256)
+float4 _RVTPhysicalParams;  // x = physTilesPerSide (e.g. 16), y = 1.0 / physAtlasSizePx (e.g. 1/4096),
+                            // z = tileTotalSizePx (e.g. 256), w = mipBias
+
+struct RVTSampleResult
+{
+    half3 albedoLinear;
+    half3 worldNormal;
+    half  roughness;
+    half  height;
+};
+
+// --- 1. Compute Requested Virtual Mip Level from World XZ Footprints ---
+
+float ComputeVirtualMipLevel(float2 vUv, out float2 dvdx, out float2 dvdy)
+{
+    dvdx = ddx(vUv);
+    dvdy = ddy(vUv);
+
+    // Virtual texture full resolution in texels = virtualPagesPerSide * tileInnerSizePx
+    float virtualTexelRes = _RVTVirtualParams.x * _RVTVirtualParams.z;
+    float2 dxTexels = dvdx * virtualTexelRes;
+    float2 dyTexels = dvdy * virtualTexelRes;
+
+    // Anisotropic-safe min/max footprint mip estimation
+    float rho2 = max(dot(dxTexels, dxTexels), dot(dyTexels, dyTexels));
+    float mip  = 0.5 * log2(max(rho2, 1e-6)) + _RVTPhysicalParams.w;
+    return clamp(mip, 0.0, _RVTVirtualParams.y);
+}
+
+// --- 2. Feedback Pass Output (Run at 1/4 or 1/8 Resolution for LRU Page Streaming) ---
+
+uint4 EncodeRVTFeedbackPageID(float3 worldPos)
+{
+    float2 vUv = saturate((worldPos.xz - _RVTWorldBounds.xy) * _RVTWorldBounds.zw);
+    float2 dvdx, dvdy;
+    float  mipF = ComputeVirtualMipLevel(vUv, dvdx, dvdy);
+    uint   mip  = (uint)floor(mipF);
+
+    float pagesAtMip = max(1.0, _RVTVirtualParams.x / exp2((float)mip));
+    uint2 pageCoord  = (uint2)floor(vUv * pagesAtMip);
+    return uint4(pageCoord.x, pageCoord.y, mip, 255u);
+}
+
+// --- 3. Main Pass O(1) Physical Cache Lookup with Strict Border-Padding Remap ---
+
+RVTSampleResult SampleTerrainRVT(float3 worldPos)
+{
+    float2 vUv = saturate((worldPos.xz - _RVTWorldBounds.xy) * _RVTWorldBounds.zw);
+    float2 dvdx, dvdy;
+    float  reqMip = ComputeVirtualMipLevel(vUv, dvdx, dvdy);
+
+    // Point-sample Indirection Page Table at requested mip.
+    // Note: The LRU scheduler guarantees every resident ancestor mip is populated so
+    // pageEntry.b reports the ACTUAL baked mip level (preventing black blocks during camera cuts!).
+    float4 pageEntry = SAMPLE_TEXTURE2D_LOD(_RVTPageTableTex, sampler_PointClamp, vUv, floor(reqMip));
+
+    float2 physTileIdx = round(pageEntry.rg * 255.0);
+    float  residentMip = round(pageEntry.b  * 255.0);
+
+    // Compute local UV inside the resident virtual page [0..1)
+    float  pagesAtResidentMip = max(1.0, _RVTVirtualParams.x / exp2(residentMip));
+    float2 localPageUv        = frac(vUv * pagesAtResidentMip);
+
+    // CRITICAL: Inset local UV strictly inside [border, border + innerSize] to stop
+    // bilinear & anisotropic taps from bleeding into unrelated neighboring physical tiles!
+    float tileInnerPx = _RVTVirtualParams.z;
+    float tileBorder  = _RVTVirtualParams.w;
+    float tileTotalPx = _RVTPhysicalParams.z;
+    float invAtlasPx  = _RVTPhysicalParams.y;
+
+    float2 physPixelOrigin = physTileIdx * tileTotalPx + tileBorder;
+    float2 physUv          = (physPixelOrigin + localPageUv * tileInnerPx) * invAtlasPx;
+
+    // Rescale analytical screen-space derivatives into physical atlas UV units
+    float  gradScale = (pagesAtResidentMip * tileInnerPx) * invAtlasPx;
+    float2 pDx       = dvdx * gradScale;
+    float2 pDy       = dvdy * gradScale;
+
+    // Constant O(1) main-pass fetch (independent of how many layers were baked into this tile!)
+    half4 albH = SAMPLE_TEXTURE2D_GRAD(_RVTPhysicalAlbedoTex, sampler_LinearClamp, physUv, pDx, pDy);
+    half4 nrmR = SAMPLE_TEXTURE2D_GRAD(_RVTPhysicalNormalTex, sampler_LinearClamp, physUv, pDx, pDy);
+
+    // Reconstruct unit world normal from packed XZ (Y-up heightfield guarantee: ny >= 0)
+    half2 nXZ = nrmR.rg * 2.0h - 1.0h;
+    half  nY  = sqrt(saturate(1.0h - dot(nXZ, nXZ)));
+
+    RVTSampleResult res;
+    res.albedoLinear = albH.rgb;
+    res.height       = albH.a;
+    res.worldNormal  = normalize(half3(nXZ.x, nY, nXZ.y));
+    res.roughness    = nrmR.b;
+    return res;
+}
+
+// --- 4. GPU-Driven Compute Quadtree Screen-Space Error (SSE) Subdivision Metric ---
+// Replaces deprecated DX11 Hardware Hull/Domain Tessellation on modern PC & Mobile!
+
+bool ShouldSubdivideQuadtreeNode(
+    float3 nodeCenterWS,
+    float  geometricErrorWS, // Precomputed max vertical deviation inside this quadtree node
+    float3 cameraPosWS,
+    float  screenHeightPx,
+    float  cotHalfFovY,      // = projectionMatrix[1][1]
+    float  maxAllowedPixelError)
+{
+    float dist = max(length(nodeCenterWS - cameraPosWS), 0.5);
+    float projectedErrorPx = (geometricErrorWS * screenHeightPx * 0.5 * cotHalfFovY) / dist;
+    return projectedErrorPx > maxAllowedPixelError;
+}

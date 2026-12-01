@@ -210,7 +210,9 @@ export const LabViewport: React.FC<LabViewportProps> = ({
         ? 'npr-stage'
         : leftTech.demo.scene === 'post-stage'
           ? 'post-stage'
-          : 'shadow-gym'
+          : leftTech.demo.scene === 'terrain-ridge'
+            ? 'terrain-ridge'
+            : 'shadow-gym'
   ) as SceneCameraPreset;
   const lastSceneRef = React.useRef<SceneCameraPreset | null>(null);
 

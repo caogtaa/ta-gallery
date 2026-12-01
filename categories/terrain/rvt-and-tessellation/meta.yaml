@@ -1,0 +1,83 @@
+id: terrain/rvt-and-tessellation
+title: 运行时虚拟纹理与 GPU 细分地形 (RVT & GPU-Driven Tessellation)
+title_en: Runtime Virtual Texturing (RVT) & GPU-Driven Compute Tessellation
+category: terrain
+order: 6
+tags: [terrain, rvt, virtual-texturing, tessellation, gpu-driven, compute-shader, nanite, open-world, engine-only]
+summary: 将 8~16+ 层复杂地表混合、Triplanar 悬崖、Hex 反平铺与道路贴花按需烘焙进物理页缓存（RVT），使主渲染 Pass 恒定降至 O(1) 2-Tap 查表；几何端采用 Compute 四叉树剔除与 Meshlet/细分取代过时的硬件曲面细分。
+
+backend:
+  min_api: WebGPU_Vulkan_Metal
+  webgl_support: none
+  required_features:
+    - compute_shader
+    - indirect_draw
+    - virtual_page_table_indirection
+    - texture_mip_gradient_explicit
+  precision:
+    virtual_uv_and_indirection: highp
+    physical_cache_blend: mediump
+
+mobile:
+  suitability: conditional
+  tier_guidance: "高端开放世界手游（如《原神》《鸣潮》及旗舰 UE5/Unity 开放世界项目）已将“轻量 RVT 烘焙地表”落地于中高端机型以根治多层 Splatmap 带宽爆炸；但硬件 Hull/Domain Tessellation 在移动端 TBDR 上性能极差已被淘汰，几何细节应走 CDLOD 或 Compute 剔除网格"
+  tbdr_notes: "RVT 用极低的异步逐帧页缓存写入预算（每帧仅烘焙 2~4 个 256² 物理 Tile）换取全屏主 Pass 固定 O(1) 采样（仅 1 次页表查址 + 2~3 次物理图集读取），并天然支持道路/脚印/地表与岩石接缝零成本融合"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 3
+  render_targets:
+    - name: rvt_feedback_buffer
+      scale: quarter_or_eighth
+      format: RGBA8_or_R32_UINT
+      bytes_per_pixel: 4
+    - name: rvt_indirection_page_table
+      scale: virtual_grid
+      format: RGBA8_or_RGBA16_UINT
+      bytes_per_pixel: 4
+    - name: rvt_physical_cache_atlas
+      scale: fixed_4096_pool
+      format: RGBA8_SRGB_and_NormalRough
+      bytes_per_pixel: 8
+  texture_taps_per_pixel: "3~4 (主 Pass 恒定 O(1)：1 页表寻址 + 2~3 物理页缓存 Albedo/Normal/Rough，与图层数量完全解耦！)"
+  alu_level: medium
+  bandwidth_level: medium
+  memory_notes: "物理缓存图集通常固定占用 32~96 MB（例如 4096×4096 物理池划分 16×16 个带 4px 边框填充的 256² 瓦片）；需要 CPU/Compute LRU 页表调度器管理异步烘焙与回读。"
+
+static_analysis:
+  malioc: null
+
+tradeoffs:
+  gains: "彻底解耦地表材质层数（8/16/32 层、道路样条、弹坑贴花、悬崖三平面、随机反平铺全部烘焙进物理页，主 Pass 恒定 O(1) 采样）；天然支持把地表颜色无缝投射到岩石/草根底部实现完美接地融合；GPU Compute 剔除与 SSE 细分大幅压低 DrawCall"
+  sacrifices: "极高的管线架构复杂度（需维护反馈缓冲、LRU 页表分配、物理池 Border Padding 防止各向异性渗边、镜头瞬切时的低清 Mip 兜底与异步回读延迟）；纯垂直 90° 悬崖仍受限于 RVT 顶视 2D 虚拟 UV（需配合独立静态崖壁 Mesh）"
+  best_for: "大型 3A 与重度开放世界手游（多层地表 + 道路/贴花 + 岩石地表无缝融边 + 大规模植被底色采样）"
+  avoid_when: "中小规模单场景（<= 4 层材质的关卡直接用 Height-Blend + CDLOD 更轻便稳定）"
+  fallback_to: terrain/gpu-clipmap-cdlod
+  upgrade_to: null
+
+porting_hazards:
+  - terrain_rvt_physical_tile_border_padding
+  - terrain_rvt_feedback_readback_latency
+  - terrain_gpu_tessellation_cracks_and_mobile_ban
+  - terrain_cdlod_morph_range_2lod_jump
+  - srp_batcher_cbuffer
+
+demo:
+  mode: external-only
+  scene: terrain-ridge
+  entry: null
+  preview_note: "生产级运行时虚拟纹理（RVT）与 GPU-Driven 地形细分强依赖全屏 Feedback Pass、异步 GPU→CPU/Compute LRU 页表调度器、带 Border Padding 的物理缓存图集烘焙以及 Indirect Draw / Mesh Shader 管线，无法在轻量 WebGL2 沙箱中真实还原显存页换入换出与多帧异步延迟边界。本条目提供完整架构规约、可直接嵌入 Unity URP / UE5 的 RVT 页表查址与物理边框防渗色 HLSL 核心（core/rvt-terrain-sample.hlsl.txt）及引擎官方工程参考。"
+  external_repos:
+    - engine: Unreal Engine 5
+      title: UE5 Runtime Virtual Texturing (RVT) & Landscape Nanite Reference
+      url: https://dev.epicgames.com/documentation/en-us/unreal-engine/runtime-virtual-texturing-in-unreal-engine
+      notes: 业界最成熟的 RVT 生产参考，涵盖 World Height / BaseColor / Normal 虚拟纹理烘焙、与静态岩石无缝融合及 Nanite 地形位移
+    - engine: Unity URP / HDRP
+      title: Unity Terrain Tools, GPU Resident Drawer & Virtual Texturing Architecture
+      url: https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@latest/index.html?subfolder=/manual/terrain.html
+      notes: 结合 Unity 6 RenderGraph + AsyncGPUReadback 实现自定义轻量 RVT 反馈管线与 Compute 驱动四叉树地形 Indirect 渲染
+    - engine: Cross-Engine Open Source
+      title: Far Cry 5 / Ghost of Tsushima GDC GPU-Driven Terrain Talks & Reference
+      url: https://www.gdcvault.com/search.php#&category=free&firstfocus=&keyword=terrain+virtual+texture&conference_id=
+      notes: 深入剖析开放世界四叉树 Compute 剔除、屏幕空间误差（SSE）细分准则与每帧限额物理页缓存调度

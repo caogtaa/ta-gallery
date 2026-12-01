@@ -88,6 +88,28 @@ const DEMO_LOADERS: Record<string, () => Promise<TechniqueFactory>> = {
     const mod = await import('@categories/post-processing/fxaa-smaa-aa/demo');
     return mod.createFxaaSmaaAaRuntime;
   },
+
+  // Terrain
+  'terrain/linear-splatmap': async () => {
+    const mod = await import('@categories/terrain/linear-splatmap/demo');
+    return mod.createLinearSplatmapRuntime;
+  },
+  'terrain/height-blend-terrain': async () => {
+    const mod = await import('@categories/terrain/height-blend-terrain/demo');
+    return mod.createHeightBlendTerrainRuntime;
+  },
+  'terrain/triplanar-cliff-terrain': async () => {
+    const mod = await import('@categories/terrain/triplanar-cliff-terrain/demo');
+    return mod.createTriplanarCliffTerrainRuntime;
+  },
+  'terrain/stochastic-antitiling': async () => {
+    const mod = await import('@categories/terrain/stochastic-antitiling/demo');
+    return mod.createStochasticAntitilingRuntime;
+  },
+  'terrain/gpu-clipmap-cdlod': async () => {
+    const mod = await import('@categories/terrain/gpu-clipmap-cdlod/demo');
+    return mod.createGpuClipmapCdlodRuntime;
+  },
 };
 
 export function hasWebDemo(id: string): boolean {

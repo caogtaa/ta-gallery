@@ -1,0 +1,37 @@
+id: terrain
+title: 地形渲染
+title_en: Terrain Rendering & Landscape LOD
+description: 覆盖开放世界与大场景地形渲染的六大核心技术：传统 4 通道线性混叠基线、高度混合接缝锐化（Height-Blend）、三平面/双平面悬崖防拉伸（Triplanar / Biplanar）、Hex/Simplex 随机反平铺（Stochastic Anti-Tiling）、GPU 几何嵌套环连续 LOD（Clipmap / CDLOD），以及次世代运行时虚拟纹理与 GPU 细分架构（RVT & Tessellation）。
+default_scene: terrain-ridge
+comparison_axes:
+  - key: transition_and_cliff_fidelity
+    label: 地表接缝与陡崖防拉伸质量
+    description: 材质过渡是否自然卡进石缝（非糊泥感），75°+ 垂直岩壁是否存在纵向 UV 拉丝
+  - key: macro_tiling_breakup
+    label: 广域远景反平铺自然度
+    description: 高空/远眺大面积草地与岩壁时能否彻底消除机械网格重复感，同时避免 Mipmap 接缝
+  - key: texture_and_bandwidth_cost
+    label: 片元采样数与移动端带宽开销
+    description: 单像素纹理采样倍数（1× 平面 vs 2× Biplanar vs 3× Triplanar / Hex-Tiling）及 AddPass 风险
+  - key: geometry_lod_and_scalability
+    label: 几何顶点数控制与大世界扩展性
+    description: 千米级开放世界下的三角形预算、LOD 无缝防裂缝（T-Junction）及多图层解耦能力
+decision_guide:
+  - scenario: 低端手游 / 俯视角平坦战场（GLES 2.0 极简 4 层基线）
+    recommended_id: terrain/linear-splatmap
+    reason: 单 Pass 零离屏 RT，直接验证传统 4 通道 Splatmap 的性能下限与三大经典视觉缺陷
+  - scenario: 绝大多数 3D 手游与跨端写实/半写实地形主力方案（GLES 2.0+）
+    recommended_id: terrain/height-blend-terrain
+    reason: 仅复用 Albedo Alpha 通道存高度图（零额外纹理采样），即可让草地卡进鹅卵石缝、雪积在岩沟里，性价比最高
+  - scenario: 峡谷、悬崖峭壁、矿坑等大面积 70°+ 陡坡地形（中高端移动/PC）
+    recommended_id: terrain/triplanar-cliff-terrain
+    reason: 采用坡度自适应混合或 IQ Biplanar 仅在陡崖启用侧向投影，彻底根治岩壁拉丝同时守住平坦区带宽
+  - scenario: 开放世界广袤草原、沙漠与高原远眺（彻底消除重复平铺网格）
+    recommended_id: terrain/stochastic-antitiling
+    reason: 3-Tap Hex/Simplex 随机反平铺配合显式 textureGrad 导数，无需超大贴图即可消除棋盘格重复感
+  - scenario: 千米级超大地图、飞行/载具视角需要严格控制地形三角形总量
+    recommended_id: terrain/gpu-clipmap-cdlod
+    reason: 同心嵌套 LOD 环 + 顶点连续 Geomorphing 消除裂缝与跳变，较均匀高密网格削减 75%~92% 三角形并压低微三角开销
+  - scenario: 3A 开放世界 8~16+ 材质层 + 道路贴花耦合 + 电影级微几何起伏
+    recommended_id: terrain/rvt-and-tessellation
+    reason: 用运行时虚拟纹理把多层混合烘焙进物理页缓存实现主 Pass O(1) 采样，并由 Compute 驱动无缝细分

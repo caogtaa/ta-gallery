@@ -71,3 +71,23 @@
 | `taa_ycocg_variance_clipping_ghosting` | 简单 RGB Min/Max Clamp 抑不住运动拖影或产生色彩过冲 | 转入 Reinhard 亮度压缩 + YCoCg 空间，按 3×3 均值与标准差做 Ray-AABB Variance Clipping |
 | `taa_catmull_rom_history_sharpness` | 历史帧直接用双线性采样经过多帧递归反馈把画面糊成马赛克 | 使用 5-Tap 近似 Catmull-Rom 采样历史帧，并按需在后处理末尾叠加 RCAS 锐化 |
 | `taa_mip_bias_and_reactive_mask` | 时域超分未调负 Mip Bias 导致贴图糊化，且粒子/UV 动画无 Reactive Mask 产生严重残影 | 按 `-log2(displayW / renderW)` 设置全局纹理 Mip Bias，并对无速度矢量特效写入 R8 Reactive Mask 降历史权重 |
+| `terrain_splatmap_addpass_overdraw` | Unity Terrain 单块超过 4 层自动触发 `AddPass` (`Blend One One`) 整块重绘，导致移动端 Overdraw 与阴影采样翻倍 | 移动端严格限制单块 ≤ 4 层，或改用 `Texture2DArray` + 每像素 Top-3 权重索引单 Pass 渲染 |
+| `terrain_planar_uv_cliff_stretching` | 70°+ 陡峭峡谷岩壁仅用世界 XZ 平面 UV 产生严重纵向拉丝条纹 | 仅对陡崖岩层启用坡度自适应三平面（`N.y <= threshold`）或 IQ Biplanar 双轴侧向投影 |
+| `terrain_linear_blend_muddy_seams` | 纯线性权重混叠让草地半透明浮在石块顶面呈“糊泥感” | 把各层高度图打包进 `Albedo.a` 或 Unity `MaskMap.b` 执行高度竞争混合 |
+| `linear_vs_srgb_terrain_albedo` | 移植 WebGL2 地形原型时保留 `pow(albedo, 2.2)` 与末尾手动 `pow(1/2.2)`，在 Unity Linear 管线下双重 Gamma 失真 | Unity Albedo 贴图保持 `sRGB` 采样由硬件自动解码为 Linear，Shader 内删除原型手动 `pow(2.2)` 与末尾 `tonemapAndSrgb` |
+| `terrain_height_blend_zero_weight_leak` | 高度混合直接写 `h + w` 导致 `w == 0` 的高凸材质层在纯草地上意外露头渗漏 | 使用 `w + h * smoothstep(0, 0.12, w)` 门控并乘以 `step(0.001, w)` 保险 |
+| `terrain_height_blend_distance_aliasing` | 极窄 `blendDepth`（如 `0.03`）在远景产生子像素高度跳变闪烁 | 随相机距离平滑放宽有效 `blendDepth` 并适度衰减远景法线强度 |
+| `terrain_triplanar_negative_axis_normal_sign` | 三平面法线未乘对应轴的带符号几何法线分量（`geomN.x/y/z`），导致 `-X / -Z` 背向悬崖光照反转 | 严格按 Whiteout 公式：`nX = (tX.z * N.x, tX.y + N.y, tX.x + N.z)` 等保持平坦法线恒等于 `N` 且正负壁面光照一致 |
+| `terrain_biplanar_explicit_grad_mip_seam` | 在坡度自适应分支或 Biplanar 动态选轴内直接用普通 `SAMPLE_TEXTURE2D` 引发轴交界 1px Mipmap 亮线 | 在分支外先算 `ddx(pScaled)` / `ddy(pScaled)`，分支内统一使用 `SAMPLE_TEXTURE2D_GRAD` |
+| `terrain_triplanar_branch_divergence_mobile` | 对全部 4 层地表无脑跑全屏 3 轴三平面导致纹理带宽直接 ×3 崩溃 | 只对悬崖岩层（Layer 2）执行 Triplanar，且平缓地面走 `N.y > threshold` 快速 1× 平面通道 |
+| `terrain_stochastic_missing_texture_grad_seam` | Hex/Simplex 随机反平铺忘记传旋转后的解析导数，在每个三角形晶格边界出现 1px 模糊 Mip 裂纹 | 对连续原 `uv` 求 `ddx/ddy` 后乘各顶点旋转矩阵 `mul(rotMat, duvdx)` 再喂给 `SAMPLE_TEXTURE2D_GRAD` |
+| `terrain_stochastic_rotated_normal_counter_rotate` | 随机旋转法线贴图后未把解包切线法线 `n.xy` 反向旋转 `-θ`，导致相邻晶格受光方向错乱 | 采样切线法线后立即执行 `n.xy = mul(transpose(rotMat), n.xy)` 旋回世界切线基 |
+| `terrain_stochastic_contrast_gray_mush` | 用线性重心权重直接平均 3 次随机采样导致三角形中心对比度坍缩糊成灰泥 | 对重心权重做对比度锐化 `pow(rawW, contrast)`（`contrast ≈ 4~7`）后重归一化 |
+| `terrain_triplanar_x_stochastic_9x_explosion` | 对同一材质层同时实时叠加 `Triplanar(3×) × Hex-Tiling(3×) = 9×` 采样击穿移动端带宽 | 平缓主地表用 Hex-Tiling，陡峭悬崖层用 Triplanar；若需兼得请通过 RVT 烘焙缓存 |
+| `terrain_cdlod_morph_range_2lod_jump` | CDLOD 形变起点过早（如 `0.65`）或 `lodFactor` 过小导致粗邻节点沿共享边提前形变撕开 T-Junction 裂缝，或 CPU 3D 距离与 VS 2D 距离不一致 | 严格满足 `(2*alpha - 1) * lodFactor >= sqrt(2)`（推荐 `alpha = 0.86`, `lodFactor >= 2.0`），最粗根 LOD 禁用形变，且 CPU 四叉树与 VS 统一使用 2D XZ 距离 |
+| `terrain_cdlod_vtf_half_float_linear_filter` | WebGL2 误用 `RGBA32F`+`LinearFilter` 黑屏；或 Unity 误把 `R16_UNorm` 当 `RGBA16F` 读取 `.gba` 宏法线导致全图法线损坏 | WebGL2 用 `RGBA16F`+`textureLod(...,0)`；Unity 生产大世界拆为 `R16_UNorm` 高度图（消除 FP16 台阶）+ 独立 `RG8/BC5` 宏法线图，UV 按 `(normUv*(N-1)+0.5)/N` 半纹素居中 |
+| `terrain_cdlod_quad_diagonal_winding_flip` | 单元 Quad 对角线朝向与奇数顶点收缩方向不匹配引发退化翻转；或 `mod(grid, 2.0)` 浮点误差导致偶数顶点被错滑 2 格 | Quad 对角线连 `(x,z)→(x+1,z+1)`（Unity 保持 CW 正面），奇偶判定先 `floor(g+0.5)` 再用 `frac(gridInt*0.5)*2.0` |
+| `terrain_cdlod_sample_height_after_morph` | 先采样高度再做 XZ Morph 导致过渡边缘高度与粗糙父层不重合产生缝隙与跳变 | 必须先执行 `morphedXZ` 再按 `morphedXZ` 采样高度图，且片元宏法线直接读取高精度法线图解耦 LOD |
+| `terrain_rvt_physical_tile_border_padding` | RVT 物理图集瓦片紧挨无边框填充，双线性/各向异性采样吸进相邻无关瓦片出现亮格线 | 物理瓦片四周预留 `4~8px` Border Padding，采样时内缩 `localUv` 并按 `innerPx / atlasPx` 缩放 `ddx/ddy` |
+| `terrain_rvt_feedback_readback_latency` | `AsyncGPUReadback` 2~3 帧延迟期间缺页未指向祖先低清页导致镜头快转闪黑块 | Top Mip 常驻物理池永不驱逐，Indirection Table 缺页默认指向最近已驻留的祖先低清 Mip |
+| `terrain_gpu_tessellation_cracks_and_mobile_ban` | 在移动端强开 DX11 式硬件 Hull/Domain 曲面细分导致 TBDR 性能崩塌或驱动崩溃 | 移动端禁用硬件 Tessellation，改用 CDLOD 或 Compute 驱动四叉树 + SSE 误差细分 |

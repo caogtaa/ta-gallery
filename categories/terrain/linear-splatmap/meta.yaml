@@ -1,0 +1,79 @@
+id: terrain/linear-splatmap
+title: 传统 4 通道线性混叠地形 (Linear 4-Layer Splatmap)
+title_en: Classic 4-Layer Linear Splatmap Terrain (Planar XZ Baseline)
+category: terrain
+order: 1
+tags: [ terrain, splatmap, linear-blend, planar-uv, mobile-baseline, gles2 ]
+summary: 业界最经典的 1 张 RGBA 控制图 + 4 层世界 XZ 平面平铺材质线性加权混叠方案（GLES 2.0
+  通用基线），用于清晰建立基准并直观暴露“泥泞过渡、悬崖拉伸、远景平铺网格”三大地形痛点。
+
+backend:
+  min_api: GLES2
+  webgl_support: webgl1
+  required_features:
+    - basic_texture_sampling
+  precision:
+    world_uv: highp
+    splat_and_shading: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "极低端手游、俯视角 MOBA/SLG 或预算紧张项目的 4 层地形保底基线；若单块地形不超过 4 层且无大面积垂直悬崖，可在单
+    Pass 内低成本落地（注意超过 4 层将触发 Unity Terrain AddPass 整块重绘导致 Overdraw 翻倍）"
+  tbdr_notes: "单 Pass 固定 9 次纹理采样（1 Control + 4 Albedo + 4 Normal），若开启 4
+    层全采样无动态分支，移动端带宽已偏高；中低端机建议把权重 < 0.01 的层跳过或通过 Texture2DArray / 预烘焙远景 BaseMap
+    降低远景采样数"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "9 (1 Splat Control + 4 Albedo + 4 Normal)"
+  alu_level: low
+  bandwidth_level: medium
+  memory_notes: "4 层 1K ASTC/ETC2 贴图约占 8~12 MB 显存；无额外全屏离屏 RT，单 Pass 直接前向写入。"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/linear-splat.frag.glsl
+    work_registers: 64
+    uniform_registers: 66
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.3
+      load_store: 0
+      texture: 0.25
+      varying: 0.25
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 3.52
+      load_store: 0
+      texture: 2.25
+      varying: 1
+      bound: arith_fma
+
+tradeoffs:
+  gains: "零额外 Pass、零离屏 RT、完全兼容 GLES 2.0、管线实现最直接且支持任意美术笔刷绘制控制图"
+  sacrifices: "三大经典地形顽疾全部暴露：① 过渡带呈半透明“糊泥感”（草皮半透明罩在石头上）；② 70°+ 陡峭岩壁因纯平面 XZ UV
+    产生严重纵向拉丝条纹；③ 中远景草地与岩面出现机械重复平铺网格"
+  best_for: "低端移动端平缓地形、俯视角远距视角、以及作为其他地形增强方案的严格对照基线"
+  avoid_when: "存在近景碎石路/雪地接缝、高耸陡峭峡谷悬崖、或广袤开放世界远眺视角的中高端 3D 项目"
+  fallback_to: null
+  upgrade_to: terrain/height-blend-terrain
+
+porting_hazards:
+  - terrain_splatmap_addpass_overdraw
+  - terrain_planar_uv_cliff_stretching
+  - terrain_linear_blend_muddy_seams
+  - linear_vs_srgb_terrain_albedo
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: terrain-ridge
+  entry: ./demo.ts
+  external_repos: []

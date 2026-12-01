@@ -1,0 +1,97 @@
+id: terrain/gpu-clipmap-cdlod
+title: GPU 几何嵌套环与连续地形 LOD (Geometry Clipmap / CDLOD)
+title_en: Instanced GPU CDLOD / Geometry Clipmap with Crack-Free Vertex Morphing
+category: terrain
+order: 5
+tags:
+  [
+    terrain,
+    cdlod,
+    geometry-clipmap,
+    vtf,
+    vertex-morph,
+    instancing,
+    lod,
+    gles3
+  ]
+summary: 基于四叉树节点选择与单次 GPU 实例化绘制（1 DrawCall）构建连续距离地形 LOD（Strugar CDLOD /
+  Clipmap），在顶点着色器执行奇数顶点连续 Geomorphing 并采样高度场，较均匀高密网格削减 75%~92% 三角形且零裂缝、零跳变。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - vertex_texture_fetch
+    - instanced_drawing
+    - half_float_texture_linear
+  precision:
+    vertex_morph_and_vtf: highp
+    surface_shading: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "开放世界、飞行载具、大地图手游的几何 LOD 工业标配（GLES 3.0+ 全部支持 Instancing + Vertex
+    Texture Fetch）；相比传统每块静态切分 16 种 Stitch 索引表，CDLOD 仅需 1 份固定 M×M 网格即可覆盖全图，CPU
+    裁切与 DrawCall 极低"
+  tbdr_notes: "显著压低远景微三角形（Sub-pixel Triangles）导致的移动 GPU 2×2 Quad Helper-Lane
+    利用率崩塌；切记顶点阶段采样 `RGBA16F` 高度图需显式 `textureLod(..., 0.0)`，且所有 Instanced Patch
+    共享同一份静态 Vertex/Index Buffer"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "1 (顶点阶段高度场 VTF) + 10 (片元：1 宏法线 + 1 Splat + 4 Albedo/Height + 4 Normal)"
+  alu_level: low
+  bandwidth_level: medium
+  memory_notes: "仅需 1 份固定 M×M（如 16×16）静态 Patch 网格顶点缓冲 + 极小每节点实例属性（vec4: originX,
+    originZ, nodeSize, lodLevel），显存与几何带宽远低于全分辨率静态 Mesh。"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/clipmap-cdlod.frag.glsl
+    work_registers: 64
+    uniform_registers: 72
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 4.49
+      load_store: 0
+      texture: 2.5
+      varying: 0.63
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 5.43
+      load_store: 0
+      texture: 2.5
+      varying: 1.13
+      bound: arith_fma
+
+tradeoffs:
+  gains: "单 DrawCall 实例化渲染整张大世界地形；数学级消除 LOD 接缝 T-Junction
+    裂缝与切换瞬间的地形跳变（Popping）；相同近景精度下三角形总数削减 75%~92%，并有效抑制远景亚像素碎三角"
+  sacrifices: "需要支持顶点纹理采样（VTF，GLES 3.0+，不兼容老旧 GLES 2.0 无 VTF
+    芯片）；无法直接表达垂直内凹洞穴或悬空岩桥（纯 2.5D 高度场限制，洞穴需打洞叠加独立静态网格）；CPU 需每帧执行轻量四叉树遍历"
+  best_for: "中大型开放世界、飞行/驾驶视角、千米级广袤山脉与所有追求低 DrawCall + 零 LOD 跳变的移动端/PC 地形"
+  avoid_when: "极小封闭关卡（单块 64×64 静态 Mesh 更简单）或老旧 GLES 2.0 硬件"
+  fallback_to: terrain/height-blend-terrain
+  upgrade_to: terrain/rvt-and-tessellation
+
+porting_hazards:
+  - terrain_cdlod_morph_range_2lod_jump
+  - terrain_cdlod_vtf_half_float_linear_filter
+  - terrain_cdlod_quad_diagonal_winding_flip
+  - terrain_cdlod_sample_height_after_morph
+  - linear_vs_srgb_terrain_albedo
+  - terrain_height_blend_zero_weight_leak
+  - terrain_height_blend_distance_aliasing
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: terrain-ridge
+  entry: ./demo.ts
+  external_repos: []

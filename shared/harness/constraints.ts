@@ -32,6 +32,11 @@ export const SCENE_DEFAULT_LIGHTING: Record<string, Pick<GlobalConstraints, 'lig
     lightAzimuthDeg: 34,
     lightElevationDeg: 48,
   },
+  'terrain-ridge': {
+    // Golden-hour 3/4 sun raking across right sheer cliff strata and foreground cobble road
+    lightAzimuthDeg: -48,
+    lightElevationDeg: 34,
+  },
 };
 
 export interface ConstraintPreset {

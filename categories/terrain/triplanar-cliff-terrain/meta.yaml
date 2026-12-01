@@ -1,0 +1,81 @@
+id: terrain/triplanar-cliff-terrain
+title: 三平面悬崖映射与陡坡防拉伸 (Triplanar / Biplanar Cliff)
+title_en: Slope-Adaptive Triplanar & IQ Biplanar Cliff Mapping
+category: terrain
+order: 3
+tags: [ terrain, triplanar, biplanar, cliff-projection, whiteout-normal, gles3 ]
+summary: 针对 70°+ 陡峭峡谷与垂直岩壁彻底消除平面 XZ UV 的纵向拉丝变形；同屏内置“坡度自适应混合（手游推荐）”、“全屏 3
+  轴三平面”与“IQ 2 轴 Biplanar（textureGrad）”三种模式，并采用符号正确的 Whiteout 法线融合。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - screen_space_derivatives
+    - explicit_lod_gradient_sampling
+  precision:
+    world_pos_and_derivs: highp
+    triplanar_blend_and_normal: mediump
+
+mobile:
+  suitability: conditional
+  tier_guidance: "严禁在移动端对全部 4 层地表无脑跑全屏 3 轴 Triplanar（采样数瞬间 ×3
+    导致带宽爆炸）！正确做法是采用本条目默认模式 0（坡度自适应混合：平坦地面仅 1× XZ 平面采样，仅陡坡岩壁层启用侧向三平面）或模式
+    2（Biplanar 2 轴省 33% 采样）"
+  tbdr_notes: "平坦区域占全屏 65%~75%，通过 `geomN.y > uCliffThreshold` 分支跳过侧向 X/Z
+    采样可保住绝大多数像素的带宽；注意动态分支内需提前计算 `dFdx/dFdy` 并用 `textureGrad` 避免分支边缘出现 Mipmap 亮线"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "9 (平坦区) / 13 (坡度自适应陡崖) / 17 (Biplanar) / 25 (全三平面)"
+  alu_level: medium
+  bandwidth_level: high
+  memory_notes: "零额外 RT 显存；核心成本完全集中在陡峭岩壁像素上的多轴纹理采样倍数（1× vs 2× vs 3×）。"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/triplanar-terrain.frag.glsl
+    work_registers: 64
+    uniform_registers: 74
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.75
+      load_store: 0
+      texture: 1.25
+      varying: 1
+      bound: texture
+    longest_path_cycles:
+      arithmetic: 4.91
+      load_store: 0
+      texture: 5.25
+      varying: 1
+      bound: texture
+
+tradeoffs:
+  gains: "彻底根治 70°~90° 垂直峡谷悬崖、矿坑与洞口岩壁的纹理拉丝失真，呈现清晰的水平沉积岩层理与立体凹凸光照；坡度自适应混合与 Biplanar
+    大幅压低全屏额外采样代价"
+  sacrifices: "陡坡像素纹理采样数翻 2~3 倍；三轴交界 45° 棱角处若锐度系数 `uTriplanarSharpness`
+    过低会出现轻微重影（Ghosting），过高则出现硬接缝；Whiteout 法线若忽略负轴朝向符号会导致背光悬崖法线翻转"
+  best_for: "山地峡谷、火山岩壁、悬崖栈道、立体岛屿以及任意存在 60°+ 陡坡的中高端 3D 地形"
+  avoid_when: "全图均为缓坡平原或极低端 GLES 2.0 项目（平坦地形无需侧向投影，保留 `terrain/height-blend-terrain` 即可）"
+  fallback_to: terrain/height-blend-terrain
+  upgrade_to: terrain/rvt-and-tessellation
+
+porting_hazards:
+  - terrain_triplanar_negative_axis_normal_sign
+  - terrain_biplanar_explicit_grad_mip_seam
+  - terrain_triplanar_branch_divergence_mobile
+  - terrain_height_blend_zero_weight_leak
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: terrain-ridge
+  entry: ./demo.ts
+  external_repos: []

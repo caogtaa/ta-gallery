@@ -48,6 +48,12 @@ const CATEGORY_QUICK_COMPARES: Record<string, Array<{ label: string; leftId: str
     { label: '空间细节：SSAO/GTAO vs Bokeh 景深', leftId: 'post-processing/ssao-gtao', rightId: 'post-processing/bokeh-dof', accent: 'indigo' },
     { label: '锯齿对比：Tonemap(无AA) vs FXAA 3.11', leftId: 'post-processing/tonemapping-lut', rightId: 'post-processing/fxaa-smaa-aa', accent: 'cyan' },
   ],
+  terrain: [
+    { label: '石缝对比：线性 Splat vs 高度混合', leftId: 'terrain/linear-splatmap', rightId: 'terrain/height-blend-terrain', accent: 'cyan' },
+    { label: '悬崖对比：高度混合 vs 三平面 Triplanar', leftId: 'terrain/height-blend-terrain', rightId: 'terrain/triplanar-cliff-terrain', accent: 'indigo' },
+    { label: '反平铺对比：线性 Splat vs Hex 随机', leftId: 'terrain/linear-splatmap', rightId: 'terrain/stochastic-antitiling', accent: 'cyan' },
+    { label: '几何 LOD：高度混合 vs GPU CDLOD', leftId: 'terrain/height-blend-terrain', rightId: 'terrain/gpu-clipmap-cdlod', accent: 'indigo' },
+  ],
 };
 
 export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({

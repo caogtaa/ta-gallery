@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-01T15:52:32.826Z",
+  "generated_at": "2026-12-01T18:20:19.412Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -159,6 +159,43 @@
           "scenario": "次世代开放世界 / 大量动态光源与超高精细几何（UE5 等现代管线）",
           "recommended_id": "shadows/virtual-shadow-maps",
           "reason": "按需分页提供等效 16K 精度并消除 CSM 级联接缝，但强依赖现代 GPU Compute/虚拟纹理管线"
+        }
+      ]
+    },
+    {
+      "id": "terrain",
+      "title": "地形渲染",
+      "title_en": "Terrain Rendering & Landscape LOD",
+      "decision_guide": [
+        {
+          "scenario": "低端手游 / 俯视角平坦战场（GLES 2.0 极简 4 层基线）",
+          "recommended_id": "terrain/linear-splatmap",
+          "reason": "单 Pass 零离屏 RT，直接验证传统 4 通道 Splatmap 的性能下限与三大经典视觉缺陷"
+        },
+        {
+          "scenario": "绝大多数 3D 手游与跨端写实/半写实地形主力方案（GLES 2.0+）",
+          "recommended_id": "terrain/height-blend-terrain",
+          "reason": "仅复用 Albedo Alpha 通道存高度图（零额外纹理采样），即可让草地卡进鹅卵石缝、雪积在岩沟里，性价比最高"
+        },
+        {
+          "scenario": "峡谷、悬崖峭壁、矿坑等大面积 70°+ 陡坡地形（中高端移动/PC）",
+          "recommended_id": "terrain/triplanar-cliff-terrain",
+          "reason": "采用坡度自适应混合或 IQ Biplanar 仅在陡崖启用侧向投影，彻底根治岩壁拉丝同时守住平坦区带宽"
+        },
+        {
+          "scenario": "开放世界广袤草原、沙漠与高原远眺（彻底消除重复平铺网格）",
+          "recommended_id": "terrain/stochastic-antitiling",
+          "reason": "3-Tap Hex/Simplex 随机反平铺配合显式 textureGrad 导数，无需超大贴图即可消除棋盘格重复感"
+        },
+        {
+          "scenario": "千米级超大地图、飞行/载具视角需要严格控制地形三角形总量",
+          "recommended_id": "terrain/gpu-clipmap-cdlod",
+          "reason": "同心嵌套 LOD 环 + 顶点连续 Geomorphing 消除裂缝与跳变，较均匀高密网格削减 75%~92% 三角形并压低微三角开销"
+        },
+        {
+          "scenario": "3A 开放世界 8~16+ 材质层 + 道路贴花耦合 + 电影级微几何起伏",
+          "recommended_id": "terrain/rvt-and-tessellation",
+          "reason": "用运行时虚拟纹理把多层混合烘焙进物理页缓存实现主 Pass O(1) 采样，并由 Compute 驱动无缝细分"
         }
       ]
     }
@@ -1334,6 +1371,297 @@
         "spec": "categories/shadows/virtual-shadow-maps/spec.md",
         "core_files": [
           "categories/shadows/virtual-shadow-maps/core/vsm-page-lookup.hlsl.txt"
+        ]
+      }
+    },
+    {
+      "id": "terrain/linear-splatmap",
+      "title": "传统 4 通道线性混叠地形 (Linear 4-Layer Splatmap)",
+      "title_en": "Classic 4-Layer Linear Splatmap Terrain (Planar XZ Baseline)",
+      "category": "terrain",
+      "tags": [
+        "terrain",
+        "splatmap",
+        "linear-blend",
+        "planar-uv",
+        "mobile-baseline",
+        "gles2"
+      ],
+      "min_api": "GLES2",
+      "webgl_support": "webgl1",
+      "required_features": [
+        "basic_texture_sampling"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 0,
+      "texture_taps": "9 (1 Splat Control + 4 Albedo + 4 Normal)",
+      "alu_level": "low",
+      "bandwidth_level": "medium",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "gains": "零额外 Pass、零离屏 RT、完全兼容 GLES 2.0、管线实现最直接且支持任意美术笔刷绘制控制图",
+      "sacrifices": "三大经典地形顽疾全部暴露：① 过渡带呈半透明“糊泥感”（草皮半透明罩在石头上）；② 70°+ 陡峭岩壁因纯平面 XZ UV 产生严重纵向拉丝条纹；③ 中远景草地与岩面出现机械重复平铺网格",
+      "fallback_to": null,
+      "upgrade_to": "terrain/height-blend-terrain",
+      "porting_hazards": [
+        "terrain_splatmap_addpass_overdraw",
+        "terrain_planar_uv_cliff_stretching",
+        "terrain_linear_blend_muddy_seams",
+        "linear_vs_srgb_terrain_albedo",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/terrain/linear-splatmap/meta.yaml",
+        "spec": "categories/terrain/linear-splatmap/spec.md",
+        "core_files": [
+          "categories/terrain/linear-splatmap/core/linear-splat.frag.glsl",
+          "categories/terrain/linear-splatmap/core/terrain-surface.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "terrain/height-blend-terrain",
+      "title": "高度混合与细节融合地形 (Height-Based Splat Blending)",
+      "title_en": "Height-Lerped Splatmap Terrain with Micro/Macro Breakup",
+      "category": "terrain",
+      "tags": [
+        "terrain",
+        "height-blend",
+        "splatmap",
+        "detail-crevices",
+        "mobile-standard",
+        "gles2"
+      ],
+      "min_api": "GLES2",
+      "webgl_support": "webgl1",
+      "required_features": [
+        "basic_texture_sampling"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 0,
+      "texture_taps": "9 (与线性 Splatmap 完全一致：高度打包在 Albedo.a)",
+      "alu_level": "low",
+      "bandwidth_level": "medium",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "gains": "零新增纹理采样与零带宽代价下，彻底消灭过渡带半透明糊泥感；鹅卵石路缝隙长草、岩石沟壑积雪的物理层次极强；配合宏观低频色彩微扰可轻微缓解单调感",
+      "sacrifices": "仍使用平面 XZ UV，75°+ 垂直悬崖岩壁依然存在纵向拉丝；过渡深度过小（如 0.02）时在低分辨率贴图远景可能出现微弱锯齿闪烁（需随距离适当放宽 blendDepth）",
+      "fallback_to": "terrain/linear-splatmap",
+      "upgrade_to": "terrain/triplanar-cliff-terrain",
+      "porting_hazards": [
+        "terrain_height_blend_zero_weight_leak",
+        "terrain_height_blend_distance_aliasing",
+        "terrain_splatmap_addpass_overdraw",
+        "linear_vs_srgb_terrain_albedo",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/terrain/height-blend-terrain/meta.yaml",
+        "spec": "categories/terrain/height-blend-terrain/spec.md",
+        "core_files": [
+          "categories/terrain/height-blend-terrain/core/height-blend.frag.glsl",
+          "categories/terrain/height-blend-terrain/core/terrain-surface.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "terrain/triplanar-cliff-terrain",
+      "title": "三平面悬崖映射与陡坡防拉伸 (Triplanar / Biplanar Cliff)",
+      "title_en": "Slope-Adaptive Triplanar & IQ Biplanar Cliff Mapping",
+      "category": "terrain",
+      "tags": [
+        "terrain",
+        "triplanar",
+        "biplanar",
+        "cliff-projection",
+        "whiteout-normal",
+        "gles3"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "screen_space_derivatives",
+        "explicit_lod_gradient_sampling"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 0,
+      "texture_taps": "9 (平坦区) / 13 (坡度自适应陡崖) / 17 (Biplanar) / 25 (全三平面)",
+      "alu_level": "medium",
+      "bandwidth_level": "high",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "texture",
+      "gains": "彻底根治 70°~90° 垂直峡谷悬崖、矿坑与洞口岩壁的纹理拉丝失真，呈现清晰的水平沉积岩层理与立体凹凸光照；坡度自适应混合与 Biplanar 大幅压低全屏额外采样代价",
+      "sacrifices": "陡坡像素纹理采样数翻 2~3 倍；三轴交界 45° 棱角处若锐度系数 `uTriplanarSharpness` 过低会出现轻微重影（Ghosting），过高则出现硬接缝；Whiteout 法线若忽略负轴朝向符号会导致背光悬崖法线翻转",
+      "fallback_to": "terrain/height-blend-terrain",
+      "upgrade_to": "terrain/rvt-and-tessellation",
+      "porting_hazards": [
+        "terrain_triplanar_negative_axis_normal_sign",
+        "terrain_biplanar_explicit_grad_mip_seam",
+        "terrain_triplanar_branch_divergence_mobile",
+        "terrain_height_blend_zero_weight_leak",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/terrain/triplanar-cliff-terrain/meta.yaml",
+        "spec": "categories/terrain/triplanar-cliff-terrain/spec.md",
+        "core_files": [
+          "categories/terrain/triplanar-cliff-terrain/core/terrain-surface.vert.glsl",
+          "categories/terrain/triplanar-cliff-terrain/core/triplanar-terrain.frag.glsl"
+        ]
+      }
+    },
+    {
+      "id": "terrain/stochastic-antitiling",
+      "title": "随机纹理与反平铺重复消除 (Stochastic / Hex-Tiling)",
+      "title_en": "3-Tap Simplex / Hex Stochastic Anti-Tiling (Heitz / Mikkelsen)",
+      "category": "terrain",
+      "tags": [
+        "terrain",
+        "stochastic-tiling",
+        "hex-tiling",
+        "anti-tiling",
+        "texture-grad",
+        "variance-preserving",
+        "gles3"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "screen_space_derivatives",
+        "explicit_lod_gradient_sampling"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 0,
+      "texture_taps": "17 (双尺度模式) / 23 (主层 Hex-Tiling + 道路标准) — 可按层裁剪",
+      "alu_level": "high",
+      "bandwidth_level": "high",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "load_store",
+      "gains": "彻底消灭开放世界远眺视角下的“壁纸网格”重复感；无需美术制作超大尺寸不重复贴图；配合高对比度加权（Variance-Preserving）保住草叶与岩粒锐度而非糊成灰片",
+      "sacrifices": "开启随机反平铺的图层片元纹理采样数变为 3 倍（若叠加三平面将高达 9 倍！生产中严禁对同一层同时跑 Triplanar × Hex-Tiling，或必须经由 RVT 离线缓存）；不适合强方向性人工规律图案（如砖墙、规则棋盘格）",
+      "fallback_to": "terrain/height-blend-terrain",
+      "upgrade_to": "terrain/rvt-and-tessellation",
+      "porting_hazards": [
+        "terrain_stochastic_missing_texture_grad_seam",
+        "terrain_stochastic_rotated_normal_counter_rotate",
+        "terrain_stochastic_contrast_gray_mush",
+        "terrain_triplanar_x_stochastic_9x_explosion",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/terrain/stochastic-antitiling/meta.yaml",
+        "spec": "categories/terrain/stochastic-antitiling/spec.md",
+        "core_files": [
+          "categories/terrain/stochastic-antitiling/core/stochastic-terrain.frag.glsl",
+          "categories/terrain/stochastic-antitiling/core/terrain-surface.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "terrain/gpu-clipmap-cdlod",
+      "title": "GPU 几何嵌套环与连续地形 LOD (Geometry Clipmap / CDLOD)",
+      "title_en": "Instanced GPU CDLOD / Geometry Clipmap with Crack-Free Vertex Morphing",
+      "category": "terrain",
+      "tags": [
+        "terrain",
+        "cdlod",
+        "geometry-clipmap",
+        "vtf",
+        "vertex-morph",
+        "instancing",
+        "lod",
+        "gles3"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "vertex_texture_fetch",
+        "instanced_drawing",
+        "half_float_texture_linear"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 0,
+      "texture_taps": "1 (顶点阶段高度场 VTF) + 10 (片元：1 宏法线 + 1 Splat + 4 Albedo/Height + 4 Normal)",
+      "alu_level": "low",
+      "bandwidth_level": "medium",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "gains": "单 DrawCall 实例化渲染整张大世界地形；数学级消除 LOD 接缝 T-Junction 裂缝与切换瞬间的地形跳变（Popping）；相同近景精度下三角形总数削减 75%~92%，并有效抑制远景亚像素碎三角",
+      "sacrifices": "需要支持顶点纹理采样（VTF，GLES 3.0+，不兼容老旧 GLES 2.0 无 VTF 芯片）；无法直接表达垂直内凹洞穴或悬空岩桥（纯 2.5D 高度场限制，洞穴需打洞叠加独立静态网格）；CPU 需每帧执行轻量四叉树遍历",
+      "fallback_to": "terrain/height-blend-terrain",
+      "upgrade_to": "terrain/rvt-and-tessellation",
+      "porting_hazards": [
+        "terrain_cdlod_morph_range_2lod_jump",
+        "terrain_cdlod_vtf_half_float_linear_filter",
+        "terrain_cdlod_quad_diagonal_winding_flip",
+        "terrain_cdlod_sample_height_after_morph",
+        "linear_vs_srgb_terrain_albedo",
+        "terrain_height_blend_zero_weight_leak",
+        "terrain_height_blend_distance_aliasing",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/terrain/gpu-clipmap-cdlod/meta.yaml",
+        "spec": "categories/terrain/gpu-clipmap-cdlod/spec.md",
+        "core_files": [
+          "categories/terrain/gpu-clipmap-cdlod/core/clipmap-cdlod.frag.glsl",
+          "categories/terrain/gpu-clipmap-cdlod/core/clipmap-cdlod.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "terrain/rvt-and-tessellation",
+      "title": "运行时虚拟纹理与 GPU 细分地形 (RVT & GPU-Driven Tessellation)",
+      "title_en": "Runtime Virtual Texturing (RVT) & GPU-Driven Compute Tessellation",
+      "category": "terrain",
+      "tags": [
+        "terrain",
+        "rvt",
+        "virtual-texturing",
+        "tessellation",
+        "gpu-driven",
+        "compute-shader",
+        "nanite",
+        "open-world",
+        "engine-only"
+      ],
+      "min_api": "WebGPU_Vulkan_Metal",
+      "webgl_support": "none",
+      "required_features": [
+        "compute_shader",
+        "indirect_draw",
+        "virtual_page_table_indirection",
+        "texture_mip_gradient_explicit"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 3,
+      "texture_taps": "3~4 (主 Pass 恒定 O(1)：1 页表寻址 + 2~3 物理页缓存 Albedo/Normal/Rough，与图层数量完全解耦！)",
+      "alu_level": "medium",
+      "bandwidth_level": "medium",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "gains": "彻底解耦地表材质层数（8/16/32 层、道路样条、弹坑贴花、悬崖三平面、随机反平铺全部烘焙进物理页，主 Pass 恒定 O(1) 采样）；天然支持把地表颜色无缝投射到岩石/草根底部实现完美接地融合；GPU Compute 剔除与 SSE 细分大幅压低 DrawCall",
+      "sacrifices": "极高的管线架构复杂度（需维护反馈缓冲、LRU 页表分配、物理池 Border Padding 防止各向异性渗边、镜头瞬切时的低清 Mip 兜底与异步回读延迟）；纯垂直 90° 悬崖仍受限于 RVT 顶视 2D 虚拟 UV（需配合独立静态崖壁 Mesh）",
+      "fallback_to": "terrain/gpu-clipmap-cdlod",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "terrain_rvt_physical_tile_border_padding",
+        "terrain_rvt_feedback_readback_latency",
+        "terrain_gpu_tessellation_cracks_and_mobile_ban",
+        "terrain_cdlod_morph_range_2lod_jump",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "external-only",
+      "paths": {
+        "meta": "categories/terrain/rvt-and-tessellation/meta.yaml",
+        "spec": "categories/terrain/rvt-and-tessellation/spec.md",
+        "core_files": [
+          "categories/terrain/rvt-and-tessellation/core/rvt-terrain-sample.hlsl.txt"
         ]
       }
     }

@@ -1,0 +1,91 @@
+id: terrain/stochastic-antitiling
+title: 随机纹理与反平铺重复消除 (Stochastic / Hex-Tiling)
+title_en: 3-Tap Simplex / Hex Stochastic Anti-Tiling (Heitz / Mikkelsen)
+category: terrain
+order: 4
+tags:
+  [
+    terrain,
+    stochastic-tiling,
+    hex-tiling,
+    anti-tiling,
+    texture-grad,
+    variance-preserving,
+    gles3
+  ]
+summary: 将世界平面划分为等边三角形/六边形晶格，对每个顶点哈希随机 UV 偏移与旋转，配合显式 textureGrad
+  解析导数与高对比度重心加权，彻底消除广域草地与岩石的机械平铺网格重复感。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - screen_space_derivatives
+    - explicit_lod_gradient_sampling
+  precision:
+    simplex_uv_and_derivs: highp
+    stochastic_blend: mediump
+
+mobile:
+  suitability: conditional
+  tier_guidance: "完整 3-Tap Hex/Simplex 随机反平铺将单层采样放大为 3 倍，中低端手游严禁在全部 4
+    层无脑开启！移动端推荐：① 仅对占大面积的主地表层（如草地/沙地）开启 3-Tap 随机，或 ② 切换本条目内置的模式 1（双尺度远近交叉混叠，仅 2×
+    采样且兼容 GLES 2.0）"
+  tbdr_notes: "3-Tap 随机采样的最大隐患是忘记显式传入旋转后的 `dFdx/dFdy`（用普通 `texture()` 会在三角形边界出现
+    1px 高清/模糊 Mipmap 裂纹！）；此外随机旋转法线贴图后必须把解包出的切线法线 `n.xy` 反向旋转
+    `-θ`，否则相邻晶格的光照方向会错乱"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "17 (双尺度模式) / 23 (主层 Hex-Tiling + 道路标准) — 可按层裁剪"
+  alu_level: high
+  bandwidth_level: high
+  memory_notes: "零额外贴图与 RT 显存！用纯数学晶格重排即可把 256²/512² 小贴图延展出无尽不重复的广袤地貌，大幅节省开放世界包体。"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/stochastic-terrain.frag.glsl
+    work_registers: 64
+    uniform_registers: 96
+    stack_spilling: true
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 4.36
+      load_store: 7
+      texture: 2.25
+      varying: 1
+      bound: load_store
+    longest_path_cycles:
+      arithmetic: 11.31
+      load_store: 51
+      texture: 11.25
+      varying: 1
+      bound: load_store
+
+tradeoffs:
+  gains: "彻底消灭开放世界远眺视角下的“壁纸网格”重复感；无需美术制作超大尺寸不重复贴图；配合高对比度加权（Variance-Preserving）保住\
+    草叶与岩粒锐度而非糊成灰片"
+  sacrifices: "开启随机反平铺的图层片元纹理采样数变为 3 倍（若叠加三平面将高达 9 倍！生产中严禁对同一层同时跑 Triplanar ×
+    Hex-Tiling，或必须经由 RVT 离线缓存）；不适合强方向性人工规律图案（如砖墙、规则棋盘格）"
+  best_for: "广袤草原、沙漠沙丘、雪原、岩石高原等开放世界自然大面积地表"
+  avoid_when: "带宽受限的低端机（改用双尺度距离混叠 + 低频宏观色彩微扰）或需要严格保持方向性结构的建筑铺砖"
+  fallback_to: terrain/height-blend-terrain
+  upgrade_to: terrain/rvt-and-tessellation
+
+porting_hazards:
+  - terrain_stochastic_missing_texture_grad_seam
+  - terrain_stochastic_rotated_normal_counter_rotate
+  - terrain_stochastic_contrast_gray_mush
+  - terrain_triplanar_x_stochastic_9x_explosion
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: terrain-ridge
+  entry: ./demo.ts
+  external_repos: []
