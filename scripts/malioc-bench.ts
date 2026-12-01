@@ -140,7 +140,12 @@ function pickPrimaryFragmentShader(coreDir: string): string | null {
       f.includes('raymarch') ||
       f.includes('kuwahara') ||
       f.includes('screen-outline') ||
-      f.includes('anime-npr')
+      f.includes('anime-npr') ||
+      f.includes('tonemapping-lut') ||
+      f.includes('bloom-upsample') ||
+      f.includes('ssao-gtao') ||
+      f.includes('bokeh-dof') ||
+      f === 'fxaa.frag.glsl'
   );
   if (priority) return priority;
   const nonHelper = frags.find(
@@ -150,7 +155,10 @@ function pickPrimaryFragmentShader(coreDir: string): string | null {
       !f.includes('normal-pass') &&
       !f.includes('structure-tensor') &&
       !f.includes('inject') &&
-      !f.includes('accumulate')
+      !f.includes('accumulate') &&
+      !f.includes('bilateral-blur') &&
+      !f.includes('coc-pass') &&
+      !f.includes('tonemap-luma')
   );
   return nonHelper ?? frags[0];
 }

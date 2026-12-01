@@ -27,6 +27,11 @@ export const SCENE_DEFAULT_LIGHTING: Record<string, Pick<GlobalConstraints, 'lig
     lightAzimuthDeg: 42,
     lightElevationDeg: 38,
   },
+  'post-stage': {
+    // Sculpted gallery key light accentuating AO crevices and chrome highlights
+    lightAzimuthDeg: 34,
+    lightElevationDeg: 48,
+  },
 };
 
 export interface ConstraintPreset {

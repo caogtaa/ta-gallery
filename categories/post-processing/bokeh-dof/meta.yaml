@@ -1,0 +1,89 @@
+id: post-processing/bokeh-dof
+title: 散景景深 (Bokeh Depth of Field)
+title_en: Thin-Lens CoC & Rotated Vogel-Disk Bokeh DoF
+category: post-processing
+order: 4
+tags: [ dof, bokeh, circle-of-confusion, vogel-disk, depth, cinematic, gles3 ]
+summary: 基于物理薄透镜模型计算带符号弥散圆（Signed CoC），将 HDR 颜色与 CoC 打包进单张 RGBA16F 纹理后使用黄金角旋转
+  Vogel Disk 汇聚采样，内置前景/背景防渗色（Bleed Guard）与高光圆形散景增强。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - depth_texture
+    - float_render_target_hdr
+    - linear_filtering_on_hdr_rt
+  precision:
+    depth_and_coc: highp
+    bokeh_gather: mediump
+
+mobile:
+  suitability: avoid
+  tier_guidance: "完整全屏 Bokeh Gather 采样数高达 24~48 taps/px，在移动端常规 Gameplay
+    中极易爆带宽与掉帧；仅推荐用于剧情过场动画、角色展示界面（立绘/换装镜头）或降级至 1/2 分辨率分离式高斯景深"
+  tbdr_notes: "大半径散景采样（12~22 px）会导致极高的纹理缓存未命中（Texture Cache Miss），务必先做 1/2 分辨率
+    CoC+Color 降采样打包，避免在全分辨率下执行大核 Gather"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 3
+  render_targets:
+    - name: hdr_scene_color_and_depth
+      scale: full
+      format: RGBA16F + DEPTH24
+      bytes_per_pixel: 12
+    - name: packed_hdr_coc
+      scale: full_or_half
+      format: RGBA16F
+      bytes_per_pixel: 8
+  texture_taps_per_pixel: "16 (Low) / 32 (Med) / 48 (High) Vogel Disk Taps + 2 (CoC Pass)"
+  alu_level: high
+  bandwidth_level: very_high
+  memory_notes: "将 HDR RGB 与编码后的 Signed CoC 打包至单张 RGBA16F，使内层 Vogel 循环每次迭代只需 1
+    次纹理采样而非 2 次，带宽直接减半。"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/bokeh-dof.frag.glsl
+    work_registers: 32
+    uniform_registers: 76
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.17
+      load_store: 0
+      texture: 0.25
+      varying: 0.25
+      bound: varying/texture
+    longest_path_cycles:
+      arithmetic: 2.72
+      load_store: 1
+      texture: 0.5
+      varying: 0.25
+      bound: arith_fma (dynamic-loop/iter)
+
+tradeoffs:
+  gains: "真实的光学焦平面过渡、远景高光点自然扩散为明亮圆形散景光斑（Bokeh Disc），前景物体在合焦主体边缘柔和虚化，显著增强镜头纵深与电影感"
+  sacrifices: "大核 Gather 采样带宽极高；单 Pass Gather 在极近前景与极远背景交界处仍可能存在轻微硬边（完整电影级需拆分
+    Near/Far 双层 + Dilate CoC Pass，多增 3~4 个 RT）"
+  best_for: "过场动画、角色展示厅、摄影模式、中高端 PC/主机 Gameplay"
+  avoid_when: "中低端移动端主战斗循环（高带宽极易触发过热降频；可退化为 1/4 分辨率 Dual Kawase 模糊按 CoC 混合的伪景深）"
+  fallback_to: post-processing/dual-kawase-bloom
+  upgrade_to: null
+
+porting_hazards:
+  - dof_foreground_bleed_coc_sign
+  - dof_coc_half_res_packing_bandwidth
+  - ssao_view_space_reconstruction_reversed_z
+  - double_gamma_encoding_in_urp
+  - hdr_r11g11b10f_nan_clamping
+
+demo:
+  mode: webgl2
+  scene: post-stage
+  entry: ./demo.ts
+  external_repos: []

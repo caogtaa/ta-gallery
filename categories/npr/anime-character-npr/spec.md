@@ -37,23 +37,25 @@ float neighborEyeZ = linearizeDepth(texture(uSceneDepth, sampleUv).r, uCameraNea
 
 // 仅当邻域深度明显更远（跨出模型轮廓）时点亮等宽锐利边缘光！
 float depthDiff = neighborEyeZ - selfEyeZ;
-float depthRim  = smoothstep(uDepthThreshold, uDepthThreshold * 2.1, depthDiff);
-depthRim *= smoothstep(-0.25, 0.35, dot(N, L)); // 仅受光侧亮边
+float depthRim  = smoothstep(uDepthThreshold, uDepthThreshold * 2.0, depthDiff);
+depthRim *= smoothstep(-0.35, 0.25, dot(N, L)); // 仅受光侧亮边
 
-// 3. 头发天使环近似（基于视空间副切线偏移的 Kajiya-Kay 高光带）
+// 3. 头发天使环近似（基于法线上移的 Kajiya-Kay sin(T, H) 高光带，项目实战改用 _HairMaskMap + bitangentWS）
 vec3 H = normalize(L + V);
-float hairBand = 1.0 - abs(dot(normalize(vWorldNormal + vec3(0.0, 0.25, 0.0)), H));
-float angelRing = smoothstep(0.92, 0.96, pow(clamp(hairBand, 0.0, 1.0), 4.0));
+vec3 shiftedN = normalize(N + vec3(0.0, 0.35, 0.0));
+float ringSin = sqrt(max(1.0 - dot(shiftedN, H) * dot(shiftedN, H), 0.0));
+float angelRing = smoothstep(0.955, 0.982, ringSin) * litMask * headMask;
 ```
 
 ### 关键参数默认基准范围（独立于 `demo.ts`）
 | 参数名 | 含义 | 默认值 | 典型范围 |
 | :--- | :--- | :--- | :--- |
 | `uRimMode` | `1=深度偏移等宽 Rim, 0=传统 Fresnel 对比` | `1` | `0 / 1` |
-| `uRimPixelWidth` | 屏幕空间边缘光像素宽度 | `3.5` | `1.0 ~ 8.0` |
+| `uRimPixelWidth` | 屏幕空间边缘光像素宽度（配合距离夹取 `clamp(6/eyeZ, 0.45, 1.15)`） | `3.5` | `1.0 ~ 8.0` |
 | `uDepthThreshold` | 判定跨越轮廓的线性深度差阈值（米） | `0.18` | `0.05 ~ 0.6` |
-| `uRimIntensity` | 边缘光亮度强度 | `0.85` | `0.0 ~ 1.6` |
+| `uRimIntensity` | 边缘光亮度强度 | `0.88` | `0.0 ~ 1.5` |
 | `uShadowThreshold` | 二次元明暗交界阈值 | `0.48` | `0.25 ~ 0.72` |
+| `uHairSpecPower` | 头部天使环高光强度 | `0.62` | `0.0 ~ 1.2` |
 
 ---
 
@@ -66,10 +68,11 @@ float angelRing = smoothstep(0.92, 0.96, pow(clamp(hairBand, 0.0, 1.0), 4.0));
 
 ## 5. 跨引擎移植陷阱（Porting Hazards）
 
-1. **`reversed_z_depth_linearization`**：在 Unity URP 中切勿手写 OpenGL 深度线性化！分别使用 `LinearEyeDepth(input.positionCS.z, _ZBufferParams)` 与 `LinearEyeDepth(SampleSceneDepth(sampleUv), _ZBufferParams)` 即可自动适配 DX / Metal / Vulkan Reversed-Z 与 OpenGL。
-2. **`screen_space_rim_viewport_uv_flip`**：在 `UNITY_UV_STARTS_AT_TOP`（DX/Metal/Vulkan）离屏渲染时，视空间法线的 `+Y`（向上）与屏幕纹理 UV 的 `+V`（向下）**方向相反**！偏移 UV 时务必按 `_ProjectionParams.x` 校正 Y 符号（`offsetDir.y *= _ProjectionParams.x`），否则角色头顶边缘光会错位到下巴下面！
-3. **`urp_render_graph_depth_copy`**：角色若在不透明阶段直接读 `_CameraDepthTexture`，必须在 `DepthPrepass` 完成后渲染（URP 中将角色材质置于 `DepthOnly` Pass 之后，或通过自定义 `RenderObjects` Feature 在 `AfterRenderingOpaques` 读取 CopyDepth 后的深度图，严禁读写同一 Depth Buffer）。
-4. **`srp_batcher_cbuffer`**：全部边缘光与色带参数写入 `CBUFFER_START(UnityPerMaterial)`。
+1. **`reversed_z_depth_linearization`**：在 Unity URP 中切勿手写 OpenGL 深度线性化！分别使用 `LinearEyeDepth(input.positionCS.z, _ZBufferParams)` 与 `LinearEyeDepth(SampleSceneDepth(sampleUv), _ZBufferParams)`（正交相机 UI 预览需按 `unity_OrthoParams.w` 分支）。
+2. **`screen_space_rim_viewport_uv_flip`（极易踩坑！）**：URP 的 `GetNormalizedScreenSpaceUV(input.positionCS)` 已通过 `_ScaleBiasRt` 规整为全平台 Y-Up UV，**切勿在其后再乘 `_ProjectionParams.x`**（否则 DX/Metal 离屏渲染会二次翻转！仅 Clip Space 偏移后走 `ComputeScreenPos` 时才需乘 `_ProjectionParams.x`）；偏移分母请用 `_ScaledScreenParams.xy` 适配移动端 Render Scale。
+3. **`depth_rim_perspective_scale_clamp`**：固定像素宽度在远距会覆盖五官，需乘以 `clamp(6.0 / max(selfEyeZ, 1.0), 0.45, 1.15)`；且 `normalize(float2(normalVS.xy) + float2(1e-5, 0.0))` 必须保持 `float2`，防止移动 GPU `half2` FTZ 将 `1e-5` 归零触发 `NaN`。
+4. **`urp_render_graph_depth_copy`**：角色采样深度前，深度图中必须已经包含角色**自身深度**（否则角色胸口/脸部采到背景墙会整身泛白！）：PC/高端机可开 `CopyDepthMode = ForcePrepass` + 内联 `DepthOnly` Pass；手游 TBDR 推荐单独渲染角色层 `_CharacterDepthTexture` 或在 `BeforeRenderingTransparents` 执行 `ZTest Equal / Blend One One` 的叠加 Rim Pass。
+5. **`linear_vs_srgb_fog_blend` & `srp_batcher_cbuffer`**：移植至 Unity Linear HDR 删除原型末尾 `pow(lit, 1/2.2)`；所有材质参数放入共享 `HLSLINCLUDE` 的 `CBUFFER_START(UnityPerMaterial)`（`uRimMode` 声明为 `float` 或改用 local shader keyword），禁 `UsePass` 破坏 SRP Batcher。
 
 ---
 

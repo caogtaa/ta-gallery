@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { GlobalConstraints, RuntimeStats, TechniqueRuntime, ViewportRect } from '../types/technique';
 
 export type CompareLayoutMode = 'single' | 'split' | 'side-by-side';
-export type SceneCameraPreset = 'shadow-gym' | 'fog-valley' | 'npr-stage';
+export type SceneCameraPreset = 'shadow-gym' | 'fog-valley' | 'npr-stage' | 'post-stage';
 
 const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number]; target: [number, number, number] }> = {
   'shadow-gym': {
@@ -17,6 +17,10 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
   'npr-stage': {
     pos: [0.8, 2.85, 8.8],
     target: [0.0, 1.05, -0.4],
+  },
+  'post-stage': {
+    pos: [0.4, 2.55, 6.4],
+    target: [0.0, 1.55, -2.5],
   },
 };
 

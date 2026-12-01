@@ -1,0 +1,99 @@
+id: post-processing/fxaa-smaa-aa
+title: 屏幕空间抗锯齿 (FXAA 3.11 / SMAA)
+title_en: Fast Approximate & Subpixel Morphological AA (FXAA 3.11 / SMAA)
+category: post-processing
+order: 5
+tags:
+  [
+    fxaa,
+    smaa,
+    antialiasing,
+    post-process,
+    ldr-luma,
+    mobile-standard,
+    gles2
+  ]
+summary: 基于 Tonemapping 后 LDR 感知亮度（Luma in Alpha）的单 Pass 边缘搜索抗锯齿（FXAA 3.11
+  Quality），并横向系统剖析 MSAA / FXAA / SMAA / TAA 的画质、带宽与移动端架构取舍。
+
+backend:
+  min_api: GLES2
+  webgl_support: webgl1
+  required_features:
+    - linear_filtering
+  precision:
+    luma_and_edge_search: mediump
+    uv_offset: highp
+
+mobile:
+  suitability: recommended
+  tier_guidance: "当游戏管线已启用多 Pass 后处理（或 Deferred 管线无法使用硬件 MSAA）时，FXAA 3.11
+    是中低端移动端最便宜的几何锯齿兜底方案（约 0.3~0.6 ms）；Forward 移动端若能开 On-Chip 4x MSAA，硬件 MSAA
+    依然优先于 FXAA"
+  tbdr_notes: "FXAA 仅需 1 次全屏 LDR Pass（RGBA8，4 BPP），对低对比度平坦区域直接 Early-Out（仅
+    5-tap），无深度/法线依赖、无历史帧 RT 显存开销；但必须保证 Tonemapping 输出时把感知亮度顺手写入 Alpha 通道，避免 FXAA
+    内重复做 9 次 RGB→Luma 点积"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 2
+  render_targets:
+    - name: hdr_scene_color
+      scale: full
+      format: RGBA16F
+      bytes_per_pixel: 8
+    - name: ldr_srgb_with_luma_alpha
+      scale: full
+      format: RGBA8
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: "5 (平坦区 Early-Out) / 13~25 (边缘切线搜索)"
+  alu_level: low
+  bandwidth_level: low
+  memory_notes: "SMAA 1x 在 FXAA 基础上扩展为 3 Pass（Edge Detect → Area/Search LUT Blend
+    Weights → Neighborhood Blend），多消耗 2 张全屏 RT 与 2 张小 LUT，边缘更锐利且少糊贴图，但移动端带宽约为
+    FXAA 的 2.5 倍。"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/fxaa.frag.glsl
+    work_registers: 31
+    uniform_registers: 28
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.13
+      load_store: 0
+      texture: 0.25
+      varying: 0.25
+      bound: varying/texture
+    longest_path_cycles:
+      arithmetic: 2.67
+      load_store: 0
+      texture: 8.5
+      varying: 0.25
+      bound: texture
+
+tradeoffs:
+  gains: "单 Pass 极低开销、零历史帧鬼影、兼容任意 Forward/Deferred 管线，对倾斜细金属条、强对比轮廓与 Alpha-Test
+    植被边缘锯齿均有效"
+  sacrifices: "无法消除运动中的子像素闪烁（Temporal
+    Shimmering）；本质是单帧屏幕空间模糊，会轻微柔化高频棋盘格、细小文字与高对比法线贴图细节（右侧棋盘格板直观可见）"
+  best_for: "中低端移动端后处理栈末尾、无法使用硬件 MSAA 的延迟渲染/复杂后处理管线、对零鬼影有强要求的 UI/写实画面"
+  avoid_when: "追求静态高频贴图锐度且有高密细线闪烁的 3A/写实项目（应升级至 SMAA 或 TAA / TSR）"
+  fallback_to: null
+  upgrade_to: post-processing/taa-and-upscaling
+
+porting_hazards:
+  - fxaa_srgb_luma_in_alpha
+  - fxaa_must_run_after_tonemapping
+  - fxaa_requires_bilinear_sampler
+  - fxaa_ui_text_blur_order
+
+demo:
+  mode: webgl2
+  scene: post-stage
+  entry: ./demo.ts
+  external_repos: []

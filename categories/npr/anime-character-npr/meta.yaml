@@ -80,6 +80,7 @@ porting_hazards:
   - reversed_z_depth_linearization
   - screen_space_rim_viewport_uv_flip
   - depth_rim_perspective_scale_clamp
+  - linear_vs_srgb_fog_blend
   - srp_batcher_cbuffer
   - urp_render_graph_depth_copy
 

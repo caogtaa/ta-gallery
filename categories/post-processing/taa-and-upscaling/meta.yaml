@@ -1,0 +1,84 @@
+id: post-processing/taa-and-upscaling
+title: 时域抗锯齿与超分管线 (TAA / FSR 2 / TSR / DLSS)
+title_en: Temporal Anti-Aliasing & Temporal Super-Resolution (TAA / FSR 2 / TSR)
+category: post-processing
+order: 6
+tags: [taa, tsr, fsr2, dlss, temporal, motion-vectors, halton-jitter, upscaling, engine-only]
+summary: 通过跨帧 Halton (2,3) 亚像素相机抖动、每顶点蒙皮 Motion Vector 历史重投影、5-Tap Catmull-Rom 锐化采样与 YCoCg 邻域方差裁剪，将多帧子像素样本累积为高分辨率清晰画面，并自然演进为 FSR 2 / TSR / DLSS 时域超分。
+
+backend:
+  min_api: WebGPU_Vulkan_Metal
+  webgl_support: none
+  required_features:
+    - per_object_motion_vectors
+    - float_render_target_hdr
+    - compute_shader
+    - texture_mip_bias_negative
+  precision:
+    motion_vectors: highp
+    history_reprojection: highp
+    ycocg_clamp: mediump
+
+mobile:
+  suitability: conditional
+  tier_guidance: "高端移动旗舰（骁龙 8 Gen 2+ / Apple A16+ / Vulkan / Metal）可在渲染分辨率 67%~75% 时配合 FSR 2 / MetalFX / Qualcomm GSR 换取高于原生的性价比；中低端机因缺乏每蒙皮物体 Motion Vector 带宽与双历史 HDR 缓冲预算，建议退回 FXAA 或 On-Chip MSAA"
+  tbdr_notes: "TAA 强依赖全屏 RG16F Motion Vector 缓冲（动态骨骼网格需额外双帧蒙皮矩阵计算）+ 双份全分辨率 RGBA16F/R11G11B10F 历史帧 Ping-Pong 读写；若无足够内部分辨率缩放收益，净增带宽反而会抵消收益"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 3
+  render_targets:
+    - name: motion_vector_velocity_rt
+      scale: render_res
+      format: RG16F
+      bytes_per_pixel: 4
+    - name: taa_history_pingpong_ab
+      scale: display_res
+      format: R11G11B10F_or_RGBA16F
+      bytes_per_pixel: 8
+    - name: reactive_transparency_mask
+      scale: render_res
+      format: R8
+      bytes_per_pixel: 1
+  texture_taps_per_pixel: "9 (3×3 当前帧统计与最深速度扩张) + 5 (Catmull-Rom 历史帧) + 1 (Motion Vector)"
+  alu_level: high
+  bandwidth_level: high
+  memory_notes: "除了历史帧双缓冲（display_res × 2），还必须在整个主场景几何渲染阶段把贴图 Mip Bias 调负（-log2(displayRes / renderRes)），否则超分后贴图会出现明显模糊。"
+
+static_analysis:
+  malioc: null
+
+tradeoffs:
+  gains: "唯一能同时根治几何锯齿、极细法线高光闪烁（Temporal Shimmering）与随机采样后处理噪点（SSAO/Volumetric/RT）的方案；升级为时域超分（FSR 2 / TSR / DLSS）后可用 50%~67% 渲染分辨率输出接近原生的清晰度"
+  sacrifices: "快速运动、薄植被与突然解遮挡（Disocclusion）易出现鬼影/拖影（Ghosting）；相机微动时存在轻微时域糊感（需叠加 RCAS 锐化）；全引擎需接入蒙皮/顶点动画运动矢量与透明特效 Reactive Mask，改造成本高"
+  best_for: "次世代写实 3A、开放世界、高密微细节场景以及启用了重度屏幕空间随机采样的延迟/Forward+ 管线"
+  avoid_when: "WebGL 轻量预览、中低端手游或无法提供全场景精确 Motion Vector 的项目（请回退至 FXAA 3.11 / SMAA 或硬件 MSAA）"
+  fallback_to: post-processing/fxaa-smaa-aa
+  upgrade_to: null
+
+porting_hazards:
+  - taa_halton_jitter_unjittered_mv
+  - taa_ycocg_variance_clipping_ghosting
+  - taa_catmull_rom_history_sharpness
+  - taa_mip_bias_and_reactive_mask
+  - hdr_r11g11b10f_nan_clamping
+
+demo:
+  mode: external-only
+  scene: post-stage
+  entry: null
+  preview_note: "生产级 TAA 与时域超分（FSR 2 / UE5 TSR / Unity URP STP）强依赖引擎底层相机投影矩阵 Halton Jitter 注入、全场景蒙皮每顶点 Motion Vector Pass、全局负 Texture Mip Bias 以及半透明粒子 Reactive Mask，无法在轻量 WebGL2 沙箱中真实还原其完整架构收益与鬼影边界。本条目提供完整算法规约、可直接移植的 YCoCg Variance Clipping + 5-Tap Catmull-Rom HLSL 参考核与引擎官方入口。"
+  external_repos:
+    - engine: Unity URP (Unity 6)
+      title: Unity URP Temporal Anti-Aliasing (TAA) & Spatial-Temporal Post-Processing (STP)
+      url: https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@latest/index.html?subfolder=/manual/anti-aliasing.html
+      notes: 内置 Halton 抖动、MotionVectorPass、历史帧分配管理与移动端可用跨平台 STP 时域超分
+    - engine: Unreal Engine 5
+      title: UE5 Temporal Super Resolution (TSR) Technical Reference
+      url: https://dev.epicgames.com/documentation/en-us/unreal-engine/temporal-super-resolution-in-unreal-engine
+      notes: 业界标杆级时域超分，包含抗闪烁历史保护、高细节解遮挡重建与自定义材质 Velocity 输出规范
+    - engine: Cross-Engine Open Source
+      title: AMD FidelityFX Super Resolution 2 (FSR 2) Open-Source Reference
+      url: https://github.com/GPUOpen-Effects/FidelityFX-FSR2
+      notes: 完整开源 HLSL/GLSL 实现，详解 Reactive Mask、Transparency/Composition Mask、Lanczos 上采样与 RCAS 锐化

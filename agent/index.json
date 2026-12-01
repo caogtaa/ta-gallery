@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-01T14:59:01.326Z",
+  "generated_at": "2026-12-01T15:52:32.826Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -90,6 +90,43 @@
           "scenario": "次世代 3A 定制风格化管线（消除油画闪烁与逐物体 Material ID 差异化处理）",
           "recommended_id": "npr/stylized-multibuffer-pipeline",
           "reason": "需多 G-Buffer 与光流重投影笔触管线，属于重管线引擎级方案"
+        }
+      ]
+    },
+    {
+      "id": "post-processing",
+      "title": "后处理管线",
+      "title_en": "Post-Processing & HDR Pipeline",
+      "decision_guide": [
+        {
+          "scenario": "所有现代 HDR 管线必备最后一环（合入 Uber-Post 零额外 Pass）",
+          "recommended_id": "post-processing/tonemapping-lut",
+          "reason": "用 AgX / ACES 解决高光硬裁切与色偏，并通过 3D LUT 赋予美术统一电影调色控制"
+        },
+        {
+          "scenario": "移动端与 PC 通用高品质宽范围发光辉光（《使命召唤》/ URP 标配）",
+          "recommended_id": "post-processing/dual-kawase-bloom",
+          "reason": "多级半分辨率金字塔用极少采样实现大半径柔光，Karis Average 根治高光萤火虫闪烁"
+        },
+        {
+          "scenario": "室内建筑角落、石阶与场景立体接触感强化（中高端移动/PC）",
+          "recommended_id": "post-processing/ssao-gtao",
+          "reason": "GTAO 在同等采样预算下比传统半球 SSAO 物理更准、噪点更低，配双边滤波保边降噪"
+        },
+        {
+          "scenario": "过场剧情特写、拍照模式与微距虚化散景（PC / 主机 / 旗舰特写）",
+          "recommended_id": "post-processing/bokeh-dof",
+          "reason": "物理 CoC 散景收集可把远景 HDR 光点放大为梦幻圆形光斑，但高半径采样不适合常规手游局内"
+        },
+        {
+          "scenario": "延迟管线或无法开启硬件 MSAA 的低开销抗锯齿兜底（GLES 2.0/3.0）",
+          "recommended_id": "post-processing/fxaa-smaa-aa",
+          "reason": "单 Pass 零历史帧消除几何阶梯锯齿，代价是会轻微糊化高频细碎纹理"
+        },
+        {
+          "scenario": "现代 3A 开放世界解决高光闪烁、细线锯齿与分辨率性能缩放",
+          "recommended_id": "post-processing/taa-and-upscaling",
+          "reason": "Halton 抖动 + 蒙皮 Motion Vectors + YCoCg 方差裁剪是 TAA/FSR2/DLSS 基石，但强依赖引擎运动矢量管线"
         }
       ]
     },
@@ -594,6 +631,7 @@
         "reversed_z_depth_linearization",
         "screen_space_rim_viewport_uv_flip",
         "depth_rim_perspective_scale_clamp",
+        "linear_vs_srgb_fog_blend",
         "srp_batcher_cbuffer",
         "urp_render_graph_depth_copy"
       ],
@@ -754,6 +792,307 @@
         "spec": "categories/npr/stylized-multibuffer-pipeline/spec.md",
         "core_files": [
           "categories/npr/stylized-multibuffer-pipeline/core/temporal-brush-reproject.hlsl.txt"
+        ]
+      }
+    },
+    {
+      "id": "post-processing/tonemapping-lut",
+      "title": "HDR 色调映射与 3D LUT 调色 (Tonemapping & LUT)",
+      "title_en": "HDR Tonemapping (ACES / AgX / Neutral) & 3D LUT Color Grading",
+      "category": "post-processing",
+      "tags": [
+        "tonemapping",
+        "aces",
+        "agx",
+        "pbr-neutral",
+        "3d-lut",
+        "color-grading",
+        "hdr",
+        "gles2",
+        "uber-post"
+      ],
+      "min_api": "GLES2",
+      "webgl_support": "webgl1",
+      "required_features": [
+        "float_render_target_hdr",
+        "basic_texture_sampling"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 1,
+      "texture_taps": "2~3 (Scene HDR + 16³ 2D Strip LUT 双片插值 / 或 1 次原生 Texture3D)",
+      "alu_level": "low",
+      "bandwidth_level": "low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "gains": "彻底消除高亮度自发光/金属高光直接裁切产生的色块畸变；AgX 有效解决 ACES 下强橙色火焰/霓虹变黄的色相漂移；3D LUT 赋予美术 DaVinci Resolve 级零代码调色自由度",
+      "sacrifices": "强依赖 HDR 渲染缓冲（RGBA16F 或 R11G11B10F）；LDR 3D LUT 必须在 Tonemapping 之后采样（若想在 Tonemap 前对 HDR 直接调色，需使用 Log-C / ACEScct 编码的 HDR LUT 以免高光被截断）",
+      "fallback_to": null,
+      "upgrade_to": "post-processing/dual-kawase-bloom",
+      "porting_hazards": [
+        "hdr_vs_ldr_lut_domain_order",
+        "lut_half_texel_clamp_bleeding",
+        "aces_vs_agx_orange_hue_skew",
+        "double_gamma_encoding_in_urp",
+        "urp_baked_internal_lut_pipeline"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/post-processing/tonemapping-lut/meta.yaml",
+        "spec": "categories/post-processing/tonemapping-lut/spec.md",
+        "core_files": [
+          "categories/post-processing/tonemapping-lut/core/fullscreen.vert.glsl",
+          "categories/post-processing/tonemapping-lut/core/tonemapping-lut.frag.glsl"
+        ]
+      }
+    },
+    {
+      "id": "post-processing/dual-kawase-bloom",
+      "title": "Dual Kawase 级联辉光 (Dual Kawase Bloom)",
+      "title_en": "Progressive Dual Kawase / COD:AW Energy-Preserving Bloom",
+      "category": "post-processing",
+      "tags": [
+        "bloom",
+        "dual-kawase",
+        "karis-average",
+        "mip-pyramid",
+        "hdr",
+        "mobile-standard",
+        "gles2"
+      ],
+      "min_api": "GLES2",
+      "webgl_support": "webgl1",
+      "required_features": [
+        "float_render_target_hdr",
+        "linear_filtering_on_hdr_rt"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 9,
+      "texture_taps": "5 (降采样) / 8 (升采样) / 2 (最终 Uber-Post 合成)",
+      "alu_level": "low",
+      "bandwidth_level": "medium",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "texture",
+      "gains": "极宽广平滑的物理散射辉光半径、Karis Average 根治细小高光点移动时的“萤火虫闪烁”、金字塔像素总量小且完全兼容低中端移动 GPU",
+      "sacrifices": "引入多级小 RT 切换（每个 Mip 约 2 个 Pass，略增 CPU RenderPass 设置开销）；极高亮度单像素点若忘记加 Karis Average 或阈值上限夹取，在低级 Mip 上会扩成闪烁方块",
+      "fallback_to": "post-processing/tonemapping-lut",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "karis_average_firefly_suppression",
+        "hdr_r11g11b10f_nan_clamping",
+        "bloom_energy_conserving_scatter",
+        "double_gamma_encoding_in_urp",
+        "urp_render_graph_mip_chain_management"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/post-processing/dual-kawase-bloom/meta.yaml",
+        "spec": "categories/post-processing/dual-kawase-bloom/spec.md",
+        "core_files": [
+          "categories/post-processing/dual-kawase-bloom/core/bloom-composite.frag.glsl",
+          "categories/post-processing/dual-kawase-bloom/core/bloom-downsample.frag.glsl",
+          "categories/post-processing/dual-kawase-bloom/core/bloom-prefilter.frag.glsl",
+          "categories/post-processing/dual-kawase-bloom/core/bloom-upsample.frag.glsl",
+          "categories/post-processing/dual-kawase-bloom/core/fullscreen.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "post-processing/ssao-gtao",
+      "title": "屏幕空间环境光遮蔽 (SSAO / GTAO)",
+      "title_en": "Screen-Space & Ground-Truth Ambient Occlusion (SSAO / GTAO)",
+      "category": "post-processing",
+      "tags": [
+        "ssao",
+        "gtao",
+        "ambient-occlusion",
+        "bilateral-blur",
+        "depth-reconstruction",
+        "gles3"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "depth_texture",
+        "float_render_target_hdr",
+        "mrt_or_normal_prepass"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 5,
+      "texture_taps": "12~24 (AO Pass 深度采样) + 2×9 (分离双边滤波) + 2 (合成)",
+      "alu_level": "high",
+      "bandwidth_level": "high",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma (dynamic-loop/iter)",
+      "gains": "无需离线烘焙即可为动态物体、凹陷墙角与密集几何体提供极具立体感的接触阴影；GTAO 相比传统 SSAO 仅需更少采样数即可逼近路径追踪参考的余弦加权可见度",
+      "sacrifices": "仅能“看见”当前帧深度缓冲里的几何体，物体移出屏幕边缘或被前景遮挡时会出现接触阴影消失（屏幕空间失真）；深度采样带宽与随机 Cache Miss 开销在移动端较敏感",
+      "fallback_to": "post-processing/tonemapping-lut",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "ssao_view_space_reconstruction_reversed_z",
+        "ssao_gtao_horizon_angle_clamping",
+        "ssao_thin_object_range_check_halo",
+        "urp_ssao_depth_normals_prepass_cost",
+        "bilateral_blur_depth_normal_edge_stop",
+        "double_gamma_encoding_in_urp",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/post-processing/ssao-gtao/meta.yaml",
+        "spec": "categories/post-processing/ssao-gtao/spec.md",
+        "core_files": [
+          "categories/post-processing/ssao-gtao/core/ao-composite.frag.glsl",
+          "categories/post-processing/ssao-gtao/core/bilateral-blur.frag.glsl",
+          "categories/post-processing/ssao-gtao/core/fullscreen.vert.glsl",
+          "categories/post-processing/ssao-gtao/core/ssao-gtao.frag.glsl"
+        ]
+      }
+    },
+    {
+      "id": "post-processing/bokeh-dof",
+      "title": "散景景深 (Bokeh Depth of Field)",
+      "title_en": "Thin-Lens CoC & Rotated Vogel-Disk Bokeh DoF",
+      "category": "post-processing",
+      "tags": [
+        "dof",
+        "bokeh",
+        "circle-of-confusion",
+        "vogel-disk",
+        "depth",
+        "cinematic",
+        "gles3"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "depth_texture",
+        "float_render_target_hdr",
+        "linear_filtering_on_hdr_rt"
+      ],
+      "mobile_suitability": "avoid",
+      "extra_passes": 3,
+      "texture_taps": "16 (Low) / 32 (Med) / 48 (High) Vogel Disk Taps + 2 (CoC Pass)",
+      "alu_level": "high",
+      "bandwidth_level": "very_high",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma (dynamic-loop/iter)",
+      "gains": "真实的光学焦平面过渡、远景高光点自然扩散为明亮圆形散景光斑（Bokeh Disc），前景物体在合焦主体边缘柔和虚化，显著增强镜头纵深与电影感",
+      "sacrifices": "大核 Gather 采样带宽极高；单 Pass Gather 在极近前景与极远背景交界处仍可能存在轻微硬边（完整电影级需拆分 Near/Far 双层 + Dilate CoC Pass，多增 3~4 个 RT）",
+      "fallback_to": "post-processing/dual-kawase-bloom",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "dof_foreground_bleed_coc_sign",
+        "dof_coc_half_res_packing_bandwidth",
+        "ssao_view_space_reconstruction_reversed_z",
+        "double_gamma_encoding_in_urp",
+        "hdr_r11g11b10f_nan_clamping"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/post-processing/bokeh-dof/meta.yaml",
+        "spec": "categories/post-processing/bokeh-dof/spec.md",
+        "core_files": [
+          "categories/post-processing/bokeh-dof/core/bokeh-dof.frag.glsl",
+          "categories/post-processing/bokeh-dof/core/coc-pass.frag.glsl",
+          "categories/post-processing/bokeh-dof/core/fullscreen.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "post-processing/fxaa-smaa-aa",
+      "title": "屏幕空间抗锯齿 (FXAA 3.11 / SMAA)",
+      "title_en": "Fast Approximate & Subpixel Morphological AA (FXAA 3.11 / SMAA)",
+      "category": "post-processing",
+      "tags": [
+        "fxaa",
+        "smaa",
+        "antialiasing",
+        "post-process",
+        "ldr-luma",
+        "mobile-standard",
+        "gles2"
+      ],
+      "min_api": "GLES2",
+      "webgl_support": "webgl1",
+      "required_features": [
+        "linear_filtering"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 2,
+      "texture_taps": "5 (平坦区 Early-Out) / 13~25 (边缘切线搜索)",
+      "alu_level": "low",
+      "bandwidth_level": "low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "texture",
+      "gains": "单 Pass 极低开销、零历史帧鬼影、兼容任意 Forward/Deferred 管线，对倾斜细金属条、强对比轮廓与 Alpha-Test 植被边缘锯齿均有效",
+      "sacrifices": "无法消除运动中的子像素闪烁（Temporal Shimmering）；本质是单帧屏幕空间模糊，会轻微柔化高频棋盘格、细小文字与高对比法线贴图细节（右侧棋盘格板直观可见）",
+      "fallback_to": null,
+      "upgrade_to": "post-processing/taa-and-upscaling",
+      "porting_hazards": [
+        "fxaa_srgb_luma_in_alpha",
+        "fxaa_must_run_after_tonemapping",
+        "fxaa_requires_bilinear_sampler",
+        "fxaa_ui_text_blur_order"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/post-processing/fxaa-smaa-aa/meta.yaml",
+        "spec": "categories/post-processing/fxaa-smaa-aa/spec.md",
+        "core_files": [
+          "categories/post-processing/fxaa-smaa-aa/core/fullscreen.vert.glsl",
+          "categories/post-processing/fxaa-smaa-aa/core/fxaa.frag.glsl",
+          "categories/post-processing/fxaa-smaa-aa/core/tonemap-luma.frag.glsl"
+        ]
+      }
+    },
+    {
+      "id": "post-processing/taa-and-upscaling",
+      "title": "时域抗锯齿与超分管线 (TAA / FSR 2 / TSR / DLSS)",
+      "title_en": "Temporal Anti-Aliasing & Temporal Super-Resolution (TAA / FSR 2 / TSR)",
+      "category": "post-processing",
+      "tags": [
+        "taa",
+        "tsr",
+        "fsr2",
+        "dlss",
+        "temporal",
+        "motion-vectors",
+        "halton-jitter",
+        "upscaling",
+        "engine-only"
+      ],
+      "min_api": "WebGPU_Vulkan_Metal",
+      "webgl_support": "none",
+      "required_features": [
+        "per_object_motion_vectors",
+        "float_render_target_hdr",
+        "compute_shader",
+        "texture_mip_bias_negative"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 3,
+      "texture_taps": "9 (3×3 当前帧统计与最深速度扩张) + 5 (Catmull-Rom 历史帧) + 1 (Motion Vector)",
+      "alu_level": "high",
+      "bandwidth_level": "high",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "gains": "唯一能同时根治几何锯齿、极细法线高光闪烁（Temporal Shimmering）与随机采样后处理噪点（SSAO/Volumetric/RT）的方案；升级为时域超分（FSR 2 / TSR / DLSS）后可用 50%~67% 渲染分辨率输出接近原生的清晰度",
+      "sacrifices": "快速运动、薄植被与突然解遮挡（Disocclusion）易出现鬼影/拖影（Ghosting）；相机微动时存在轻微时域糊感（需叠加 RCAS 锐化）；全引擎需接入蒙皮/顶点动画运动矢量与透明特效 Reactive Mask，改造成本高",
+      "fallback_to": "post-processing/fxaa-smaa-aa",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "taa_halton_jitter_unjittered_mv",
+        "taa_ycocg_variance_clipping_ghosting",
+        "taa_catmull_rom_history_sharpness",
+        "taa_mip_bias_and_reactive_mask",
+        "hdr_r11g11b10f_nan_clamping"
+      ],
+      "demo_mode": "external-only",
+      "paths": {
+        "meta": "categories/post-processing/taa-and-upscaling/meta.yaml",
+        "spec": "categories/post-processing/taa-and-upscaling/spec.md",
+        "core_files": [
+          "categories/post-processing/taa-and-upscaling/core/taa-resolve.hlsl.txt"
         ]
       }
     },

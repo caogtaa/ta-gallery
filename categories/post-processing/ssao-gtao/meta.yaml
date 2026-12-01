@@ -1,0 +1,104 @@
+id: post-processing/ssao-gtao
+title: 屏幕空间环境光遮蔽 (SSAO / GTAO)
+title_en: Screen-Space & Ground-Truth Ambient Occlusion (SSAO / GTAO)
+category: post-processing
+order: 3
+tags:
+  [
+    ssao,
+    gtao,
+    ambient-occlusion,
+    bilateral-blur,
+    depth-reconstruction,
+    gles3
+  ]
+summary: 基于深度与视图空间法线重建三维几何接触关系；同屏内置传统半球随机采样 SSAO 与 Jimenez 地平线积分 GTAO
+  两种算法，配合深度法线联合双边滤波消除 IGN 蓝噪声。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - depth_texture
+    - float_render_target_hdr
+    - mrt_or_normal_prepass
+  precision:
+    depth_reconstruct: highp
+    ao_integration: mediump
+
+mobile:
+  suitability: conditional
+  tier_guidance: "中高端移动端（骁龙 8 / 天玑 9 / Apple A15+）建议在 1/2 分辨率下运行 GTAO（2 Slice × 3
+    Step + 联合双边升采样）；低端机强烈建议退化为离线烘焙 Lightmap AO 或顶点色 AO"
+  tbdr_notes: "随机半径采样深度缓冲极易击穿 L1 Texture Cache 造成严重带宽抖动；半分辨率 AO + 限制屏幕最大采样半径（如 <=
+    12% 屏宽）+ Interleaved Gradient Noise (IGN) 是移动端控制带宽的核心"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 5
+  render_targets:
+    - name: hdr_scene_color_and_depth
+      scale: full
+      format: RGBA16F + DEPTH24
+      bytes_per_pixel: 12
+    - name: view_normal_buffer
+      scale: full
+      format: RGBA8
+      bytes_per_pixel: 4
+    - name: ao_raw_and_blur_pingpong
+      scale: half_or_full
+      format: R8
+      bytes_per_pixel: 1
+  texture_taps_per_pixel: "12~24 (AO Pass 深度采样) + 2×9 (分离双边滤波) + 2 (合成)"
+  alu_level: high
+  bandwidth_level: high
+  memory_notes: "生产中 AO 中间 RT 只需单通道 R8（1 BPP）且通常跑在 1/2 分辨率；WebGL2 兼容演示中使用 RGBA8
+    RT，已在带宽估算中按单通道 R8 生产形态标明。"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/ssao-gtao.frag.glsl
+    work_registers: 64
+    uniform_registers: 92
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.11
+      load_store: 0
+      texture: 0.25
+      varying: 0.25
+      bound: varying/texture
+    longest_path_cycles:
+      arithmetic: 9.75
+      load_store: 1
+      texture: 2.75
+      varying: 0.25
+      bound: arith_fma (dynamic-loop/iter)
+
+tradeoffs:
+  gains: "无需离线烘焙即可为动态物体、凹陷墙角与密集几何体提供极具立体感的接触阴影；GTAO 相比传统 SSAO
+    仅需更少采样数即可逼近路径追踪参考的余弦加权可见度"
+  sacrifices: "仅能“看见”当前帧深度缓冲里的几何体，物体移出屏幕边缘或被前景遮挡时会出现接触阴影消失（屏幕空间失真）；深度采样带宽与随机 Cache
+    Miss 开销在移动端较敏感"
+  best_for: "中高端移动端写实/半写实场景、室内建筑转角、动态道具接地感强化"
+  avoid_when: "低端机或带宽已满载的项目，应优先使用静态烘焙 AO + 动态物体底部的 Blob/Contact Shadow"
+  fallback_to: post-processing/tonemapping-lut
+  upgrade_to: null
+
+porting_hazards:
+  - ssao_view_space_reconstruction_reversed_z
+  - ssao_gtao_horizon_angle_clamping
+  - ssao_thin_object_range_check_halo
+  - urp_ssao_depth_normals_prepass_cost
+  - bilateral_blur_depth_normal_edge_stop
+  - double_gamma_encoding_in_urp
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: post-stage
+  entry: ./demo.ts
+  external_repos: []

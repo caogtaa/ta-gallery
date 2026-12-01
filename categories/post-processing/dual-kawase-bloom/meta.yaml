@@ -1,0 +1,96 @@
+id: post-processing/dual-kawase-bloom
+title: Dual Kawase 级联辉光 (Dual Kawase Bloom)
+title_en: Progressive Dual Kawase / COD:AW Energy-Preserving Bloom
+category: post-processing
+order: 2
+tags:
+  [
+    bloom,
+    dual-kawase,
+    karis-average,
+    mip-pyramid,
+    hdr,
+    mobile-standard,
+    gles2
+  ]
+summary: 采用 Soft-Knee 阈值 + Karis Average 抑制高光萤火虫闪烁，通过多级降/升采样金字塔以极低采样数实现宽广柔和的电影级
+  HDR 辉光，是移动端与 PC 通用标配。
+
+backend:
+  min_api: GLES2
+  webgl_support: webgl1
+  required_features:
+    - float_render_target_hdr
+    - linear_filtering_on_hdr_rt
+  precision:
+    bloom_filter: mediump
+    hdr_threshold: highp
+
+mobile:
+  suitability: recommended
+  tier_guidance: "手游与跨端 3D 项目的绝对主力辉光方案（Unity URP / Arm 移动端最佳实践标配）；建议从 1/2 或 1/4
+    分辨率起步，级联 3~4 层即可获得极大半径柔光"
+  tbdr_notes: "多级金字塔总像素面积之和为几何级数 1/4 + 1/16 + 1/64... < 1/3 屏；Dual Kawase 仅用 5-tap
+    降采样 + 8-tap 帐篷升采样即可等效百像素半径高斯模糊，且全部可在 FP16 (mediump) 高速执行"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 9
+  render_targets:
+    - name: hdr_scene_color
+      scale: full
+      format: RGBA16F
+      bytes_per_pixel: 8
+    - name: bloom_mip_pyramid
+      scale: half_to_1_32_chain
+      format: R11G11B10F_or_RGBA16F
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: "5 (降采样) / 8 (升采样) / 2 (最终 Uber-Post 合成)"
+  alu_level: low
+  bandwidth_level: medium
+  memory_notes: "移动端强烈推荐金字塔使用无 Alpha 通道的 R11G11B10F 格式，直接将显存与带宽砍半！"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/bloom-upsample.frag.glsl
+    work_registers: 30
+    uniform_registers: 14
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.41
+      load_store: 0
+      texture: 2.25
+      varying: 0.25
+      bound: texture
+    longest_path_cycles:
+      arithmetic: 0.41
+      load_store: 0
+      texture: 2.25
+      varying: 0.25
+      bound: texture
+
+tradeoffs:
+  gains: "极宽广平滑的物理散射辉光半径、Karis Average 根治细小高光点移动时的“萤火虫闪烁”、金字塔像素总量小且完全兼容低中端移动 GPU"
+  sacrifices: "引入多级小 RT 切换（每个 Mip 约 2 个 Pass，略增 CPU RenderPass 设置开销）；极高亮度单像素点若忘记加
+    Karis Average 或阈值上限夹取，在低级 Mip 上会扩成闪烁方块"
+  best_for: "绝大多数手游、主机与 PC 游戏的 HDR 辉光标准件"
+  avoid_when: "极低端连 1/4 屏 HDR 缓冲都无法分配的超轻项目（可退回角色自发光外扩光晕片）"
+  fallback_to: post-processing/tonemapping-lut
+  upgrade_to: null
+
+porting_hazards:
+  - karis_average_firefly_suppression
+  - hdr_r11g11b10f_nan_clamping
+  - bloom_energy_conserving_scatter
+  - double_gamma_encoding_in_urp
+  - urp_render_graph_mip_chain_management
+
+demo:
+  mode: webgl2
+  scene: post-stage
+  entry: ./demo.ts
+  external_repos: []

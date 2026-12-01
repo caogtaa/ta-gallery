@@ -93,7 +93,7 @@ Unity URP 默认依赖 **SRP Batcher** 降低 CPU DrawCall 设置开销。翻译
    ```
 2. 纹理和采样器（`TEXTURE2D` / `SAMPLER`）放在 `CBUFFER` 之外。
 3. **`[IntRange]` / `Range` 整数参数陷阱**：ShaderLab 中的 `Range` / `[IntRange]` 属性在底层 CBUFFER 中一律按 **`float`** 绑定！即使原 GLSL 写的是 `uniform int uSampleCount;`，在 `UnityPerMaterial` 中也**必须声明为 `float`**，再在函数内 `(int)round(_SampleCount)` 强转（声明为 `int` 会引发按位错误解释导致循环次数爆炸）。
-4. 多 Pass Shader 中，**所有 Pass 必须通过共享 `HLSLINCLUDE` 保持完全一致的 `UnityPerMaterial` CBUFFER 布局**；切忌用 `UsePass "Universal Render Pipeline/Lit/ShadowCaster"`，否则会因 CBUFFER 布局不匹配直接破坏 SRP Batcher！应内联一份共享 `HLSLINCLUDE` 的 `ShadowCaster` Pass。
+4. 多 Pass Shader 中，**所有 Pass 必须通过共享 `HLSLINCLUDE` 保持完全一致的 `UnityPerMaterial` CBUFFER 布局**；切忌用 `UsePass "Universal Render Pipeline/Lit/ShadowCaster"` 或 `UsePass ".../DepthOnly"`，否则会因 CBUFFER 布局不匹配直接破坏 SRP Batcher！应内联共享 `HLSLINCLUDE` 的对应 Pass。
 
 ---
 
@@ -166,13 +166,16 @@ Pass
 
 float rawDepth = SampleSceneDepth(uv);
 #if defined(UNITY_REVERSED_Z)
-    bool isSky = (rawDepth <= 1e-5);
+    bool  isSky       = (rawDepth <= 1e-5);
+    float deviceDepth = rawDepth;
 #else
-    bool isSky = (rawDepth >= 0.99995);
+    bool  isSky       = (rawDepth >= 0.99995);
+    // 关键：Android GLES3 / OpenGL 的深度纹理为 [0,1]，但 ComputeClipSpacePosition 期望 [-1,1]！
+    float deviceDepth = lerp(UNITY_NEAR_CLIP_VALUE, 1.0, rawDepth);
 #endif
 
-// 自动兼容 DX/Metal/Vulkan Reversed-Z 与 OpenGL/GLES
-float3 worldPos = ComputeWorldSpacePosition(uv, rawDepth, UNITY_MATRIX_I_VP);
+// 自动兼容 DX/Metal/Vulkan Reversed-Z 与 Android GLES3 / OpenGL
+float3 worldPos = ComputeWorldSpacePosition(uv, deviceDepth, UNITY_MATRIX_I_VP);
 float  viewZ    = LinearEyeDepth(rawDepth, _ZBufferParams);
 ```
 
@@ -211,16 +214,21 @@ float  viewZ    = LinearEyeDepth(rawDepth, _ZBufferParams);
 - **Pass 编排**：在 Shader 内增加 `Tags { "LightMode" = "Outline" }` + `Cull Front` 的第二个 Pass，通过 URP Renderer 的 `RenderObjects` Feature（`Event = AfterRenderingOpaques`）统一触发，且**两个 Pass 共享 `HLSLINCLUDE` `UnityPerMaterial` CBUFFER** 保住 SRP Batcher。
 
 #### D2. 二次元屏幕深度偏移等宽边缘光（`npr/anime-character-npr`）
-- 引入 `DeclareDepthTexture.hlsl`，使用 `GetNormalizedScreenSpaceUV(input.positionCS)` 获取规范屏幕 UV；
-- **关键防上下翻转修正**：DX/Metal/Vulkan 离屏渲染时 `_ProjectionParams.x == -1`，必须翻转法线 Y 偏移：
+- **防二次翻转与移动端 RenderScale 适配**：
+  - URP 的 `GetNormalizedScreenSpaceUV(input.positionCS)` 已内部经 `_ScaleBiasRt` 规整为全平台统一的 **Y-Up 规范 UV**（与 `SampleSceneDepth` 完全对齐），**切忌**在其后再乘 `_ProjectionParams.x`（否则在 DX/Metal/Vulkan 离屏渲染时会二次翻转导致边缘光上下颠倒！仅当在 Clip Space 偏移后再调 `ComputeScreenPos` 时才需要乘 `_ProjectionParams.x`）。
+  - 偏移分母使用 **`_ScaledScreenParams.xy`**（而非 `_ScreenParams.xy`），避免移动端开启 Render Scale ≠ 1.0 时边缘光宽度失真；`offsetDir` 保持 `float2` 避免移动 GPU `half2` FTZ 把 `1e-5` 归零触发 `NaN`。
   ```hlsl
-  float2 offsetDir = normalize(normalVS.xy + 1e-5);
-  offsetDir.y *= _ProjectionParams.x;
-  float2 sampleUv = saturate(screenUv + offsetDir * (_RimPixelWidth * distScale / _ScreenParams.xy));
-  float selfEyeZ = LinearEyeDepth(input.positionCS.z, _ZBufferParams);
-  float nearEyeZ = LinearEyeDepth(SampleSceneDepth(sampleUv), _ZBufferParams);
+  float2 screenUv  = GetNormalizedScreenSpaceUV(input.positionCS);
+  float  selfEyeZ  = LinearEyeDepth(input.positionCS.z, _ZBufferParams); // 正交相机需按 unity_OrthoParams.w 分支
+  float  distScale = clamp(6.0 / max(selfEyeZ, 1.0), 0.45, 1.15);
+  float2 offsetDir = normalize(float2(normalVS.xy) + float2(1e-5, 0.0));
+  float2 sampleUv  = clamp(screenUv + offsetDir * (_RimPixelWidth * distScale / max(_ScaledScreenParams.xy, 1.0)), 0.001, 0.999);
+  float  nearEyeZ  = LinearEyeDepth(SampleSceneDepth(sampleUv), _ZBufferParams);
   ```
-- **防深度读写冲突**：确保主深度已完成（`DepthPrepass` 模式或把角色边缘光延后至 `CopyDepthPass` 之后），切忌读写同一正在绑定的深度附件。
+- **深度写入时机（严禁角色没写自身深度就采样背景深度导致全身泛白！）**：
+  - **方案 1（PC/高端机最简）**：开启 `Depth Texture = On` + **`Copy Depth Mode = Force Prepass`**，并在角色 Shader 中内联共享 `HLSLINCLUDE` 的 **`DepthOnly` Pass**，确保主 Pass 采样前 `_CameraDepthTexture` 已包含角色自身深度。
+  - **方案 2（手游 TBDR 工业标准）**：保持 `CopyDepthMode = AfterOpaques`（省掉全场景 Depth Prepass），用轻量 `ScriptableRendererFeature` 仅对 Character Layer 渲染 `_CharacterDepthTexture`，或在 `BeforeRenderingTransparents` 执行 `ZTest Equal / Blend One One` 的叠加边缘光 Pass（读取 `resourceData.cameraDepthTexture`）。
+- **蒙皮与头饰遮罩提醒**：Unity `SkinnedMeshRenderer` 已自动完成蒙皮，无需移植 Three.js 的 `boneTexture`；原型的 `vWorldPos.y` 头部遮罩在真实项目中应替换为 `_HairMaskMap` + 蒙皮 `bitangentWS` 偏移。
 
 #### D3. 屏幕空间深度/法线折痕描边（`npr/screen-space-outline`）
 - 在 `ScriptableRenderPass` 构造函数声明 `ConfigureInput(ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Normal)`；
@@ -229,6 +237,57 @@ float  viewZ    = LinearEyeDepth(rawDepth, _ZBufferParams);
 #### D4. 各向异性 Kuwahara 油画后处理（`npr/kuwahara-painterly`）
 - 使用 Unity 6 RenderGraph 两个 `AddRasterRenderPass`（Pass 1 `StructureTensor` 输出 `R8G8B8A8_UNorm` 临时纹理 → Pass 2 `AnisotropicKuwahara`）；
 - HLSL 中必须显式标注 **`[loop]`** 阻止编译器展开大半径双循环导致编译崩溃与寄存器溢出；面向移动平台请降半分辨率或缩减为 4 扇区。
+
+---
+
+### 模式 E：后处理栈专项移植模板（Tonemap/LUT · Bloom · SSAO/GTAO · DoF · FXAA）
+
+> **铁律 — 完整后处理执行顺序（不可错排）**：
+> `Opaque + Depth (+ Normals/MotionVector)` → **`SSAO / GTAO`**（间接环境光）→ `Skybox / Transparent` → **`TAA / Upscaling`**（仍在 Linear HDR）→ **`Bokeh DoF`**（Linear HDR）→ **`Dual Kawase Bloom`**（Linear HDR）→ **`Uber-Post (Exposure + Bloom Composite + Tonemapping + 3D LUT)`**（HDR → LDR sRGB，若启用 FXAA 则顺手写感知 Luma 进 Alpha）→ **`FXAA 3.11`**（LDR sRGB，LinearClamp）→ **`UI / HUD`**。
+
+#### E1. HDR Tonemapping & 3D LUT（`post-processing/tonemapping-lut`）
+- **优先合并入 Uber-Post**：移动端严禁把曝光、Tonemapping、3D LUT 拆成多个全屏 Pass！在 Unity URP 中，自定义 AgX / Khronos PBR Neutral 可作为自定义后处理 `ScriptableRendererFeature`（`RenderPassEvent.BeforeRenderingPostProcessing` 或替换 Final Uber Pass）一次性消费 `resourceData.activeColorTexture`。
+- **删掉手动 `pow(1/2.2)`（避免双重 Gamma！）**：如果目标 RT 是硬件 sRGB 缓冲（或 Unity Backbuffer），Shader 输出 Linear `[0, 1]` 即可，由硬件自动完成 sRGB 编码；**唯一例外**：当下一个 Pass 是自研 `FXAA 3.11` 且中间 RT 为非 sRGB `R8G8B8A8_UNorm` 时，才显式转为 sRGB 并将 `dot(srgb, float3(0.299, 0.587, 0.114))` 写入 Alpha。
+- **2D Strip 3D LUT 半纹素内缩**：URP 移动端若使用 `256×16` 2D Strip 纹理（规避部分老旧 GLES2 无 Texture3D 支持），切记先对 `r, g, b` 按 `0.5 / 16 + c * 15 / 16` 内缩并双切片插值，禁止整张图直接单次采样导致切片边界渗色。
+
+#### E2. Dual Kawase Bloom（`post-processing/dual-kawase-bloom`）
+- **移动端黄金格式 `GraphicsFormat.B10G11R11_UFloatPack32`（`R11G11B10F`）**：Bloom 金字塔完全不需要 Alpha 通道，在支持 FP11 的设备上优先选用 `B10G11R11_UFloatPack32`（仅 4 BPP，比 `R16G16B16A16_SFloat` 带宽砍半），并回退到 `R16G16B16A16_SFloat`；同时在 Prefilter 入口执行 `clamp(rgb, 0.0, 65000.0)` 防 `NaN/Inf` 与负值污染无符号 FP11 格式。
+- **Unity 6 RenderGraph 金字塔管理**：
+  - 按 `mipCount`（移动端 3~4 层，从 `width/2, height/2` 起步）循环 `renderGraph.CreateTexture(desc)` 分别建 `downMips[0..M-1]` 与 `upMips[0..M-2]`（切忌对同一张 `TextureHandle` 既读又写）；
+  - Prefilter Pass（`downMips[0]`）**必须开启 Karis Average**（4 子块按 `1 / (1 + max3(rgb))` 加权），后续 `downMips[1..M-1]` 使用纯 5-tap Dual Kawase，升采样用 `lerp(highMip, tentUpLow, _Scatter)` 保持能量守恒。
+
+#### E3. SSAO / GTAO（`post-processing/ssao-gtao`）
+- **Reversed-Z、左手/右手 Z 符号与 Android GLES3 重映射（头号高危防错区！）**：
+  - 在 `ScriptableRenderPass` 构造函数声明 `ConfigureInput(ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Normal)`（移动端 DrawCall 吃紧时可改用深度差分法线重建变体以省掉全场景 `DepthNormals` Pass）；
+  - `SampleSceneNormals(uv)` 在 URP 中返回**世界空间**法线；经 `mul((float3x3)UNITY_MATRIX_V, normalWS)` 转入的是 **右手 `-Z` 朝前** 的视图空间（面向相机的表面 `normalVS.z > 0`），并用 `SafeNormalize` 防止无 `DepthNormals` 的 Unlit 物体产生 `NaN`；
+  - **关键符号陷阱**：Unity `Core.hlsl` 的 `ComputeViewSpacePosition()` 内部会自动执行 `positionVS.z = -positionVS.z`，返回的是 **左手 `+Z` 朝前** 坐标！因此必须立即将 `posVS.z = -posVS.z` 取反回右手 `-Z` 朝前，才能与 `normalVS` 及本库 `core/ssao-gtao.frag.glsl` 坐标系一致；同时在 `!UNITY_REVERSED_Z`（Android GLES3）下必须做 `lerp(UNITY_NEAR_CLIP_VALUE, 1.0, rawDepth)`：
+    ```hlsl
+    float rawDepth = SAMPLE_TEXTURE2D_X_LOD(_CameraDepthTexture, sampler_PointClamp, uv, 0).r;
+    #if defined(UNITY_REVERSED_Z)
+        if (rawDepth <= 1e-5) return 1.0h;
+        float deviceDepth = rawDepth;
+    #else
+        if (rawDepth >= 0.99995) return 1.0h;
+        float deviceDepth = lerp(UNITY_NEAR_CLIP_VALUE, 1.0, rawDepth);
+    #endif
+    // C# 显式传入 _GTAOInvProjection = GL.GetGPUProjectionMatrix(cameraData.GetProjectionMatrix(), true).inverse
+    float3 P = ComputeViewSpacePosition(uv, deviceDepth, _GTAOInvProjection);
+    P.z = -P.z; // 还原为右手 -Z 朝前，与 UNITY_MATRIX_V 法线及 viewZ = -P.z 严格匹配！
+    float viewZ = -P.z;
+    ```
+  - **GTAO `uProjScale` 与 UV Y 方向（切忌二次翻 Y！）**：
+    - C# 侧显式传 `projScale = new Vector2(Mathf.Abs(gpuProj.m00) * 0.5f, Mathf.Abs(gpuProj.m11) * 0.5f)`；
+    - 在 URP `Blit.hlsl` + `ComputeClipSpacePosition` + RT GPU 投影矩阵（`renderIntoTexture = true`）组合下，**`+V` 在 DX/Metal/Vulkan 与 GLES3 全平台下均已对应视图空间 `+Y`**，因此切片方向直接保持 `float3 dirV = float3(omega.x, omega.y, 0.0);`，**切忌**再乘 `_ProjectionParams.x` 导致垂直切片二次翻转！
+    - 近景屏幕半径必须使用**等比标量夹取** `clampFactor = min(1.0, maxRad / max(rawRadUv.x, rawRadUv.y))`（保持 16:9 下射线仍在切片平面 `span(V, dirV)` 内），且 `nAngle` 夹取在 `[-HALF_PI + 1e-4, HALF_PI - 1e-4]` 防背面法线贴图翻转积分。
+- **Unity 6 RenderGraph 专属陷阱（4 项必查）**：
+  1. **严禁对同一材质连调两次 `material.SetVector("_BlurDir", ...)`**：RenderGraph 延迟执行会导致 Blur V 的方向覆盖 Blur H！必须在 `static SetRenderFunc` 内通过 `ctx.renderGraphPool.GetTempMaterialPropertyBlock()` 分别绑定每 Pass 参数。
+  2. **中间颜色缓冲保护与 MSAA 注入时机**：设置 `requiresIntermediateTexture = true` 并在 `RecordRenderGraph` 入口检查 `if (resourceData.isActiveTargetBackBuffer) return;`；若采用读取 `activeColorTexture` + 交换 `resourceData.cameraColor = dstColor` 的后处理合成（含 HDR 自发光保护），必须注入在 **`RenderPassEvent.BeforeRenderingPostProcessing`**（MSAA Resolve 之后、Bloom/Tonemap 之前），切忌在 MSAA 开启时于 `AfterRenderingOpaques` 交换 1× Color RT 触发 MSAA 崩溃！
+  3. **半分辨率 `R8_UNorm` + 2×2 深度引导双边升采样**：AO 与双边滤波 RT 使用 `GraphicsFormat.R8_UNorm`（1 BPP，设备不支持时回退 `R8G8B8A8_UNorm`）并跑在 1/2 分辨率；双边滤波内直接用 `LinearEyeDepth(rawDepth, _ZBufferParams)` 替代 `mat4` 乘；合成 Pass 对 1/2 分辨率 AO 执行 4-tap 2×2 全分辨率深度引导双边升采样消除轮廓灰边。
+  4. **剥离原型 AgX 与手动 Gamma**：移植 `ao-composite.frag.glsl` 时**务必删除**末尾的 `tonemapAgX(...)` 与 `pow(..., 1/2.2)`，保持 Linear HDR 输出给 URP 下游 Bloom / UberPost。
+
+#### E4. Bokeh 景深与 FXAA 3.11（`post-processing/bokeh-dof` & `post-processing/fxaa-smaa-aa`）
+- **Bokeh DoF**：`coc-pass` 用 `LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams)` 替换 WebGL2 深度公式；移动端务必把 `RGBA16F(hdrRGB, coc*0.5+0.5)` 降为 1/2 分辨率执行 Vogel Disk 汇聚，再做 3×3 Tent 后滤波与全分辨率合焦区合成；`[loop]` 标注防止 32/48 次循环完全展开撑爆指令缓存。
+- **FXAA 3.11**：必须安排在 `RenderPassEvent.AfterRenderingPostProcessing`（Tonemapping 之后、UI 之前），输入纹理显式设置 `FilterMode.Bilinear`（`sampler_LinearClamp`）；`core/fxaa.frag.glsl` 内部对水平/垂直对称步进，天然兼容 `UNITY_UV_STARTS_AT_TOP` 无需额外翻 Y。
 
 ---
 

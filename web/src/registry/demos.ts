@@ -66,6 +66,28 @@ const DEMO_LOADERS: Record<string, () => Promise<TechniqueFactory>> = {
     const mod = await import('@categories/npr/kuwahara-painterly/demo');
     return mod.createKuwaharaPainterlyRuntime;
   },
+
+  // Post-Processing
+  'post-processing/tonemapping-lut': async () => {
+    const mod = await import('@categories/post-processing/tonemapping-lut/demo');
+    return mod.createTonemappingLutRuntime;
+  },
+  'post-processing/dual-kawase-bloom': async () => {
+    const mod = await import('@categories/post-processing/dual-kawase-bloom/demo');
+    return mod.createDualKawaseBloomRuntime;
+  },
+  'post-processing/ssao-gtao': async () => {
+    const mod = await import('@categories/post-processing/ssao-gtao/demo');
+    return mod.createSsaoGtaoRuntime;
+  },
+  'post-processing/bokeh-dof': async () => {
+    const mod = await import('@categories/post-processing/bokeh-dof/demo');
+    return mod.createBokehDofRuntime;
+  },
+  'post-processing/fxaa-smaa-aa': async () => {
+    const mod = await import('@categories/post-processing/fxaa-smaa-aa/demo');
+    return mod.createFxaaSmaaAaRuntime;
+  },
 };
 
 export function hasWebDemo(id: string): boolean {

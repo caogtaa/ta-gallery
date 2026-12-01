@@ -1,0 +1,178 @@
+// ============================================================================
+// TA Gallery — Production TAA Resolve Reference Core (HLSL / Unity URP Compatible)
+// Engine-Only Architecture Reference (Requires Unjittered Motion Vectors + Halton Jitter)
+//
+// Pipeline Order:
+//   Linear HDR Scene (Jittered) + Depth + RG16F MotionVectors + Optional R8 ReactiveMask
+//   --> TAA Resolve (Linear HDR Output, Ping-Pong History)
+//   --> Bloom --> Uber-Post Tonemapping & LUT --> Optional RCAS Sharpen --> UI
+// ============================================================================
+
+TEXTURE2D(_CurrentColorTex);    // Jittered Linear HDR (R11G11B10F / RGBA16F)
+TEXTURE2D(_HistoryColorTex);    // Previous Resolved Linear HDR
+TEXTURE2D(_CameraDepthTexture); // Raw Hardware Depth (Reversed-Z on DX/Metal/Vulkan)
+TEXTURE2D(_MotionVectorTexture);// Unjittered screen UV velocity: currUV - prevUV
+TEXTURE2D(_ReactiveMaskTex);    // Optional R8 mask [0..1] for particles / UV-scroll VFX
+SAMPLER(sampler_LinearClamp);
+SAMPLER(sampler_PointClamp);
+
+float4 _TexelSize;     // (1/W, 1/H, W, H)
+float  _BaseBlend;     // Stationary history decay factor, e.g. 0.06..0.10 (6%..10% current)
+float  _VarianceGamma; // YCoCg AABB box scale, default 1.0 (tighter = less ghosting, more shimmer)
+float  _ResetHistory;  // 1.0 on camera cut or first frame
+
+// --- 1. Color Space Helpers (Reinhard Tone-Weight + YCoCg) ---
+
+float3 RGBToYCoCg(float3 c)
+{
+    return float3(
+         0.25 * c.r + 0.50 * c.g + 0.25 * c.b,
+         0.50 * c.r              - 0.50 * c.b,
+        -0.25 * c.r + 0.50 * c.g - 0.25 * c.b
+    );
+}
+
+float3 YCoCgToRGB(float3 y)
+{
+    float tmp = y.x - y.z;
+    return float3(tmp + y.y, y.x + y.z, tmp - y.y);
+}
+
+// Karis / Reinhard inverse-luma weighting prevents HDR fireflies from creating comet-tail ghosts
+float3 ToneCompress(float3 hdr)
+{
+    float luma = dot(max(hdr, 0.0), float3(0.2126, 0.7152, 0.0722));
+    return max(hdr, 0.0) / (1.0 + luma);
+}
+
+float3 ToneExpand(float3 compressed)
+{
+    float luma = dot(compressed, float3(0.2126, 0.7152, 0.0722));
+    return compressed / max(1.0 - luma, 1e-4);
+}
+
+// --- 2. 3x3 Closest-Depth Velocity Dilation (Fixes Moving Foreground Silhouette Tearing) ---
+
+float2 SampleDilatedVelocity(float2 uv)
+{
+#if defined(UNITY_REVERSED_Z)
+    float bestDepth = 0.0;
+#else
+    float bestDepth = 1.0;
+#endif
+    float2 bestOffset = 0.0;
+
+    [unroll]
+    for (int y = -1; y <= 1; y++)
+    {
+        [unroll]
+        for (int x = -1; x <= 1; x++)
+        {
+            float2 off = float2(x, y) * _TexelSize.xy;
+            float d = SAMPLE_TEXTURE2D_LOD(_CameraDepthTexture, sampler_PointClamp, uv + off, 0).r;
+#if defined(UNITY_REVERSED_Z)
+            if (d > bestDepth) { bestDepth = d; bestOffset = off; }
+#else
+            if (d < bestDepth) { bestDepth = d; bestOffset = off; }
+#endif
+        }
+    }
+    return SAMPLE_TEXTURE2D_LOD(_MotionVectorTexture, sampler_PointClamp, uv + bestOffset, 0).rg;
+}
+
+// --- 3. 5-Tap Catmull-Rom Bicubic History Sample (Eliminates Recursive Bilinear Blur) ---
+
+float3 SampleHistoryCatmullRom(float2 uv)
+{
+    float2 samplePos = uv * _TexelSize.zw;
+    float2 texPos1   = floor(samplePos - 0.5) + 0.5;
+    float2 f         = samplePos - texPos1;
+
+    float2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+    float2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+    float2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+    float2 w3 = f * f * (-0.5 + 0.5 * f);
+
+    float2 w12      = w1 + w2;
+    float2 offset12 = w2 / max(w12, 1e-5);
+
+    float2 tc0  = (texPos1 - 1.0) * _TexelSize.xy;
+    float2 tc12 = (texPos1 + offset12) * _TexelSize.xy;
+    float2 tc3  = (texPos1 + 2.0) * _TexelSize.xy;
+
+    float3 result = 0.0;
+    result += SAMPLE_TEXTURE2D_LOD(_HistoryColorTex, sampler_LinearClamp, float2(tc12.x, tc0.y),  0).rgb * (w12.x * w0.y);
+    result += SAMPLE_TEXTURE2D_LOD(_HistoryColorTex, sampler_LinearClamp, float2(tc0.x,  tc12.y), 0).rgb * (w0.x  * w12.y);
+    result += SAMPLE_TEXTURE2D_LOD(_HistoryColorTex, sampler_LinearClamp, float2(tc12.x, tc12.y), 0).rgb * (w12.x * w12.y);
+    result += SAMPLE_TEXTURE2D_LOD(_HistoryColorTex, sampler_LinearClamp, float2(tc3.x,  tc12.y), 0).rgb * (w3.x  * w12.y);
+    result += SAMPLE_TEXTURE2D_LOD(_HistoryColorTex, sampler_LinearClamp, float2(tc12.x, tc3.y),  0).rgb * (w12.x * w3.y);
+
+    float normWeight = (w12.x * w0.y) + (w0.x * w12.y) + (w12.x * w12.y) + (w3.x * w12.y) + (w12.x * w3.y);
+    return max(result / max(normWeight, 1e-4), 0.0);
+}
+
+// --- 4. Ray-AABB Variance Clip in YCoCg (Cleaner Than Hard Clamp) ---
+
+float3 ClipAABB(float3 aabbMin, float3 aabbMax, float3 history)
+{
+    float3 center  = 0.5 * (aabbMax + aabbMin);
+    float3 extents = 0.5 * (aabbMax - aabbMin) + 1e-5;
+    float3 delta   = history - center;
+    float3 unit    = abs(delta / extents);
+    float  maxComp = max(unit.x, max(unit.y, unit.z));
+    return (maxComp > 1.0) ? (center + delta / maxComp) : history;
+}
+
+// --- 5. Main TAA Resolve Fragment / Compute Kernel ---
+
+float4 ResolveTAA(float2 uv)
+{
+    float3 currRaw = min(SAMPLE_TEXTURE2D_LOD(_CurrentColorTex, sampler_PointClamp, uv, 0).rgb, 65000.0);
+    if (_ResetHistory > 0.5)
+    {
+        return float4(currRaw, 1.0);
+    }
+
+    // Reproject using closest-depth dilated velocity
+    float2 velocity = SampleDilatedVelocity(uv);
+    float2 prevUv   = uv - velocity;
+    bool offscreen  = any(prevUv < 0.0) || any(prevUv > 1.0);
+    if (offscreen)
+    {
+        return float4(currRaw, 1.0);
+    }
+
+    // Gather 3x3 neighborhood moments in tone-compressed YCoCg space
+    float3 m1 = 0.0;
+    float3 m2 = 0.0;
+    [unroll]
+    for (int y = -1; y <= 1; y++)
+    {
+        [unroll]
+        for (int x = -1; x <= 1; x++)
+        {
+            float3 s = SAMPLE_TEXTURE2D_LOD(_CurrentColorTex, sampler_PointClamp, uv + float2(x, y) * _TexelSize.xy, 0).rgb;
+            float3 ycocg = RGBToYCoCg(ToneCompress(min(s, 65000.0)));
+            m1 += ycocg;
+            m2 += ycocg * ycocg;
+        }
+    }
+    float3 mean   = m1 / 9.0;
+    float3 stdDev = sqrt(max(m2 / 9.0 - mean * mean, 0.0));
+    float3 boxMin = mean - _VarianceGamma * stdDev;
+    float3 boxMax = mean + _VarianceGamma * stdDev;
+
+    // Fetch sharp Catmull-Rom history and clip to current variance AABB
+    float3 histCompressed = ToneCompress(SampleHistoryCatmullRom(prevUv));
+    float3 histClipped    = YCoCgToRGB(ClipAABB(boxMin, boxMax, RGBToYCoCg(histCompressed)));
+    float3 currCompressed = ToneCompress(currRaw);
+
+    // Modulate temporal feedback with velocity magnitude and reactive VFX mask
+    float reactive   = SAMPLE_TEXTURE2D_LOD(_ReactiveMaskTex, sampler_LinearClamp, uv, 0).r;
+    float speedBoost = saturate(length(velocity * _TexelSize.zw) * 0.04);
+    float blendAlpha = saturate(max(_BaseBlend + speedBoost * 0.15, reactive * 0.85));
+
+    float3 resolvedCompressed = lerp(histClipped, currCompressed, blendAlpha);
+    float3 resolvedHdr        = min(ToneExpand(resolvedCompressed), 65000.0);
+    return float4(resolvedHdr, 1.0);
+}

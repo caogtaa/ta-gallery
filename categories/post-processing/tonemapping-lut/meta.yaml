@@ -1,0 +1,96 @@
+id: post-processing/tonemapping-lut
+title: HDR 色调映射与 3D LUT 调色 (Tonemapping & LUT)
+title_en: HDR Tonemapping (ACES / AgX / Neutral) & 3D LUT Color Grading
+category: post-processing
+order: 1
+tags:
+  [
+    tonemapping,
+    aces,
+    agx,
+    pbr-neutral,
+    3d-lut,
+    color-grading,
+    hdr,
+    gles2,
+    uber-post
+  ]
+summary: 将无界 Linear HDR 辐射亮度压缩至显示器 LDR 色域，对比 Linear 裁切、Reinhard、ACES Filmic、AgX
+  与 PBR Neutral 的高光色相保真度，并叠加 3D LUT 电影调色。
+
+backend:
+  min_api: GLES2
+  webgl_support: webgl1
+  required_features:
+    - float_render_target_hdr
+    - basic_texture_sampling
+  precision:
+    hdr_radiance: highp
+    tonemap_lut: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "现代所有 3D 手游/跨端项目的必选最终合成 Pass（工业界固定与 Bloom 合成、暗角、色差打包进同一个
+    Uber-Post Pass 以节省 TBDR 带宽）"
+  tbdr_notes: "单次全屏读取 HDR Color + 极小 256×16（16³）3D LUT 查表，LUT 常驻 L1 Texture Cache
+    命中率近乎 100%；切忌把曝光、Tonemap、LUT 拆成 3 个独立后处理 Pass！"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 1
+  render_targets:
+    - name: hdr_scene_color
+      scale: full
+      format: RGBA16F
+      bytes_per_pixel: 8
+  texture_taps_per_pixel: "2~3 (Scene HDR + 16³ 2D Strip LUT 双片插值 / 或 1 次原生 Texture3D)"
+  alu_level: low
+  bandwidth_level: low
+  memory_notes: "16×16×16 3D LUT 未压缩仅 16 KB（32³ 也仅 128 KB）；可直接在离线生成 Baked LUT 时将
+    ACES/AgX 曲线预烘焙进 Log 空间 LUT，实现运行时零数学曲线开销！"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/tonemapping-lut.frag.glsl
+    work_registers: 32
+    uniform_registers: 68
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.68
+      load_store: 0
+      texture: 0.75
+      varying: 0.25
+      bound: texture
+    longest_path_cycles:
+      arithmetic: 1.46
+      load_store: 0
+      texture: 0.75
+      varying: 0.25
+      bound: arith_fma
+
+tradeoffs:
+  gains: "彻底消除高亮度自发光/金属高光直接裁切产生的色块畸变；AgX 有效解决 ACES 下强橙色火焰/霓虹变黄的色相漂移；3D LUT 赋予美术
+    DaVinci Resolve 级零代码调色自由度"
+  sacrifices: "强依赖 HDR 渲染缓冲（RGBA16F 或 R11G11B10F）；LDR 3D LUT 必须在 Tonemapping
+    之后采样（若想在 Tonemap 前对 HDR 直接调色，需使用 Log-C / ACEScct 编码的 HDR LUT 以免高光被截断）"
+  best_for: "所有现代 PBR / 风格化 HDR 管线的最终 Uber-Post 合成阶段"
+  avoid_when: "极低端内存受限且全程只用 LDR RGBA8 缓冲的超休闲小游戏（可退回简化 Reinhard 或在表面着色器内联近似）"
+  fallback_to: null
+  upgrade_to: post-processing/dual-kawase-bloom
+
+porting_hazards:
+  - hdr_vs_ldr_lut_domain_order
+  - lut_half_texel_clamp_bleeding
+  - aces_vs_agx_orange_hue_skew
+  - double_gamma_encoding_in_urp
+  - urp_baked_internal_lut_pipeline
+
+demo:
+  mode: webgl2
+  scene: post-stage
+  entry: ./demo.ts
+  external_repos: []

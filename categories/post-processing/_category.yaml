@@ -1,0 +1,37 @@
+id: post-processing
+title: 后处理管线
+title_en: Post-Processing & HDR Pipeline
+description: 覆盖现代实时渲染 HDR 后处理栈的六大核心模块：色调映射与 3D LUT（ACES / AgX / Neutral）、Dual Kawase 级联辉光（Karis 防闪烁）、SSAO vs GTAO 环境光遮蔽、物理散景景深（Bokeh DoF）、屏幕空间形态抗锯齿（FXAA 3.11）以及时域抗锯齿与超分架构（TAA / FSR2）。
+default_scene: post-stage
+comparison_axes:
+  - key: hdr_color_fidelity
+    label: HDR 色彩与高光保真度
+    description: 超高亮度自发光与高光是否出现色相偏移、发灰平淡或硬裁切色带
+  - key: bandwidth_and_passes
+    label: 全屏带宽与金字塔 Pass 成本
+    description: 移动端 TBDR 下全屏 HDR 读写次数、降采样金字塔总像素与片元采样数
+  - key: temporal_stability
+    label: 时域稳定性（防萤火虫/闪烁）
+    description: 运动镜头与高光细边缘下是否出现单像素闪烁、锯齿爬行或噪点抖动
+  - key: edge_and_detail_preservation
+    label: 边缘保形与细节损伤
+    description: 景深前后景串色、AO 暗边光晕、以及抗锯齿对精细高频纹理的糊化代价
+decision_guide:
+  - scenario: 所有现代 HDR 管线必备最后一环（合入 Uber-Post 零额外 Pass）
+    recommended_id: post-processing/tonemapping-lut
+    reason: 用 AgX / ACES 解决高光硬裁切与色偏，并通过 3D LUT 赋予美术统一电影调色控制
+  - scenario: 移动端与 PC 通用高品质宽范围发光辉光（《使命召唤》/ URP 标配）
+    recommended_id: post-processing/dual-kawase-bloom
+    reason: 多级半分辨率金字塔用极少采样实现大半径柔光，Karis Average 根治高光萤火虫闪烁
+  - scenario: 室内建筑角落、石阶与场景立体接触感强化（中高端移动/PC）
+    recommended_id: post-processing/ssao-gtao
+    reason: GTAO 在同等采样预算下比传统半球 SSAO 物理更准、噪点更低，配双边滤波保边降噪
+  - scenario: 过场剧情特写、拍照模式与微距虚化散景（PC / 主机 / 旗舰特写）
+    recommended_id: post-processing/bokeh-dof
+    reason: 物理 CoC 散景收集可把远景 HDR 光点放大为梦幻圆形光斑，但高半径采样不适合常规手游局内
+  - scenario: 延迟管线或无法开启硬件 MSAA 的低开销抗锯齿兜底（GLES 2.0/3.0）
+    recommended_id: post-processing/fxaa-smaa-aa
+    reason: 单 Pass 零历史帧消除几何阶梯锯齿，代价是会轻微糊化高频细碎纹理
+  - scenario: 现代 3A 开放世界解决高光闪烁、细线锯齿与分辨率性能缩放
+    recommended_id: post-processing/taa-and-upscaling
+    reason: Halton 抖动 + 蒙皮 Motion Vectors + YCoCg 方差裁剪是 TAA/FSR2/DLSS 基石，但强依赖引擎运动矢量管线

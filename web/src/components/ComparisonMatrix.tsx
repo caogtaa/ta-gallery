@@ -43,6 +43,11 @@ const CATEGORY_QUICK_COMPARES: Record<string, Array<{ label: string; leftId: str
     { label: '角色与油画：Anime NPR vs Kuwahara', leftId: 'npr/anime-character-npr', rightId: 'npr/kuwahara-painterly', accent: 'indigo' },
     { label: '光照对比：MatCap vs Cel Ramp', leftId: 'npr/matcap-stylized', rightId: 'npr/cel-toon-ramp', accent: 'cyan' },
   ],
+  'post-processing': [
+    { label: 'HDR 与辉光：Tonemap vs Dual Kawase Bloom', leftId: 'post-processing/tonemapping-lut', rightId: 'post-processing/dual-kawase-bloom', accent: 'cyan' },
+    { label: '空间细节：SSAO/GTAO vs Bokeh 景深', leftId: 'post-processing/ssao-gtao', rightId: 'post-processing/bokeh-dof', accent: 'indigo' },
+    { label: '锯齿对比：Tonemap(无AA) vs FXAA 3.11', leftId: 'post-processing/tonemapping-lut', rightId: 'post-processing/fxaa-smaa-aa', accent: 'cyan' },
+  ],
 };
 
 export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({
