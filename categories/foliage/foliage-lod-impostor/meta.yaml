@@ -1,0 +1,92 @@
+id: foliage/foliage-lod-impostor
+title: 远景八面体代理与抖动淡入 (Octahedral Impostor & Dithered LOD)
+title_en: Hemi-Octahedral Multi-View Impostor & Bayer Dithered Cross-Fade
+category: foliage
+order: 5
+tags:
+  [
+    foliage,
+    impostor,
+    octahedral,
+    lod,
+    cross-fade,
+    bayer-dither,
+    forest,
+    relighting,
+    gles3
+  ]
+summary: 将 3D 英雄树从 8×8 半球八面体 64 个视角烘焙为“无光照 Albedo + 树局部法线/AO”图集，远景森林每棵树仅用 2
+  个三角形实时按 3 个邻近视角重心混合并响应动态太阳打光，配合 4×4 Bayer 抖动实现无跳变、无排序错误的跨 LOD 溶解。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - instanced_drawing
+    - alpha_cutout_discard
+  precision:
+    octahedral_uv_and_billboard: highp
+    impostor_relight: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "中大型森林、大世界远景林海（数百至数万棵树）的移动端与主机黄金方案（《堡垒之夜》/ UE5 / Unity Amplify
+    Impostors 标配）：每棵远景树仅 2 个三角形，可将万棵树森林的几何开销压低 99%，同时保持 360° 连续视差与动态光照响应"
+  tbdr_notes: "图集支持离线烘焙为单张 1024²/2048² ASTC 压缩纹理（本演示在首帧 0 KB 运行时动态烘焙）；移动端远景
+    Impostor 可降级为 1-Frame 最近邻查表（仅 2 次采样）省去 3-Frame 混合的 6 次采样，代价是快速环绕时有轻微帧间切换感"
+  early_z_impact: alpha_test_break
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "6 (3-Frame 丝滑混合：3× Albedo + 3× Normal/AO) 或 2 (移动端 1-Frame 快版)"
+  alu_level: low
+  bandwidth_level: low
+  memory_notes: "离线烘焙后运行时零额外 RT；每种树种仅需 1 对 1024² 图集（ASTC 6×6 压缩后仅 ~1.0 MB）即可撑起整片数万棵同树种远景森林。"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/octahedral-impostor.frag.glsl
+    work_registers: 32
+    uniform_registers: 68
+    stack_spilling: false
+    has_late_zs_update: true
+    shortest_path_cycles:
+      arithmetic: 0.27
+      load_store: 1
+      texture: 0
+      varying: 0.13
+      bound: load_store
+    longest_path_cycles:
+      arithmetic: 3.25
+      load_store: 1
+      texture: 1.5
+      varying: 1.25
+      bound: arith_fma
+
+tradeoffs:
+  gains: "每棵远景树仅 2 个三角形（相对 3D 英雄树削减 99% 顶点数），支持 360° 与俯视无缝视差、响应动态太阳光向与色温变化；Bayer
+    抖动淡入彻底避免半透明 LOD 混合引起的深度排序闪烁"
+  sacrifices: "近距离观察可见像素化与轻微 3
+    帧过渡重影（仅适合中远景）；离线制作需搭建八面体烘焙管线；树冠剧烈风吹摆动在静态图集中只能近似微晃，无法做到单叶摇曳；片元仍需 `discard`
+    抠出树轮廓"
+  best_for: "开放世界远景森林、大面积山林地平线、飞行/高空俯瞰视角下的海量树木"
+  avoid_when: "距离相机 15 米以内的近景英雄树（应使用 `foliage/stylized-tree-foliage` 实体 3D 网格）"
+  fallback_to: foliage/stylized-tree-foliage
+  upgrade_to: foliage/gpu-driven-nanite-foliage
+
+porting_hazards:
+  - foliage_impostor_hemi_octahedron_mapping
+  - foliage_impostor_atlas_cell_bleed_clamp
+  - foliage_impostor_local_normal_relighting
+  - foliage_dither_crossfade_shadow_consistency
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: foliage-meadow
+  entry: ./demo.ts
+  external_repos: []

@@ -1,0 +1,79 @@
+id: foliage/gpu-driven-nanite-foliage
+title: GPU 驱动实例化裁剪与微多边形植被 (GPU-Driven & Nanite Foliage)
+title_en: Compute Frustum/Hi-Z Culling, Indirect Grass & Nanite Micro-Geometry Foliage
+category: foliage
+order: 6
+tags: [foliage, gpu-driven, compute-culling, hi-z, indirect-draw, nanite, density-thinning, open-world, engine-only]
+summary: 通过 Compute Shader 在 GPU 端完成百万级草木的 6 平面视锥裁剪、上一帧 Hi-Z 深度遮挡剔除与按距离随机密度稀释（带面积守恒加宽），经 `DrawMeshInstancedIndirect` 零 CPU 参与渲染，并结合不透明微多边形树叶彻底淘汰 Alpha-Test。
+
+backend:
+  min_api: WebGPU_Vulkan_Metal
+  webgl_support: none
+  required_features:
+    - compute_shader
+    - indirect_draw
+    - hi_z_depth_pyramid
+    - atomic_append_buffer
+  precision:
+    culling_and_hiz: highp
+    density_thinning: mediump
+
+mobile:
+  suitability: conditional
+  tier_guidance: "旗舰移动端（Vulkan / Metal / Unity 6 GPU Resident Drawer）已广泛落地“Compute 视锥剔除 + 距离稀释 + Indirect Draw”方案驱动 10万~50万级草海；但 UE5 Nanite 级软光栅与全遮挡 Hi-Z 树叶集群主要面向 PC / 主机次世代项目"
+  tbdr_notes: "GPU 裁剪把视锥外与山丘背后的 75%~90% 实例直接挡在顶点着色器之外，大幅降低 TBDR Tiler 阶段顶点压力；注意移动端在 GLES 3.1/Vulkan 上回读深度构建 Hi-Z 时须避免主线程停顿，仅使用上一帧已完成的深度金字塔并给包围球加保守膨胀容差防快速转头闪现"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 2
+  render_targets:
+    - name: hiz_depth_mip_pyramid
+      scale: half_to_1_64_chain
+      format: R32F_or_R16F
+      bytes_per_pixel: 4
+    - name: visible_instance_indirect_buffers
+      scale: gpu_ssbo_stream
+      format: StructuredBuffer_LOD0_LOD1_Args
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: "0 (Compute 裁剪每实例仅 1~4 次 Hi-Z 金字塔查询，主渲染 Pass 零新增片元开销！)"
+  alu_level: medium
+  bandwidth_level: low
+  memory_notes: "100 万草丛实例的原始缓冲仅占 ~16~32 MB（每实例压缩 16~32 字节），可见列表每帧由 Compute 原子写入紧凑的 LOD0 / LOD1 可见缓冲与 IndirectArgs。"
+
+static_analysis:
+  malioc: null
+
+tradeoffs:
+  gains: "彻底消除百万级植被的 CPU 视锥遍历与内存上传瓶颈；Hi-Z 遮挡剔除直接跳过山坡/建筑背后所有不可见草木；距离密度稀释配合面积守恒加宽同时砍掉 75% 远景微三角形并消除锯齿；Nanite 微多边形树叶彻底根除透明卡片 Overdraw"
+  sacrifices: "管线工程复杂度高（需维护 Hi-Z 金字塔、每帧复位 IndirectArgs 与 UAV 屏障、处理跨帧 Hi-Z 相机快转解遮挡闪现）；Nanite 开启全树 WPO 风动会大幅拉高软光栅与阴影页失效开销（必须配置 WPO 禁用距离）"
+  best_for: "超大开放世界（百万级草海、整座山脉的真实树林与多 LOD 自动分流）"
+  avoid_when: "中小型固定关卡（数万根草直接用 `foliage/instanced-blade-grass` 单次 Instancing + 简单区块裁切更轻便稳健）"
+  fallback_to: foliage/instanced-blade-grass
+  upgrade_to: null
+
+porting_hazards:
+  - foliage_hiz_prev_frame_disocclusion_pop
+  - foliage_compute_indirect_args_reset_barrier
+  - foliage_nanite_wpo_disable_distance
+  - foliage_far_subpixel_blade_thinning
+  - srp_batcher_cbuffer
+
+demo:
+  mode: external-only
+  scene: foliage-meadow
+  entry: null
+  preview_note: "百万级 GPU 驱动植被裁剪与 Nanite 微多边形树冠强依赖 Compute Shader 原子压缩可见列表（InterlockedAdd）、上一帧 Hi-Z 深度金字塔遮挡剔除、`Graphics.RenderMeshIndirect` / `ExecuteIndirect` 以及引擎底层 Nanite 软光栅/虚拟阴影页失效控制，无法在轻量 WebGL2 沙箱中真实运行。本条目提供完整架构规约、可直接移植至 Unity 6 URP RenderGraph Compute Pass 的 `core/gpu-foliage-cull.compute.hlsl.txt` 核心源码及引擎官方文档入口。"
+  external_repos:
+    - engine: Unreal Engine 5
+      title: UE5 Nanite Foliage & World Position Offset (WPO) Distance Reference
+      url: https://dev.epicgames.com/documentation/en-us/unreal-engine/nanite-virtualized-geometry-in-unreal-engine
+      notes: 详解微多边形不透明树叶如何淘汰 Alpha-Test Overdraw、WPO 禁用距离优化与 VSM 动态阴影页失效治理
+    - engine: Unity 6 (URP / HDRP)
+      title: Unity GPU Resident Drawer & RenderMeshIndirect Compute Culling Docs
+      url: https://docs.unity3d.com/Manual/urp/gpu-resident-drawer.html
+      notes: 结合 Unity 6 RenderGraph AddComputePass + GraphicsBuffer.IndirectDrawIndexedArgs 构建零 CPU 参与的草海与森林裁剪管线
+    - engine: GDC Reference
+      title: Procedural Grass in 'Ghost of Tsushima' & Horizon Forbidden West GPU Foliage Talks
+      url: https://www.gdcvault.com/search.php#&category=free&firstfocus=&keyword=foliage+grass+culling&conference_id=
+      notes: 开放世界草海 Compute 实时生成、视锥/Hi-Z 剔除、LOD0/LOD1 分流与远景面积守恒稀释的行业圣经

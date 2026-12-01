@@ -1,0 +1,149 @@
+// ============================================================================
+// TA Gallery — GPU-Driven Foliage Compute Culling & Multi-LOD Indirect Stream
+// Compatible with Unity 6 URP RenderGraph AddComputePass & Graphics.RenderMeshIndirect
+//
+// Pipeline per frame:
+//   0. Reset _IndirectArgsLOD0[1] = 0, _IndirectArgsLOD1[1] = 0 (UAV Barrier!)
+//   1. Dispatch CullFoliageCS with ceil(totalInstances / 64) thread groups
+//   2. Graphics.RenderMeshIndirect(LOD0_7VertBlade, _IndirectArgsLOD0)
+//   3. Graphics.RenderMeshIndirect(LOD1_3VertBlade, _IndirectArgsLOD1)
+// ============================================================================
+
+#pragma kernel CSMain
+
+struct FoliageInstanceRaw
+{
+    float4 posAndYaw;   // xyz = world root pos, w = yaw radians
+    float4 params;      // x = height, y = width, z = lean, w = tint/seed
+};
+
+struct FoliageInstanceVisible
+{
+    float4 posAndYaw;
+    float4 params;      // y = width compensated for distance thinning!
+};
+
+StructuredBuffer<FoliageInstanceRaw>       _AllInstances;
+RWStructuredBuffer<FoliageInstanceVisible> _VisibleLOD0;
+RWStructuredBuffer<FoliageInstanceVisible> _VisibleLOD1;
+// IndirectDrawIndexedArgs layout: [0]=indexCount, [1]=instanceCount, [2]=startIndex, [3]=baseVertex, [4]=startInstance
+RWStructuredBuffer<uint>                   _IndirectArgsLOD0;
+RWStructuredBuffer<uint>                   _IndirectArgsLOD1;
+
+Texture2D<float> _PrevHiZTexture;          // Previous-frame Reversed-Z min-depth pyramid
+SamplerState     sampler_PointClamp;
+
+uint     _TotalInstanceCount;
+float4   _CameraPosWS;
+float4   _FrustumPlanes[6];                // Normalized inward-pointing world frustum planes
+float4x4 _PrevViewProjMatrix;              // Previous frame VP for Hi-Z reprojection
+float4   _HiZTexSize;                      // xy = mip0 width/height, z = maxMip, w = enableHiZ
+float4   _LodDistances;                    // x = lod0End (18m), y = maxDrawDist (65m), z = hizMinDist (8m), w = pad
+
+float HashUint(uint x)
+{
+    x ^= x >> 16;
+    x *= 0x7feb352du;
+    x ^= x >> 15;
+    x *= 0x846ca68bu;
+    x ^= x >> 16;
+    return float(x & 0x00ffffffu) / 16777216.0;
+}
+
+bool IntersectsFrustum(float3 center, float radius)
+{
+    [unroll]
+    for (int i = 0; i < 6; i++)
+    {
+        if (dot(_FrustumPlanes[i].xyz, center) + _FrustumPlanes[i].w < -radius)
+            return false;
+    }
+    return true;
+}
+
+// Conservative Reversed-Z Hi-Z occlusion check (returns true if completely hidden behind prev depth)
+bool IsOccludedByHiZ(float3 sphereCenter, float sphereRadius, float distToCam)
+{
+    if (_HiZTexSize.w < 0.5 || distToCam < _LodDistances.z)
+        return false; // Skip Hi-Z near camera to eliminate fast-turn 1-frame disocclusion pop
+
+    float4 clipCenter = mul(_PrevViewProjMatrix, float4(sphereCenter, 1.0));
+    if (clipCenter.w <= 0.05) return false;
+
+    float3 ndc = clipCenter.xyz / clipCenter.w;
+    float2 uv  = ndc.xy * 0.5 + 0.5;
+    #if UNITY_UV_STARTS_AT_TOP
+        uv.y = 1.0 - uv.y;
+    #endif
+    if (any(uv < 0.0) || any(uv > 1.0)) return false;
+
+    // Conservative screen-space radius & mip selection covering the bounding sphere
+    float approxRadiusPx = (sphereRadius / max(distToCam, 0.5)) * _HiZTexSize.y;
+    float mip = clamp(ceil(log2(max(approxRadiusPx * 2.0, 1.0))), 0.0, _HiZTexSize.z);
+
+    // Closest (nearest-to-camera) sphere point pushed slightly toward camera for safety
+    float3 toCam   = normalize(_CameraPosWS.xyz - sphereCenter);
+    float4 nearCS  = mul(_PrevViewProjMatrix, float4(sphereCenter + toCam * (sphereRadius * 1.25), 1.0));
+    float  nearZ   = nearCS.z / max(nearCS.w, 1e-4);
+
+    // Reversed-Z: Hi-Z stores MIN depth (farthest occluder in tile); occluded if nearZ < hizDepth
+    float hizDepth = _PrevHiZTexture.SampleLevel(sampler_PointClamp, uv, mip);
+    #if defined(UNITY_REVERSED_Z)
+        return (nearZ < hizDepth - 0.0005);
+    #else
+        return (nearZ > hizDepth + 0.0005);
+    #endif
+}
+
+[numthreads(64, 1, 1)]
+void CSMain(uint3 id : SV_DispatchThreadID)
+{
+    uint idx = id.x;
+    if (idx >= _TotalInstanceCount)
+        return;
+
+    FoliageInstanceRaw inst = _AllInstances[idx];
+    float3 rootPos = inst.posAndYaw.xyz;
+    float  height  = inst.params.x;
+
+    // 1. Max draw distance cutoff
+    float dist = distance(_CameraPosWS.xyz, rootPos);
+    if (dist > _LodDistances.y)
+        return;
+
+    // 2. Conservative bounding sphere frustum cull (inflated for wind sway!)
+    float  boundRadius = max(height * 0.85, 0.65);
+    float3 boundCenter = rootPos + float3(0.0, height * 0.45, 0.0);
+    if (!IntersectsFrustum(boundCenter, boundRadius))
+        return;
+
+    // 3. Previous-frame Hi-Z occlusion culling
+    if (IsOccludedByHiZ(boundCenter, boundRadius, dist))
+        return;
+
+    // 4. Stochastic distance density thinning + area-preserving width compensation
+    //    Drops up to 75% of distant blades while widening survivors by sqrt(1 / keepProb)
+    float farT     = saturate((dist - _LodDistances.x) / max(_LodDistances.y - _LodDistances.x, 1.0));
+    float keepProb = lerp(1.0, 0.25, farT);
+    if (HashUint(idx) > keepProb)
+        return;
+
+    FoliageInstanceVisible outInst;
+    outInst.posAndYaw = inst.posAndYaw;
+    outInst.params    = inst.params;
+    outInst.params.y *= rsqrt(max(keepProb, 0.1)); // Area-conserving blade widening!
+
+    // 5. Route to LOD0 (7-vert curved blade) vs LOD1 (3-vert single triangle) via atomic append
+    if (dist < _LodDistances.x)
+    {
+        uint dst;
+        InterlockedAdd(_IndirectArgsLOD0[1], 1u, dst);
+        _VisibleLOD0[dst] = outInst;
+    }
+    else
+    {
+        uint dst;
+        InterlockedAdd(_IndirectArgsLOD1[1], 1u, dst);
+        _VisibleLOD1[dst] = outInst;
+    }
+}

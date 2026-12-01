@@ -1,0 +1,92 @@
+id: foliage/alpha-card-grass
+title: 传统交叉片 Alpha-Test 草皮 (Crossed Alpha-Test Grass Cards)
+title_en: Classic Crossed-Quad Alpha-Test Grass Cards (Legacy Baseline)
+category: foliage
+order: 1
+tags:
+  [
+    foliage,
+    grass,
+    alpha-test,
+    discard,
+    overdraw,
+    early-z-break,
+    gles2,
+    baseline
+  ]
+summary: 传统 GLES 2.0 交叉双片/三片草丛广告牌配合 Alpha-Test (`discard`)
+  镂空裁剪；作为草海技术面对照基线，直观暴露移动端 TBDR 下 `discard` 破坏 Early-Z（Late-ZS）与层叠透明像素 Overdraw
+  爆炸的经典性能陷阱。
+
+backend:
+  min_api: GLES2
+  webgl_support: webgl1
+  required_features:
+    - basic_texture_sampling
+    - alpha_cutout_discard
+  precision:
+    vertex_sway: highp
+    cutout_and_shading: mediump
+
+mobile:
+  suitability: conditional
+  tier_guidance: "仅适用于稀疏小簇野花、灌木点缀或极端顶点受限的古老 GLES 2.0 硬件；现代大面积草海应优先切换为
+    `foliage/instanced-blade-grass`（零 discard 几何草叶），避免移动 GPU 在透明像素上白白浪费 60%+
+    填充率"
+  tbdr_notes: "片元 `discard` 直接触发 Arm Mali `has_late_zs_update: true`，禁用硬件 Early-ZS
+    剔除与 HSR（Hidden Surface Removal）；当草片在大面积草海近景层叠 6~12 层时，即便最终被 `discard`
+    的空白像素也必须执行纹理采样与分支，引发严重 Overdraw 掉帧（开启“Overdraw 热力图”立即可见！）"
+  early_z_impact: alpha_test_break
+  overdraw_risk: high
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "1 (Alpha-Cutout 草簇贴图，但层叠 Overdraw 常使单屏像素重复执行 6~15 次！)"
+  alu_level: low
+  bandwidth_level: high
+  memory_notes: "单簇仅 4~6 个三角形，几何显存极小；但片元填充率与 Mipmap Alpha 衰减问题（远景 Mip 变淡导致草地凭空消失）是最大工程痛点。"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/alpha-card.frag.glsl
+    work_registers: 32
+    uniform_registers: 50
+    stack_spilling: false
+    has_late_zs_update: true
+    shortest_path_cycles:
+      arithmetic: 0.05
+      load_store: 0
+      texture: 0.25
+      varying: 0.25
+      bound: varying/texture
+    longest_path_cycles:
+      arithmetic: 1.72
+      load_store: 0
+      texture: 0.25
+      varying: 1.13
+      bound: arith_fma
+
+tradeoffs:
+  gains: "顶点数极低（单簇仅 4~6 三角形）、完全兼容 GLES 2.0 与非 Instancing 老管线、美术手绘一张草簇贴图即可快速出花草混合轮廓"
+  sacrifices: "`discard` 破坏移动端 Early-Z（Late-ZS）；大量透明空白像素层叠引发严重 Overdraw
+    灾难；低视角俯视或掠射角暴露僵硬的十字纸片交叉缝；普通 Mipmap 下远景 Alpha 均值跌破阈值导致远处草皮稀疏蒸发"
+  best_for: "极低端设备稀疏杂草/野花点缀、以及作为几何草海的性能与画质对照基线"
+  avoid_when: "大面积密集群生草海、移动端近景第一人称/低视角草地（请升级至 `foliage/instanced-blade-grass`）"
+  fallback_to: null
+  upgrade_to: foliage/instanced-blade-grass
+
+porting_hazards:
+  - foliage_alpha_test_early_z_late_zs
+  - foliage_alpha_mipmap_coverage_fade
+  - foliage_alpha_edge_black_fringe_dilation
+  - foliage_double_sided_normal_flip
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: foliage-meadow
+  entry: ./demo.ts
+  external_repos: []

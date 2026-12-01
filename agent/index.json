@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-01T18:20:19.412Z",
+  "generated_at": "2026-12-01T19:18:32.147Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -43,6 +43,43 @@
           "scenario": "次世代局部异质烟雾、3D 流体/VDB 驱动体积与多散射云雾耦合",
           "recommended_id": "fog/heterogeneous-volumetric-fog",
           "reason": "需 Compute/稀疏体素与时域重投影，属于重管线引擎特性，适合 PC/主机高端管线"
+        }
+      ]
+    },
+    {
+      "id": "foliage",
+      "title": "植被与草海渲染",
+      "title_en": "Foliage & Grass Sea Rendering",
+      "decision_guide": [
+        {
+          "scenario": "极低端 GLES 2.0 机型或稀疏灌木点缀（对照基线，警惕 Overdraw！）",
+          "recommended_id": "foliage/alpha-card-grass",
+          "reason": "顶点数极低且兼容老旧 GLES 2.0，但 `discard` 破坏 Early-Z 且近景层叠 Overdraw 严重，大面积草海慎用"
+        },
+        {
+          "scenario": "现代 3D 手游与 PC 主力大面积草海（《对马岛》《塞尔达》《原神》路线）",
+          "recommended_id": "foliage/instanced-blade-grass",
+          "reason": "单 DrawCall 实例化数万片零 `discard` 几何草叶，保住 Early-Z、根治透明 Overdraw 并呈现丝滑风浪高光"
+        },
+        {
+          "scenario": "需要角色踩踏倒伏、技能冲击波或载具车辙留痕的互动草地",
+          "recommended_id": "foliage/interactive-trampling-wind",
+          "reason": "持久化 Ping-Pong Trail RT 记录世界空间压弯矢量与弹性恢复，并支持退化为零 RT 解析球体碰撞"
+        },
+        {
+          "scenario": "吉卜力/二次元/半写实英雄树冠（消除平片碎叶黑斑，营造蓬松体积云感）",
+          "recommended_id": "foliage/stylized-tree-foliage",
+          "reason": "球形法线迁移把杂乱卡片法线重塑为柔和体积光影，叠加三级层级风动与逆光次表面透光"
+        },
+        {
+          "scenario": "大片远景森林（百棵~万棵树、360° 无跳变视差、极低三角形预算）",
+          "recommended_id": "foliage/foliage-lod-impostor",
+          "reason": "运行时/离线烘焙 8×8 半球八面体法线+反照率图集，2 三角形 Impostor 支持动态太阳打光与抖动无缝淡入"
+        },
+        {
+          "scenario": "次世代百万级开放世界草木（零 CPU 裁切开销 + 远景密度稀释）",
+          "recommended_id": "foliage/gpu-driven-nanite-foliage",
+          "reason": "Compute Shader 执行视锥+Hi-Z 遮挡剔除与 Indirect Draw，配合微多边形树冠彻底淘汰透明片"
         }
       ]
     },
@@ -449,6 +486,308 @@
         "spec": "categories/fog/heterogeneous-volumetric-fog/spec.md",
         "core_files": [
           "categories/fog/heterogeneous-volumetric-fog/core/heterogeneous-multiscatter.hlsl.txt"
+        ]
+      }
+    },
+    {
+      "id": "foliage/alpha-card-grass",
+      "title": "传统交叉片 Alpha-Test 草皮 (Crossed Alpha-Test Grass Cards)",
+      "title_en": "Classic Crossed-Quad Alpha-Test Grass Cards (Legacy Baseline)",
+      "category": "foliage",
+      "tags": [
+        "foliage",
+        "grass",
+        "alpha-test",
+        "discard",
+        "overdraw",
+        "early-z-break",
+        "gles2",
+        "baseline"
+      ],
+      "min_api": "GLES2",
+      "webgl_support": "webgl1",
+      "required_features": [
+        "basic_texture_sampling",
+        "alpha_cutout_discard"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 0,
+      "texture_taps": "1 (Alpha-Cutout 草簇贴图，但层叠 Overdraw 常使单屏像素重复执行 6~15 次！)",
+      "alu_level": "low",
+      "bandwidth_level": "high",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "gains": "顶点数极低（单簇仅 4~6 三角形）、完全兼容 GLES 2.0 与非 Instancing 老管线、美术手绘一张草簇贴图即可快速出花草混合轮廓",
+      "sacrifices": "`discard` 破坏移动端 Early-Z（Late-ZS）；大量透明空白像素层叠引发严重 Overdraw 灾难；低视角俯视或掠射角暴露僵硬的十字纸片交叉缝；普通 Mipmap 下远景 Alpha 均值跌破阈值导致远处草皮稀疏蒸发",
+      "fallback_to": null,
+      "upgrade_to": "foliage/instanced-blade-grass",
+      "porting_hazards": [
+        "foliage_alpha_test_early_z_late_zs",
+        "foliage_alpha_mipmap_coverage_fade",
+        "foliage_alpha_edge_black_fringe_dilation",
+        "foliage_double_sided_normal_flip",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/foliage/alpha-card-grass/meta.yaml",
+        "spec": "categories/foliage/alpha-card-grass/spec.md",
+        "core_files": [
+          "categories/foliage/alpha-card-grass/core/alpha-card.frag.glsl",
+          "categories/foliage/alpha-card-grass/core/alpha-card.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "foliage/instanced-blade-grass",
+      "title": "几何实例化草叶与草海渲染 (Instanced Geometric Grass Blades)",
+      "title_en": "Zero-Discard Instanced Bezier Grass Sea (Ghost of Tsushima Style)",
+      "category": "foliage",
+      "tags": [
+        "foliage",
+        "grass-sea",
+        "instancing",
+        "zero-discard",
+        "early-z-safe",
+        "bezier-blade",
+        "view-thickening",
+        "gles3"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "instanced_drawing"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 0,
+      "texture_taps": "0 (纯程序化根尖渐变 + 地形底色融合，片元零纹理带宽！)",
+      "alu_level": "low",
+      "bandwidth_level": "very_low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "gains": "零 `discard` 完美保留硬件 Early-Z；零透明空白像素 Overdraw；视角防侧扁加宽彻底告别细线闪烁；每根草叶独立随二次贝塞尔曲线在风浪中起伏，逆光通透感与质感远超交叉纸片",
+      "sacrifices": "几何三角形总数远高于交叉片（32,000 株 × 5 三角 = 16万三角），对低端机顶点吞吐与大视距微三角较敏感（中远景必须配合 3-顶点 LOD 降级 + 密度稀释，或退化回地表纹理融色）；仅适合细长草叶/麦浪，不适合复杂锯齿阔叶蕨类",
+      "fallback_to": "foliage/alpha-card-grass",
+      "upgrade_to": "foliage/interactive-trampling-wind",
+      "porting_hazards": [
+        "foliage_view_space_edge_on_thickening",
+        "foliage_bezier_arc_length_preservation",
+        "foliage_double_sided_normal_flip",
+        "foliage_root_terrain_color_matching",
+        "foliage_far_subpixel_blade_thinning",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/foliage/instanced-blade-grass/meta.yaml",
+        "spec": "categories/foliage/instanced-blade-grass/spec.md",
+        "core_files": [
+          "categories/foliage/instanced-blade-grass/core/blade-grass.frag.glsl",
+          "categories/foliage/instanced-blade-grass/core/blade-grass.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "foliage/interactive-trampling-wind",
+      "title": "动态风场与角色交互压草 (Interactive Trampling & Wind Field)",
+      "title_en": "Persistent Trail-RT Grass Trampling & Arc-Length-Preserving Wind",
+      "category": "foliage",
+      "tags": [
+        "foliage",
+        "grass-interaction",
+        "trampling",
+        "trail-rt",
+        "wind-field",
+        "ping-pong",
+        "vtf",
+        "gles3"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "instanced_drawing",
+        "vertex_texture_fetch",
+        "render_to_texture_pingpong"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 1,
+      "texture_taps": "1 (顶点阶段 Trail RT 采样 VTF) + 0 (片元纯程序化零纹理)",
+      "alu_level": "low",
+      "bandwidth_level": "low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "gains": "支持任意数量碰撞体/技能/车辙同时留痕并随时间自然弹性回弹；草叶通过刚性角俯仰压弯严格保持弧长不变（不拉长变形）；零 `discard` 保留 Early-Z",
+      "sacrifices": "相比纯解析球体碰撞多出 1 次 256² 离屏更新 Pass 与 1 次顶点纹理采样；大世界需额外实现以主角为中心的滑动窗口紫外平移（Sliding Window UV Scroll + Texel Snap）以防尾迹抖动",
+      "fallback_to": "foliage/instanced-blade-grass",
+      "upgrade_to": "foliage/gpu-driven-nanite-foliage",
+      "porting_hazards": [
+        "foliage_trail_rt_sliding_window_snap",
+        "foliage_trample_bend_arc_length_stretch",
+        "foliage_trail_rt_neutral_clear_05",
+        "foliage_view_space_edge_on_thickening",
+        "foliage_double_sided_normal_flip",
+        "foliage_far_subpixel_blade_thinning",
+        "double_gamma_encoding_in_urp",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/foliage/interactive-trampling-wind/meta.yaml",
+        "spec": "categories/foliage/interactive-trampling-wind/spec.md",
+        "core_files": [
+          "categories/foliage/interactive-trampling-wind/core/fullscreen.vert.glsl",
+          "categories/foliage/interactive-trampling-wind/core/trail-update.frag.glsl",
+          "categories/foliage/interactive-trampling-wind/core/trampling-grass.frag.glsl",
+          "categories/foliage/interactive-trampling-wind/core/trampling-grass.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "foliage/stylized-tree-foliage",
+      "title": "树冠法线迁移与次表面透光 (Normal-Transferred Tree Foliage)",
+      "title_en": "Spherical Normal-Transferred & Backlit Fluffy Tree Canopy (Ghibli / BotW)",
+      "category": "foliage",
+      "tags": [
+        "foliage",
+        "tree-canopy",
+        "normal-transfer",
+        "subsurface-scattering",
+        "billboard-fluff",
+        "hierarchical-wind",
+        "gles2"
+      ],
+      "min_api": "GLES2",
+      "webgl_support": "webgl1",
+      "required_features": [
+        "basic_texture_sampling",
+        "alpha_cutout_discard"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 0,
+      "texture_taps": "1 (带 RGB 色彩外扩的叶簇 Alpha 贴图)",
+      "alu_level": "low",
+      "bandwidth_level": "medium",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "gains": "彻底消灭传统树冠交叉叶片的杂乱明暗碎斑与黑角，一键呈现油画/吉卜力般圆润饱满的体积云树冠；视角蓬松展开消除侧视薄片缝隙；逆光次表面透光让树冠边缘通透温暖",
+      "sacrifices": "叶簇卡片仍存在 Alpha-Test 裁剪与树冠叠层 Overdraw；若法线迁移 100% 覆盖且无内层冠心 AO，大树可能显得过于“球状塑料”（推荐保留 15%~20% 原始叶片法线扰动 + 冠心径向 AO）",
+      "fallback_to": null,
+      "upgrade_to": "foliage/foliage-lod-impostor",
+      "porting_hazards": [
+        "foliage_normal_transfer_offline_vs_runtime",
+        "foliage_trunk_canopy_wind_detachment",
+        "foliage_alpha_edge_black_fringe_dilation",
+        "foliage_alpha_test_early_z_late_zs",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/foliage/stylized-tree-foliage/meta.yaml",
+        "spec": "categories/foliage/stylized-tree-foliage/spec.md",
+        "core_files": [
+          "categories/foliage/stylized-tree-foliage/core/tree-canopy.frag.glsl",
+          "categories/foliage/stylized-tree-foliage/core/tree-canopy.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "foliage/foliage-lod-impostor",
+      "title": "远景八面体代理与抖动淡入 (Octahedral Impostor & Dithered LOD)",
+      "title_en": "Hemi-Octahedral Multi-View Impostor & Bayer Dithered Cross-Fade",
+      "category": "foliage",
+      "tags": [
+        "foliage",
+        "impostor",
+        "octahedral",
+        "lod",
+        "cross-fade",
+        "bayer-dither",
+        "forest",
+        "relighting",
+        "gles3"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "instanced_drawing",
+        "alpha_cutout_discard"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 0,
+      "texture_taps": "6 (3-Frame 丝滑混合：3× Albedo + 3× Normal/AO) 或 2 (移动端 1-Frame 快版)",
+      "alu_level": "low",
+      "bandwidth_level": "low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "gains": "每棵远景树仅 2 个三角形（相对 3D 英雄树削减 99% 顶点数），支持 360° 与俯视无缝视差、响应动态太阳光向与色温变化；Bayer 抖动淡入彻底避免半透明 LOD 混合引起的深度排序闪烁",
+      "sacrifices": "近距离观察可见像素化与轻微 3 帧过渡重影（仅适合中远景）；离线制作需搭建八面体烘焙管线；树冠剧烈风吹摆动在静态图集中只能近似微晃，无法做到单叶摇曳；片元仍需 `discard` 抠出树轮廓",
+      "fallback_to": "foliage/stylized-tree-foliage",
+      "upgrade_to": "foliage/gpu-driven-nanite-foliage",
+      "porting_hazards": [
+        "foliage_impostor_hemi_octahedron_mapping",
+        "foliage_impostor_atlas_cell_bleed_clamp",
+        "foliage_impostor_local_normal_relighting",
+        "foliage_dither_crossfade_shadow_consistency",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/foliage/foliage-lod-impostor/meta.yaml",
+        "spec": "categories/foliage/foliage-lod-impostor/spec.md",
+        "core_files": [
+          "categories/foliage/foliage-lod-impostor/core/octahedral-impostor.frag.glsl",
+          "categories/foliage/foliage-lod-impostor/core/octahedral-impostor.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "foliage/gpu-driven-nanite-foliage",
+      "title": "GPU 驱动实例化裁剪与微多边形植被 (GPU-Driven & Nanite Foliage)",
+      "title_en": "Compute Frustum/Hi-Z Culling, Indirect Grass & Nanite Micro-Geometry Foliage",
+      "category": "foliage",
+      "tags": [
+        "foliage",
+        "gpu-driven",
+        "compute-culling",
+        "hi-z",
+        "indirect-draw",
+        "nanite",
+        "density-thinning",
+        "open-world",
+        "engine-only"
+      ],
+      "min_api": "WebGPU_Vulkan_Metal",
+      "webgl_support": "none",
+      "required_features": [
+        "compute_shader",
+        "indirect_draw",
+        "hi_z_depth_pyramid",
+        "atomic_append_buffer"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 2,
+      "texture_taps": "0 (Compute 裁剪每实例仅 1~4 次 Hi-Z 金字塔查询，主渲染 Pass 零新增片元开销！)",
+      "alu_level": "medium",
+      "bandwidth_level": "low",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "gains": "彻底消除百万级植被的 CPU 视锥遍历与内存上传瓶颈；Hi-Z 遮挡剔除直接跳过山坡/建筑背后所有不可见草木；距离密度稀释配合面积守恒加宽同时砍掉 75% 远景微三角形并消除锯齿；Nanite 微多边形树叶彻底根除透明卡片 Overdraw",
+      "sacrifices": "管线工程复杂度高（需维护 Hi-Z 金字塔、每帧复位 IndirectArgs 与 UAV 屏障、处理跨帧 Hi-Z 相机快转解遮挡闪现）；Nanite 开启全树 WPO 风动会大幅拉高软光栅与阴影页失效开销（必须配置 WPO 禁用距离）",
+      "fallback_to": "foliage/instanced-blade-grass",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "foliage_hiz_prev_frame_disocclusion_pop",
+        "foliage_compute_indirect_args_reset_barrier",
+        "foliage_nanite_wpo_disable_distance",
+        "foliage_far_subpixel_blade_thinning",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "external-only",
+      "paths": {
+        "meta": "categories/foliage/gpu-driven-nanite-foliage/meta.yaml",
+        "spec": "categories/foliage/gpu-driven-nanite-foliage/spec.md",
+        "core_files": [
+          "categories/foliage/gpu-driven-nanite-foliage/core/gpu-foliage-cull.compute.hlsl.txt"
         ]
       }
     },

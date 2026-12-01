@@ -232,7 +232,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
           <span className="text-[10px] text-slate-500">同步作用于对比双侧</span>
         </div>
 
-        {activeScene !== 'npr-stage' && activeScene !== 'post-stage' && activeScene !== 'terrain-ridge' && (
+        {activeScene !== 'npr-stage' && activeScene !== 'post-stage' && activeScene !== 'terrain-ridge' && activeScene !== 'foliage-meadow' && (
           <>
             <div className="grid grid-cols-2 gap-1.5">
               {CONSTRAINT_PRESETS.map((preset) => (

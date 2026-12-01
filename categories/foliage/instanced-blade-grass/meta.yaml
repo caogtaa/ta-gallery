@@ -1,0 +1,92 @@
+id: foliage/instanced-blade-grass
+title: 几何实例化草叶与草海渲染 (Instanced Geometric Grass Blades)
+title_en: Zero-Discard Instanced Bezier Grass Sea (Ghost of Tsushima Style)
+category: foliage
+order: 2
+tags:
+  [
+    foliage,
+    grass-sea,
+    instancing,
+    zero-discard,
+    early-z-safe,
+    bezier-blade,
+    view-thickening,
+    gles3
+  ]
+summary: 单次 GPU Instancing 绘制 1.6万~4.8万片独立二次贝塞尔弯曲几何草叶，彻底告别 Alpha-Test
+  `discard`（完全保住移动端 Early-Z 与零空白像素 Overdraw），融合视角防纸片加宽、圆柱截面法线弯曲与滚动阵风高光浪。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - instanced_drawing
+  precision:
+    bezier_and_wind: highp
+    blade_shading: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "现代中高端手游与主机/PC 开放世界草海的绝对工业标配（《对马岛之魂》《塞尔达：旷野之息》《原神》核心思路）；片元零
+    `discard`、零纹理采样、极低寄存器压力，配合按距离切换 5 顶点/3 顶点两档 LOD 与 Compute
+    密度稀释，可在移动端流畅渲染数万片草叶"
+  tbdr_notes: "彻底消除 Alpha-Test 触发的 `has_late_zs_update` Early-Z 惩罚与 60%+ 空白透明像素
+    Overdraw；代价是几何顶点着色量上升——移动端务必控制远景草叶退化为 3 顶点单三角形，并在视野 25~40
+    米外平滑压低高度融入地表颜色，避免亚像素微三角形爆炸"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "0 (纯程序化根尖渐变 + 地形底色融合，片元零纹理带宽！)"
+  alu_level: low
+  bandwidth_level: very_low
+  memory_notes: "全草海共用 1 份极小的 7 顶点/5 三角草叶模板 + 每株草 2×vec4 实例数据（32,000 株仅 ~1.0 MB）；零离屏 RT。"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/blade-grass.frag.glsl
+    work_registers: 32
+    uniform_registers: 70
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.11
+      load_store: 0
+      texture: 0
+      varying: 0
+      bound: arith_cvt
+    longest_path_cycles:
+      arithmetic: 3.78
+      load_store: 0
+      texture: 0
+      varying: 1.13
+      bound: arith_fma
+
+tradeoffs:
+  gains: "零 `discard` 完美保留硬件 Early-Z；零透明空白像素
+    Overdraw；视角防侧扁加宽彻底告别细线闪烁；每根草叶独立随二次贝塞尔曲线在风浪中起伏，逆光通透感与质感远超交叉纸片"
+  sacrifices: "几何三角形总数远高于交叉片（32,000 株 × 5 三角 = 16万三角），对低端机顶点吞吐与大视距微三角较敏感（中远景必须配合
+    3-顶点 LOD 降级 + 密度稀释，或退化回地表纹理融色）；仅适合细长草叶/麦浪，不适合复杂锯齿阔叶蕨类"
+  best_for: "大面积草原、麦田、芦苇荡与任意中高端移动端/PC 风格化或写实开放世界草海"
+  avoid_when: "极低端不支持 Instancing 的 GLES 2.0 设备，或需要复杂多裂片阔叶轮廓的灌木花卉"
+  fallback_to: foliage/alpha-card-grass
+  upgrade_to: foliage/interactive-trampling-wind
+
+porting_hazards:
+  - foliage_view_space_edge_on_thickening
+  - foliage_bezier_arc_length_preservation
+  - foliage_double_sided_normal_flip
+  - foliage_root_terrain_color_matching
+  - foliage_far_subpixel_blade_thinning
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: foliage-meadow
+  entry: ./demo.ts
+  external_repos: []

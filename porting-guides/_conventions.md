@@ -91,3 +91,23 @@
 | `terrain_rvt_physical_tile_border_padding` | RVT 物理图集瓦片紧挨无边框填充，双线性/各向异性采样吸进相邻无关瓦片出现亮格线 | 物理瓦片四周预留 `4~8px` Border Padding，采样时内缩 `localUv` 并按 `innerPx / atlasPx` 缩放 `ddx/ddy` |
 | `terrain_rvt_feedback_readback_latency` | `AsyncGPUReadback` 2~3 帧延迟期间缺页未指向祖先低清页导致镜头快转闪黑块 | Top Mip 常驻物理池永不驱逐，Indirection Table 缺页默认指向最近已驻留的祖先低清 Mip |
 | `terrain_gpu_tessellation_cracks_and_mobile_ban` | 在移动端强开 DX11 式硬件 Hull/Domain 曲面细分导致 TBDR 性能崩塌或驱动崩溃 | 移动端禁用硬件 Tessellation，改用 CDLOD 或 Compute 驱动四叉树 + SSE 误差细分 |
+| `foliage_alpha_test_early_z_late_zs` | 植被片元 `discard`/`clip` 禁用移动 TBDR 硬件 Early-Z（Mali 触发 `has_late_zs_update: true`）且造成透明区严重 Overdraw | 大面积草海优先改用零 `discard` 几何实例化草叶；必须用 Alpha-Test 叶片时采用 Tight 紧贴多边形 + 树冠实心内胆降低 Overdraw |
+| `foliage_alpha_mipmap_coverage_fade` | 细草/树叶贴图在低级 Mipmap 与周围 `alpha=0` 平均后迅速跌破 0.5，导致远处植被凭空蒸发秃顶 | Unity Texture Importer 勾选 `Mip Maps Preserve Coverage`，或结合 MSAA 开启 `AlphaToMask On` |
+| `foliage_alpha_edge_black_fringe_dilation` | Alpha-Test 贴图透明区 RGB 保持黑色 `(0,0,0)`，双线性滤波在叶缘混出脏黑描边 | 资产导出管线必须对 Alpha 贴图执行 RGB 边缘颜色外扩（Dilation / Solidify） |
+| `foliage_double_sided_normal_flip` | 双面植被（`Cull Off`）片元未按正反面翻转法线导致背光面明暗反转跳变 | 片元使用 `gl_FrontFacing`（HLSL `FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC` / `IS_FRONT_VFACE`）翻转背面法线 |
+| `foliage_view_space_edge_on_thickening` | 单片细长几何草叶侧对相机时投影宽度趋近 0px 引发剧烈细线闪烁 | 在顶点着色器按 `1 - abs(dot(bladeFwdXZ, viewDirXZ))` 自动加宽草叶防止侧扁塌陷 |
+| `foliage_bezier_arc_length_preservation` | 用简单 `pos.xz += wind * t` 吹草或压草导致草叶被拉长变形像橡皮条 | 必须通过俯仰角 `(sinA, cosA)` 同步降低草尖 `Y` 并推进 `XZ` 保持弧长严格守恒 |
+| `foliage_root_terrain_color_matching` | 草根与下方地表颜色脱节导致每根草叶底部露出扎眼的硬插接缝 | 草根着色同步采样/匹配下方地表宏观色调（或 RVT 底色）并叠加根部 AO 压暗 |
+| `foliage_far_subpixel_blade_thinning` | 远景密集 5 三角几何草叶退化为亚像素微三角形拖垮移动 TBDR 2×2 Quad 利用率 | 远景降级为 3 顶点单三角 LOD + 随机丢弃 60%~75% 实例并按 `rsqrt(keepProb)` 补偿加宽 + 尽头高度渐隐至 0 |
+| `foliage_trail_rt_sliding_window_snap` | 大世界压草 Trail RT 窗口偏移符号写反（拖尾随主角 2× 漂移）、边界 clamp 拖出全屏条纹，或未整格吸附反复糊化 | 窗口中心按 `floor(pos/texelSize)*texelSize` 吸附，`prevUv = uv + (currCenter - prevCenter)/W` + `PointClamp` 采样，VS 加 `smoothstep(0, 0.06, edgeDist)` 边缘淡出 |
+| `foliage_trample_bend_arc_length_stretch` | 压草仅做水平平移拉长草叶，或逆风脚印边缘 `normalize(mix(a,-a,0.5))` 引发 `NaN` 尖刺 | 用俯仰角 `(sinA, cosA)` 同步压低草尖保持弧长守恒，方向混合改用最短弧 `atan2` 旋转插值 |
+| `foliage_trail_rt_neutral_clear_05` | `RGBA8` 压痕 RT 在 60/120 FPS 指数衰减触发量化停滞（尾迹永久卡在 31%~62%！）、`0.5` 编码有 `+0.00392` 偏置，或清屏为 `(0,0,0)` 把草压歪 | 优先使用 `RGBA16F`（精确 `0.0` 中性值且指数衰减零停滞）；若回退 `RGBA8`，须用 C# 累积线性衰减 `>= 1.5/255`、中性清屏 `(0.5,0.5,0,1)` 并按 `crush > 0.005` 门控解码 |
+| `foliage_normal_transfer_offline_vs_runtime` | 在运行时每帧额外携带 `aCanopyCenter` 顶点流增加顶点带宽 | 生产环境应在 Blender/Maya 用低模球离线执行法线传递烘焙进顶点 `NORMAL`，运行时零额外开销 |
+| `foliage_trunk_canopy_wind_detachment` | 树干与树叶使用不同的风动相位或高度函数导致树冠随风脱离树枝漂浮 | 树干与树叶必须严格共用同一套 Tier-1 整树主摆动公式与每棵树 `uTreePhase`；`ShadowCaster` 同步施加风动 |
+| `foliage_impostor_hemi_octahedron_mapping` | 烘焙正交相机的天顶 `up` 向量或八面体映射公式与运行时公告牌基向量不一致导致俯视旋转 90° | 烘焙器与运行时顶点着色器共用同一 `hemiOctToDir / dirToHemiOct` 与天顶 `up=(0,0,-1)` 约定 |
+| `foliage_impostor_atlas_cell_bleed_clamp` | 采样八面体图集单个视角格时未做半纹素内缩，双线性滤波吸进相邻视角树梢杂边 | 单元格局部 UV 先 `clamp(cellUv, 0.5/cellRes, 1 - 0.5/cellRes)` 再映射进 `8×8` 图集 |
+| `foliage_impostor_local_normal_relighting` | 把受光颜色烤死在 Impostor 图集里导致换时间段或旋转太阳时远景森林光照穿帮 | 烘焙纯无光照 Albedo + 树局部空间法线/AO，运行时把法线按实例 `yaw` 旋回世界空间实时打光 |
+| `foliage_dither_crossfade_shadow_consistency` | 远景树跨 LOD 抖动溶解未同步到 `ShadowCaster` 或用透明混合导致深度排序闪烁 | 在不透明通道用屏幕空间 Bayer 4×4 `clip` 做 LOD 溶解，并同步应用到 `ShadowCaster`（Unity 原生 `LOD_FADE_CROSSFADE`） |
+| `foliage_hiz_prev_frame_disocclusion_pop` | 上一帧 Hi-Z 遮挡剔除在相机快速转过障碍物边缘时引发 1 帧植被闪现 | 近景 8~12 米内跳过 Hi-Z 仅做视锥剔除，或采用 Two-Phase Occlusion Culling |
+| `foliage_compute_indirect_args_reset_barrier` | Compute 裁剪前未清零 `IndirectArgs[1]` (`instanceCount`) 导致跨帧无限累加崩驱动 | 每帧 Dispatch 前通过 Reset Pass 清零 `instanceCount` 并显式插入 RenderGraph UAV 依赖屏障 |
+| `foliage_nanite_wpo_disable_distance` | 对整片远景 Nanite 森林全程开启顶点风动导致虚拟阴影贴图每帧全量失效掉帧 | 必须配置 `WPO Disable Distance`（25~45m 外冻结顶点风动）保住 VSM 阴影页缓存命中率 |

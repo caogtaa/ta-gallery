@@ -1,0 +1,105 @@
+id: foliage/interactive-trampling-wind
+title: 动态风场与角色交互压草 (Interactive Trampling & Wind Field)
+title_en: Persistent Trail-RT Grass Trampling & Arc-Length-Preserving Wind
+category: foliage
+order: 3
+tags:
+  [
+    foliage,
+    grass-interaction,
+    trampling,
+    trail-rt,
+    wind-field,
+    ping-pong,
+    vtf,
+    gles3
+  ]
+summary: 用一张 256² Ping-Pong 持久化压痕场 RT
+  记录角色/滚球经过草海时的世界空间倾倒矢量与弹性恢复尾迹，并在顶点阶段按严格弧长守恒角度压弯草叶；同屏可一键切换“零 RT 解析球体碰撞”对比手游成本取舍。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - instanced_drawing
+    - vertex_texture_fetch
+    - render_to_texture_pingpong
+  precision:
+    trail_encode_and_bend: highp
+    grass_shading: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "主流开放世界手游（《原神》《鸣潮》《塞尔达》）标配的草地互动方案：Trail RT 仅需 256×256
+    RGBA16F（双缓冲共 1 MB，1 次极轻全屏衰减 Pass），即可规避 60/120 FPS 下 RGBA8
+    指数衰减量化死锁，同时支持数十个角色、坐骑、技能冲击波与车辙留痕；不支持半浮点渲染目标的旧机可降级为线性累加器 RGBA8（双缓冲 512
+    KB），极低端机则切回本条目内置模式 1（零 RT 解析球体 Uniform，仅支持 1~4 个主角瞬时拨草）"
+  tbdr_notes: "Trail RT 尺寸极小（256² RGBA16F = 512 KB/张，RGBA8 = 256
+    KB/张），几乎零外部带宽压力；在开放世界大地图中 Trail RT 需以“主角位置整格吸附（Texel
+    Snapping）”方式随主角滑动窗口平移，并在边缘做边界淡出避免采样边缘拉伸。URP 6 RenderGraph 需通过自定义 RTHandle
+    管理持久化双缓冲、使用 `BeforeRenderingShadows` 注入并禁用 Pass Culling"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 1
+  render_targets:
+    - name: grass_trail_pingpong_ab
+      scale: fixed_256x256
+      format: RGBA16F_or_RGBA8
+      bytes_per_pixel: 8
+  texture_taps_per_pixel: "1 (顶点阶段 Trail RT 采样 VTF) + 0 (片元纯程序化零纹理)"
+  alu_level: low
+  bandwidth_level: low
+  memory_notes: "优先使用双缓冲 Ping-Pong 256×256 RGBA16F（共 1 MB 显存，彻底消除 60/120 FPS
+    下指数衰减量化死锁）；若需极致省显存回退 RGBA8（共 512 KB），必须改为“量化安全线性恢复累加器”而非逐帧乘衰减系数。RGB
+    分别编码世界空间推倒方向 (dirX*0.5+0.5, dirZ*0.5+0.5) 与压扁权重 crush [0..1]。"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/trampling-grass.frag.glsl
+    work_registers: 32
+    uniform_registers: 78
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.27
+      load_store: 0
+      texture: 0
+      varying: 0.38
+      bound: varying
+    longest_path_cycles:
+      arithmetic: 3.81
+      load_store: 0
+      texture: 0
+      varying: 1.13
+      bound: arith_fma
+
+tradeoffs:
+  gains: "支持任意数量碰撞体/技能/车辙同时留痕并随时间自然弹性回弹；草叶通过刚性角俯仰压弯严格保持弧长不变（不拉长变形）；零 `discard` 保留
+    Early-Z"
+  sacrifices: "相比纯解析球体碰撞多出 1 次 256² 离屏更新 Pass 与 1
+    次顶点纹理采样；大世界需额外实现以主角为中心的滑动窗口紫外平移（Sliding Window UV Scroll + Texel
+    Snap）以防尾迹抖动"
+  best_for: "ARPG / 开放世界角色奔跑拨草、技能风压冲击波、马匹/载具车辙压痕"
+  avoid_when: "完全无需留痕且仅需主角 1 人瞬时拨草的超轻项目（直接用模式 1 零 RT 解析 Uniform 即可）"
+  fallback_to: foliage/instanced-blade-grass
+  upgrade_to: foliage/gpu-driven-nanite-foliage
+
+porting_hazards:
+  - foliage_trail_rt_sliding_window_snap
+  - foliage_trample_bend_arc_length_stretch
+  - foliage_trail_rt_neutral_clear_05
+  - foliage_view_space_edge_on_thickening
+  - foliage_double_sided_normal_flip
+  - foliage_far_subpixel_blade_thinning
+  - double_gamma_encoding_in_urp
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: foliage-meadow
+  entry: ./demo.ts
+  external_repos: []

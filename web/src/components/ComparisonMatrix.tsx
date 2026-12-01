@@ -54,6 +54,11 @@ const CATEGORY_QUICK_COMPARES: Record<string, Array<{ label: string; leftId: str
     { label: '反平铺对比：线性 Splat vs Hex 随机', leftId: 'terrain/linear-splatmap', rightId: 'terrain/stochastic-antitiling', accent: 'cyan' },
     { label: '几何 LOD：高度混合 vs GPU CDLOD', leftId: 'terrain/height-blend-terrain', rightId: 'terrain/gpu-clipmap-cdlod', accent: 'indigo' },
   ],
+  foliage: [
+    { label: '草海对决：Alpha-Card vs 零 Discard 几何草叶', leftId: 'foliage/alpha-card-grass', rightId: 'foliage/instanced-blade-grass', accent: 'cyan' },
+    { label: '互动压草：几何草海 vs 持久化 Trail RT 压痕', leftId: 'foliage/instanced-blade-grass', rightId: 'foliage/interactive-trampling-wind', accent: 'indigo' },
+    { label: '森林缩放：法线迁移英雄树 vs 八面体 Impostor', leftId: 'foliage/stylized-tree-foliage', rightId: 'foliage/foliage-lod-impostor', accent: 'cyan' },
+  ],
 };
 
 export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({

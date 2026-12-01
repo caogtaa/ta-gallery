@@ -203,7 +203,7 @@ float  viewZ    = LinearEyeDepth(rawDepth, _ZBufferParams);
     - 以 **SRV**（`TEXTURE3D` + `LOAD_TEXTURE3D`）读取 `FroxelInject`（`AccessFlags.Read`，勿用 `RWTexture3D` 读），写入 `FroxelAccum`（`AccessFlags.Write`），RenderGraph 自动插入 UAV → SRV Barrier；
     - 在本 Pass 上调用 `builder.SetGlobalTextureAfterPass(froxelAccum, ShaderIDs.GlobalFroxelVolume)` 与 `builder.AllowGlobalStateModification(true)` 暴露给后续半透明材质（且全局属性切勿放进 `UnityPerMaterial` CBUFFER），从而保证 Pass 3 的 RasterPass 保持 Native-RenderPass 可合并性。
   - **Pass 3（`Apply`）**：使用 `SAMPLE_TEXTURE3D_LOD(_GlobalFroxelVolume, sampler_LinearClamp, float3(uv, sliceW), 0)`（注意硬件 3D 纹理已自带 `w * D - 0.5`，对齐远端前缀和边界用 `sliceW = sliceNorm - 0.5 / D`）并配合 `Blend One SrcAlpha, Zero One` 零拷贝合成。
-- **URP 14（Compatibility Mode）**：继承 `ScriptableRendererFeature` + `ScriptableRenderPass`，用 `RenderingUtils.ReAllocateIfNeeded` 分配 `RTHandle` / `RenderTexture(dimension = Tex3D, enableRandomWrite = true)`，在 `Execute` 中用 `CommandBuffer.DispatchCompute` 与 `Blitter.BlitCameraTexture` 编排。
+- **URP 14（Compatibility Mode）**：继承 `ScriptableRendererFeature` + `ScriptableRenderPass`，用 `RenderingUtils.ReAllocateHandleIfNeeded`（Unity 6，URP 14 为 `ReAllocateIfNeeded`）分配 `RTHandle` / `RenderTexture(dimension = Tex3D, enableRandomWrite = true)`，在 `Execute` 中用 `CommandBuffer.DispatchCompute` 与 `Blitter.BlitCameraTexture` 编排。
 
 ---
 
@@ -337,6 +337,41 @@ float  viewZ    = LinearEyeDepth(rawDepth, _ZBufferParams);
 
 #### F4. RVT 与 GPU 细分（`terrain/rvt-and-tessellation`）
 - 参考 `core/rvt-terrain-sample.hlsl.txt`：在 Unity 6 RenderGraph 中新增 `1/8` 屏 Feedback Pass（`AsyncGPUReadback` 驱动 C# LRU 页表）与限额 Bake Pass（每帧烘焙 2~4 个带 4px Border Padding 的物理瓦片），主地表及静态岩石底边统一调用 `SampleTerrainRVT(worldPos)` 实现恒定 $O(1)$ 采样与零接缝融边。
+
+---
+
+### 模式 G：植被与草海专项移植模板（几何草海 · 压草 Trail RT · 树冠法线迁移 · 八面体 Impostor · GPU Compute 裁剪）
+
+> **Unity URP 植被共性铁律**：
+> 1. **双面渲染法线翻转与左手系绕序（高危！）**：所有草叶与叶簇材质 `Cull Off`，片元签名带 `FRONT_FACE_TYPE cullFace : FRONT_FACE_SEMANTIC` 并用 `normalWS = IS_FRONT_VFACE(cullFace, normalWS, -normalWS);`；**注意 Unity 左手系 CW 刀片网格的右向量为 `bladeRightXZ = float2(bendDir.y, -bendDir.x)`（与 WebGL2 右手系 `(-bendDir.y, bendDir.x)` 相反！未翻转会导致 `IS_FRONT_VFACE` 把草叶正面法线倒扣进地下！）**。
+> 2. **删掉原型手动 Gamma 与 `tonemap`**：WebGL2 原型末尾的 `pow(mapped * 1.32, 1/2.2)` 与手动 `pow(2.2)` 须彻底删除，直接接入 `UniversalFragmentPBR` 或输出 Linear HDR。
+> 3. **Alpha-Test 贴图必开 `Mip Maps Preserve Coverage`**：防止远处树冠/草片因低级 Mip Alpha 均值跌破 0.5 而“秃顶蒸发”；MSAA 开启时可额外加 `AlphaToMask On`。
+
+#### G1. 零 `discard` 几何实例化草海（`foliage/instanced-blade-grass`）
+- **单 DrawCall 与 GLES 3.0 16 KB UBO 限制**：
+  - PC / 主机 / Vulkan / Metal（`#pragma target 4.5`）用 `StructuredBuffer<GrassBladeData>` + `Graphics.RenderMeshPrimitives` / `RenderMeshIndirect` 单 DrawCall 渲染；
+  - 面向 Android GLES 3.0/3.1（无 VS SSBO，且 `GL_MAX_UNIFORM_BLOCK_SIZE` 仅 16 KB 限制 UBO 批量仅 ~125~250 实例），**最佳实践是将每 16m² 区块 ~2048 根草离线合并为静态 Chunk Mesh（`TEXCOORD1=posYaw, TEXCOORD2=params`）**，1 DrawCall/区块且 100% 兼容 SRP Batcher！
+- **多 Pass 与 `ShadowCaster` 防跳变**：草叶 `ShadowCaster`、`DepthOnly`、`DepthNormals` 须共用同一份贝塞尔形变函数（含最短弧 `atan2` 方向融合防逆风 `NaN`、单位高度切线防 `bladeH==0` `NaN`），且距离淡出必须读全局主相机 `_GrassMainCamPos`（侧扁加宽在 `ShadowCaster` 中参考 `_LightDirection.xz`）；严禁对几何草叶加 `clip()` 以保住 `has_late_zs_update = false`。
+
+#### G2. 持久化 Trail RT 交互压草（`foliage/interactive-trampling-wind`）
+- **格式避坑（首选 `R16G16B16A16_SFloat`，警惕 `RGBA8` 衰减卡死！）**：
+  - `R8G8B8A8_UNorm` 在 60/120 FPS 做 `exp(-rate * dt)` 会因单帧减量小于 `0.5/255` 在 `31%~62%` 压扁度处**永久卡死永不回弹**，且 `0.5` 编码带 `+0.00392` 偏置！首选 `GraphicsFormat.R16G16B16A16_SFloat`（精确 `0.0` 中性值、指数衰减零停滞）；仅在回退 `R8G8B8A8_UNorm` 时由 C# 累积线性减量直至 `>= 1.5/255` 才扣除并按 `crush > 0.005` 门控解码。
+- **防 60 Hz Ping-Pong 上下频闪**：Trail Update 顶点着色器严禁照搬 WebGL2 `fullscreen.vert.glsl`！必须用 `GetFullScreenTriangleVertexPosition` + `GetFullScreenTriangleTexCoord` 适配 `UNITY_UV_STARTS_AT_TOP`。
+- **Unity 6 RenderGraph 跨帧持久化 5 项硬规则**：
+  1. 挂在 **`RenderPassEvent.BeforeRenderingShadows`**（确保 `ShadowCaster` 读到本帧最新压痕）；
+  2. 由 C# 持有持久化双 `RTHandle`（`RenderingUtils.ReAllocateHandleIfNeeded`，在 `Dispose()` 释放），经 `renderGraph.ImportTexture` 导入并设 **`builder.AllowPassCulling(false)`**（切勿每帧 `clearOnFirstUse = true`！）；
+  3. **多相机防护**：仅在 `CameraType.Game && CameraRenderType.Base` 且 `Time.frameCount != lastFrame` 时推进 Ping-Pong 仿真，SceneView/Overlay 走 Bind-Only Pass 绑定最新只读 RT，防止单帧衰减 2~4 倍；
+  4. 大世界滑动窗口中心按 `floor(pos / texelSize) * texelSize` 吸附，Trail Update 用 **`prevUv = uv + (currCenter - prevCenter) / windowSize`** + **`sampler_PointClamp`** 零糊化重投影；
+  5. 草叶 VS 采样前乘以窗口边缘衰减 `smoothstep(0, 0.06, min(edge.x, edge.y))` 杜绝窗口外边界拖影，并通过 `builder.SetGlobalTextureAfterPass(currHandle, _GlobalGrassTrailTex)`（加 `AllowGlobalStateModification(true)`）暴露全局纹理。
+
+#### G3. 树冠法线迁移与八面体 Impostor（`foliage/stylized-tree-foliage` & `foliage/foliage-lod-impostor`）
+- **法线迁移离线化**：生产树木在 Blender/Maya 将球形法线烘焙进顶点 `NORMAL`，运行时零额外顶点流；树干与叶冠 Shader 通过共享 `.hlsl` Include 调用完全一致的 `ApplyTreeTrunkWind(posWS, localY, phase)`，同时在 `ShadowCaster` 与 `DepthOnly` 中复用该风动函数防树影脱节。
+- **八面体 Impostor 与 Unity `LODGroup` 集成**：
+  - 将 `8×8` 无光照 Albedo Atlas（sRGB）与 Tree-Local Normal+AO Atlas（Linear）离线烘焙为两张 `1024²` ASTC 贴图，挂至 `LODGroup` 最末级 2-三角形 Quad；
+  - 复用 Unity 内置 **`#pragma multi_compile _ LOD_FADE_CROSSFADE`** + `LODDitheringTransition(input.positionCS.xy, unity_LODFade.x)` 直接接管 4×4 Bayer 跨 LOD 溶解，并同步加入 `ShadowCaster` Pass 防阴影切换闪跳！
+
+#### G4. GPU Compute 裁剪与 Indirect 草海（`foliage/gpu-driven-nanite-foliage`）
+- 参考 `core/gpu-foliage-cull.compute.hlsl.txt`：在 Unity 6 RenderGraph 中使用 `AddComputePass` 编排 **Reset IndirectArgs Pass → Cull & Thinning Pass**，读取上一帧 URP 深度构建的 Reversed-Z Hi-Z 金字塔，再由 `Graphics.RenderMeshIndirect` 分别绘制 LOD0（7 顶点）与 LOD1（3 顶点，带面积守恒加宽）两套草叶。
 
 ---
 

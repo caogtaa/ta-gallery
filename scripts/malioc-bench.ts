@@ -150,7 +150,12 @@ function pickPrimaryFragmentShader(coreDir: string): string | null {
       f.includes('height-blend') ||
       f.includes('triplanar-terrain') ||
       f.includes('stochastic-terrain') ||
-      f.includes('clipmap-cdlod')
+      f.includes('clipmap-cdlod') ||
+      f.includes('alpha-card') ||
+      f.includes('blade-grass') ||
+      f.includes('trampling-grass') ||
+      f.includes('tree-canopy') ||
+      f.includes('octahedral-impostor')
   );
   if (priority) return priority;
   const nonHelper = frags.find(

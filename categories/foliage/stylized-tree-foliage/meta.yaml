@@ -1,0 +1,90 @@
+id: foliage/stylized-tree-foliage
+title: 树冠法线迁移与次表面透光 (Normal-Transferred Tree Foliage)
+title_en: Spherical Normal-Transferred & Backlit Fluffy Tree Canopy (Ghibli / BotW)
+category: foliage
+order: 4
+tags:
+  [
+    foliage,
+    tree-canopy,
+    normal-transfer,
+    subsurface-scattering,
+    billboard-fluff,
+    hierarchical-wind,
+    gles2
+  ]
+summary: 将杂乱交叉叶片的原始平面法线迁移为树冠叶团球形外法线，瞬间消除“碎纸片黑斑”塑造吉卜力/塞尔达般的蓬松体积云感，并结合相机蓬松展开、三级层级风动与逆光次表面透光。
+
+backend:
+  min_api: GLES2
+  webgl_support: webgl1
+  required_features:
+    - basic_texture_sampling
+    - alpha_cutout_discard
+  precision:
+    hierarchical_wind: highp
+    canopy_lighting_and_sss: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "手游与跨端 3D
+    项目树冠表现的性价比巅峰（《塞尔达：旷野之息》《原神》《堡垒之夜》标配）：球形法线迁移可离线烘焙进顶点法线（运行时零额外成本！），兼容 GLES 2.0
+    硬件"
+  tbdr_notes: "叶簇片元仍需 `discard`（存在一定 Late-ZS 与叶团内部 Overdraw），移动端务必通过 Tight
+    裁剪多边形缩减叶簇纹理空白面积，并在树冠最内层放置不透明深绿实心球核（Opaque Inner Core）提前挡住 50% 背面叶簇像素！"
+  early_z_impact: alpha_test_break
+  overdraw_risk: medium
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "1 (带 RGB 色彩外扩的叶簇 Alpha 贴图)"
+  alu_level: low
+  bandwidth_level: medium
+  memory_notes: "离线烘焙球形法线后几乎零额外显存与顶点属性；本演示额外携带 `aCanopyCenter` 以便实时滑动对比“法线迁移 0% ↔
+    100%”的戏剧化差异。"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/tree-canopy.frag.glsl
+    work_registers: 32
+    uniform_registers: 54
+    stack_spilling: false
+    has_late_zs_update: true
+    shortest_path_cycles:
+      arithmetic: 0.02
+      load_store: 0
+      texture: 0.25
+      varying: 0.25
+      bound: varying/texture
+    longest_path_cycles:
+      arithmetic: 2.02
+      load_store: 0
+      texture: 0.25
+      varying: 1.63
+      bound: arith_fma
+
+tradeoffs:
+  gains: "彻底消灭传统树冠交叉叶片的杂乱明暗碎斑与黑角，一键呈现油画/吉卜力般圆润饱满的体积云树冠；视角蓬松展开消除侧视薄片缝隙；逆光次表面透光让树冠边\
+    缘通透温暖"
+  sacrifices: "叶簇卡片仍存在 Alpha-Test 裁剪与树冠叠层 Overdraw；若法线迁移 100% 覆盖且无内层冠心
+    AO，大树可能显得过于“球状塑料”（推荐保留 15%~20% 原始叶片法线扰动 + 冠心径向 AO）"
+  best_for: "风格化、二次元、吉卜力/绘本及半写实森林中的近中景英雄树与灌木"
+  avoid_when: "距离相机超过 40~80 米的大片远景森林（应无缝切换至 `foliage/foliage-lod-impostor` 2-三角八面体代理）"
+  fallback_to: null
+  upgrade_to: foliage/foliage-lod-impostor
+
+porting_hazards:
+  - foliage_normal_transfer_offline_vs_runtime
+  - foliage_trunk_canopy_wind_detachment
+  - foliage_alpha_edge_black_fringe_dilation
+  - foliage_alpha_test_early_z_late_zs
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: foliage-meadow
+  entry: ./demo.ts
+  external_repos: []

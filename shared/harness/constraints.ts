@@ -37,6 +37,11 @@ export const SCENE_DEFAULT_LIGHTING: Record<string, Pick<GlobalConstraints, 'lig
     lightAzimuthDeg: -48,
     lightElevationDeg: 34,
   },
+  'foliage-meadow': {
+    // Warm golden backlit afternoon sun for grass wind sheen & translucent canopy SSS rim!
+    lightAzimuthDeg: -138,
+    lightElevationDeg: 28,
+  },
 };
 
 export interface ConstraintPreset {

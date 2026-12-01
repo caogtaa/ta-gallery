@@ -1,0 +1,37 @@
+id: foliage
+title: 植被与草海渲染
+title_en: Foliage & Grass Sea Rendering
+description: 覆盖现代开放世界与移动端植被系统的六大核心技术：传统 Alpha-Test 交叉草片基线（暴露 Early-Z 破坏与 Overdraw 陷阱）、零 Discard 几何实例化万级草海、持久化 Trail RT 动态压草与风场、树冠球形法线迁移与逆光次表面透光、运行时烘焙八面体远景 Impostor 森林，以及 GPU 驱动 Compute 裁剪与微多边形植被架构。
+default_scene: foliage-meadow
+comparison_axes:
+  - key: overdraw_and_early_z
+    label: Overdraw 与移动端 Early-Z 友好度
+    description: 是否存在大量透明空白片元浪费与 `discard` 导致的 Early-Z 失效（Mali Late-ZS 惩罚）
+  - key: visual_density_and_lighting
+    label: 宏观草海质感与逆光立体感
+    description: 侧视角度是否纸片塌陷、逆光是否具备柔和次表面透光与滚动风浪高光
+  - key: interaction_and_wind
+    label: 风场层次与角色交互真实感
+    description: 草叶受压是否保持弧长不拉伸、是否支持持久化脚印/车辙尾迹与弹性回弹
+  - key: scalability_and_lod
+    label: 广域大森林 LOD 扩展性
+    description: 万级草叶与大片远景森林下的 DrawCall、三角形预算与跨 LOD 过渡平滑度
+decision_guide:
+  - scenario: 极低端 GLES 2.0 机型或稀疏灌木点缀（对照基线，警惕 Overdraw！）
+    recommended_id: foliage/alpha-card-grass
+    reason: 顶点数极低且兼容老旧 GLES 2.0，但 `discard` 破坏 Early-Z 且近景层叠 Overdraw 严重，大面积草海慎用
+  - scenario: 现代 3D 手游与 PC 主力大面积草海（《对马岛》《塞尔达》《原神》路线）
+    recommended_id: foliage/instanced-blade-grass
+    reason: 单 DrawCall 实例化数万片零 `discard` 几何草叶，保住 Early-Z、根治透明 Overdraw 并呈现丝滑风浪高光
+  - scenario: 需要角色踩踏倒伏、技能冲击波或载具车辙留痕的互动草地
+    recommended_id: foliage/interactive-trampling-wind
+    reason: 持久化 Ping-Pong Trail RT 记录世界空间压弯矢量与弹性恢复，并支持退化为零 RT 解析球体碰撞
+  - scenario: 吉卜力/二次元/半写实英雄树冠（消除平片碎叶黑斑，营造蓬松体积云感）
+    recommended_id: foliage/stylized-tree-foliage
+    reason: 球形法线迁移把杂乱卡片法线重塑为柔和体积光影，叠加三级层级风动与逆光次表面透光
+  - scenario: 大片远景森林（百棵~万棵树、360° 无跳变视差、极低三角形预算）
+    recommended_id: foliage/foliage-lod-impostor
+    reason: 运行时/离线烘焙 8×8 半球八面体法线+反照率图集，2 三角形 Impostor 支持动态太阳打光与抖动无缝淡入
+  - scenario: 次世代百万级开放世界草木（零 CPU 裁切开销 + 远景密度稀释）
+    recommended_id: foliage/gpu-driven-nanite-foliage
+    reason: Compute Shader 执行视锥+Hi-Z 遮挡剔除与 Indirect Draw，配合微多边形树冠彻底淘汰透明片

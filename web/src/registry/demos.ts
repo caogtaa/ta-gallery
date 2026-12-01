@@ -110,6 +110,28 @@ const DEMO_LOADERS: Record<string, () => Promise<TechniqueFactory>> = {
     const mod = await import('@categories/terrain/gpu-clipmap-cdlod/demo');
     return mod.createGpuClipmapCdlodRuntime;
   },
+
+  // Foliage
+  'foliage/alpha-card-grass': async () => {
+    const mod = await import('@categories/foliage/alpha-card-grass/demo');
+    return mod.createAlphaCardGrassRuntime;
+  },
+  'foliage/instanced-blade-grass': async () => {
+    const mod = await import('@categories/foliage/instanced-blade-grass/demo');
+    return mod.createInstancedBladeGrassRuntime;
+  },
+  'foliage/interactive-trampling-wind': async () => {
+    const mod = await import('@categories/foliage/interactive-trampling-wind/demo');
+    return mod.createInteractiveTramplingWindRuntime;
+  },
+  'foliage/stylized-tree-foliage': async () => {
+    const mod = await import('@categories/foliage/stylized-tree-foliage/demo');
+    return mod.createStylizedTreeFoliageRuntime;
+  },
+  'foliage/foliage-lod-impostor': async () => {
+    const mod = await import('@categories/foliage/foliage-lod-impostor/demo');
+    return mod.createFoliageLodImpostorRuntime;
+  },
 };
 
 export function hasWebDemo(id: string): boolean {
