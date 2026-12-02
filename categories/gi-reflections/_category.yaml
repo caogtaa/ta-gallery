@@ -1,0 +1,39 @@
+id: gi-reflections
+title: 反射与全局光照
+title_en: Reflections & Global Illumination
+description: "在康奈尔风格建筑画廊（红/蓝漫反射色溢墙 + 渐变粗糙度金属球 + 抛光大理石地面 + 动态发光球）中横向对比盒投影 CubeMap、L2 球谐光照探针、PBR 分离求和 IBL（含多散射能量补偿）、线性/Hi-Z 屏幕空间反射 SSR、实时屏幕空间全局光照 SSGI 以及旗舰级 DDGI / UE5 Lumen 硬件光追架构。"
+default_scene: gi-gallery
+
+comparison_axes:
+  - key: dynamic_vs_baked
+    label: 动态响应 vs 离线预计算
+    description: 静态烘焙探针零运行开销但无法反映移动光源与角色；屏幕空间 SSR/SSGI 与硬件光追支持实时动态间接光与倒影
+  - key: parallax_and_color_bleed
+    label: 视差精度与漫反射色溢
+    description: 无限远 CubeMap 浮空穿帮 vs 盒投影贴地校正；平淡常数环境光 vs 球谐/SSGI 呈现的红蓝墙面真实漫反射色溢
+  - key: energy_and_roughness
+    label: 粗糙度模糊与能量守恒
+    description: 单次散射 GGX 粗糙金属变暗失真 vs 多散射能量补偿；粗糙地面反射的 Mip 预过滤与接触硬化
+  - key: mobile_tbdr_cost
+    label: 移动端 TBDR 带宽与缓存命中
+    description: 0 RT 探针采样 vs 全屏/半屏 G-Buffer、Hi-Z 深度金字塔与依赖随机纹理采样的移动端 L1 缓存压力
+
+decision_guide:
+  - scenario: 中低端手游室内 / 展厅 / 镜面大理石地板
+    recommended_id: gi-reflections/box-projected-cubemap
+    reason: 0 额外运行时 Pass 与 0 RT 带宽，仅靠 8 条 ALU 指令修正 CubeMap 射线即可让室内地板倒影精准贴合墙脚
+  - scenario: 全平台动态角色与道具漫反射全局光照
+    recommended_id: gi-reflections/spherical-harmonics-gi
+    reason: 仅需 9 个 RGB 球谐系数与约 15 条 FMA 指令（零纹理采样），即可为动态角色提供平滑的 3D 方向性红蓝墙面漫反射反弹光
+  - scenario: 写实 PBR 金属 / 车漆 / 全粗糙度标准材质管线
+    recommended_id: gi-reflections/specular-ibl-splitsum
+    reason: Karis 分离求和（预过滤 CubeMap + 2D BRDF LUT）加多散射能量补偿，仅 2 次采样还原从镜面铬球到拉丝粗金的物理能量
+  - scenario: 高端手游 / PC 实时动态倒影（角色/特效/移动光源）
+    recommended_id: gi-reflections/screen-space-reflections
+    reason: Hi-Z 层次深度加速 SSR 以 O(log W) 跳步实时反射所有动态物体与接触倒影，配合盒投影 CubeMap 兜底屏幕边缘盲区
+  - scenario: 强实时色溢与动态发光体间接漫反射（中高端/PC）
+    recommended_id: gi-reflections/screen-space-gi
+    reason: 半分辨率屏幕空间多方向射线追踪 + 深度法线双边降噪，同步输出实时红蓝墙面色溢、发光球弹射与细腻接触暗部
+  - scenario: 次世代 PC/主机与旗舰移动光追无盲区动态 GI
+    recommended_id: gi-reflections/lumen-ddgi-rtgi
+    reason: NVIDIA DDGI（八面体探针 + Chebyshev 方差防漏光）与 UE5 Lumen 彻底摆脱屏幕空间视野盲区限制

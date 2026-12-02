@@ -462,6 +462,52 @@ float  viewZ    = LinearEyeDepth(rawDepth, _ZBufferParams);
 
 ---
 
+### 模式 J：反射与全局光照移植指南（URP 14 & Unity 6 RenderGraph）
+
+反射与全局光照横跨 **零 RT 前向探针着色（Box Cubemap / L2 SH / Split-Sum IBL）**、**全屏深度金字塔光线步进（Hi-Z SSR）**、**半分辨率多射线屏幕空间间接光（SSGI + 双边降噪）**与 **跨帧持久化 Compute 探针体积（DDGI）**四大形态，移植到 Unity URP 时须严格遵守以下规范：
+
+> **线性 HDR 通用红线**：本仓 WebGL2 参考实现末尾的 `acesLite()` 与 `pow(mapped, 1/2.2)` 仅用于直出浏览器默认帧缓冲；**移植到 Unity URP（Linear Color Space + HDR Camera + Post-Processing Tonemapping）时务必整段移除**，避免双重伽马压暗与色相偏移！
+
+#### J1. 盒投影反射探针 & L2 球谐探针（`box-projected-cubemap` & `spherical-harmonics-gi`）
+- **盒投影 CubeMap 与 URP Forward+ 兼容**：切勿手工复制 WebGL2 的 `uProbePos`/`uBoxMin`/`uBoxMax` 全局变量；在 Unity 6 URP 默认 **Forward+ (`_FORWARD_PLUS`)** 路径下，局部反射探针存入聚簇图集（Clustered Probe Atlas）而非 `unity_SpecCube0`——直接采样 `unity_SpecCube0` 会导致 Forward+ 局部盒投影全部失效！
+  1. **通用推荐入口（兼容 Forward / Forward+ / 多探针混合 / RGBM 解码）**：在 Shader 声明 `#pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION`、`#pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING`、`#pragma multi_compile _ _FORWARD_PLUS`，包含 `Lighting.hlsl` 并直接调用 **`GlossyEnvironmentReflection(reflDir, positionWS, perceptualRoughness, occlusion, normalizedScreenSpaceUV)`**；
+  2. **手动自定义 CubeMap 采样（仅 Legacy Forward 或独立自定义探针）**：使用 `BoxProjectedCubemapDirection(R, posWS, ...)` + `PerceptualRoughnessToMipmapLevel(perceptualRoughness)` + **`DecodeHDREnvironment(encodedIrradiance, unity_SpecCube0_HDR)`**（移动端 RGBM/dLDR 严禁直读 `.rgb`！）；
+  3. **防除零与盒外坍塌**：自研盒投影求交须保留带符号 `abs(R.i) < 1e-4 ? ±1e-4 : R.i` 保护，且 `dist <= 0` 时回退原始 `reflDir`。
+- **L2 球谐探针 & Unity 6 APV 正确宏链路**：
+  - 注意本仓 GLSL `evalSH9()` 采用 Y-Up 置换基且系数已预除 $\pi$（输出 $E/\pi$，直接乘 `albedo`）；Unity 引擎则已将标准系数预打包进 `unity_SHAr..C`；
+  - **传统 Light Probes 专用**：`SampleSH(normalWS)`（**仅**读 `unity_SHAr..C`，**不会**经过 APV 或 Lightmap！）；
+  - **Unity 6 Adaptive Probe Volumes (APV) + Lightmap 完整通路**：必须声明 `#pragma multi_compile _ PROBE_VOLUMES_L1 PROBE_VOLUMES_L2`，顶点侧使用 `DECLARE_LIGHTMAP_OR_SH` + `OUTPUT_SH4(positionWS, normalWS, viewDirWS, OUT.vertexSH, OUT.probeOcclusion)`，片元侧调用 **`SAMPLE_GI(IN.staticLightmapUV, IN.vertexSH, normalWS)`**（或 `EvaluateAdaptiveProbeVolume(...)`）自动获得 Virtual Offset 抗薄墙漏光与昼夜场景切换，并对输出执行 `max(sh, 0.0h)` 防 L2 振铃负值。
+
+#### J2. Split-Sum PBR IBL & Fdez-Agüera 多散射能量补偿（`specular-ibl-splitsum`）
+- **URP 多散射增强**：URP 默认 `EnvironmentBRDFSpecular` 为无 LUT 多项式拟合的单散射近似，在高粗糙拉丝金属（`roughness >= 0.4`）上明显发黑失能。移植本仓 `splitsum-ibl.frag.glsl` 的 **Fdez-Agüera (2019)** 公式到自定义 PBR Lit Shader：
+  - 将 `128×128 RGHalf` Karis BRDF LUT 设为 `sRGB = false`、`WrapMode = Clamp`、`MipMap = false`、`FilterMode = Bilinear`，采样 UV 严格钳位在 `[0.005, 0.995]` 杜绝掠射黑环；若自行离线重烘 BRDF LUT，建议用 **Compute Shader**（`(id.xy + 0.5) / N`，512–1024 samples，规避 `UNITY_UV_STARTS_AT_TOP` 光栅 Y 翻转），且 IBL Smith 几何项必须用 $k_{\text{IBL}} = r^2 / 2$（区别于直接光的 $(r + 1)^2 / 8$）；
+  - 复用同一张 LUT 的 `(scale, bias)` 计算 `FssEss`、`Ess = scale + bias`、`Ems = max(1 - Ess, 0)` 与 `Favg = F0 + (1 - F0) / 21.0`，仅增加 6 条 ALU 即可通过白炉能量守恒测试，并同步令漫反射 `kD = max(1 - (FssEss + FmsEms), 0) * (1 - metallic)`；
+  - 采样 Unity 内置预过滤探针时使用 `PerceptualRoughnessToMipmapLevel(rough)`（而非演示中的线性 `rough * maxMip`）；
+  - **CBUFFER 整型规范**：本仓原型 Shader 中的 `uniform int` 步数/开关在移植进 `UnityPerMaterial` 时，滑块数值（如 `uMaxSteps`/`uRayCount`）应声明为 `float`（循环内 `(int)round(...)` + `[loop]`），而视图诊断/模式切换开关改为 `#pragma shader_feature_local` 消除移动端动态分支发散。
+
+#### J3. Hi-Z 屏幕空间反射（`screen-space-reflections`）
+- **全平台坐标系与深度重建 3 条铁律（漏一条即全黑或上下倒挂！）**：
+  1. **`ComputeViewSpacePosition` Z 轴符号对齐**：Unity `Common.hlsl` 的 `ComputeViewSpacePosition(uv, deviceDepth, UNITY_MATRIX_I_P)` 内部执行了 `positionVS.z = -positionVS.z` 返回 **`+Z` 朝前**，而 `TransformWorldToViewDir(normalWS, true)` 使用 `UNITY_MATRIX_V` 返回 **`-Z` 朝前**！重建后必须立即执行 **`viewPos.z = -viewPos.z;`** 与法线对齐，且 Android GLES3（`!UNITY_REVERSED_Z`）传给 `ComputeViewSpacePosition` 前须做 `deviceDepth = lerp(UNITY_NEAR_CLIP_VALUE, 1.0, rawDepth)` 并用双分支跳过天空像素（Reversed-Z `<= 1e-5` / 非 Reversed-Z `>= 0.99995`）；
+  2. **`UNITY_MATRIX_P` Y 轴翻转投影**：在 DX11/Metal/Vulkan 下 `_ProjectionParams.x == -1`，直接对 `mul(UNITY_MATRIX_P, float4(P, 1))` 做 `* 0.5 + 0.5` 会令屏幕射线上下倒挂！**必须调用 `float4 sp = ComputeScreenPos(mul(UNITY_MATRIX_P, float4(P, 1.0))); float2 uv = sp.xy / sp.w;`**（或传入未翻转的 `cameraData.GetProjectionMatrix()`）；
+  3. **Hi-Z 线性正深度与保守奇尺寸降采样**：Level 0 用 `min(LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams), 65000.0)` 写入 `R16_SFloat`（防止 >65km 远裁剪面写入 `+Inf` 与原始 NDC FP16 条纹，且全平台统一用 **`min`** 而无需区分 Reversed-Z `max` / GLES3 `min`！）；非 2 的幂分辨率降采样须用 `LOAD_TEXTURE2D` / `PointClamp` 并在奇数宽/高时补采第 3 列/第 3 行保持保守性。
+- **Unity 6 RenderGraph 编排 & Forward vs Deferred 架构分流**：
+  - 在 `ScriptableRenderPass`（`RenderPassEvent.AfterRenderingOpaques`）声明 `ConfigureInput(ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Normal | ScriptableRenderPassInput.Color)`，从 `UniversalResourceData` 读取 **`resourceData.cameraOpaqueTexture`**（`ScriptableRenderPassInput.Color` 对应 `cameraOpaqueTexture`，**绝不可**在同一 RasterPass 中同时读写 `activeColorTexture`！），并用 `SafeNormalize(TransformWorldToViewDir(SampleSceneNormals(uv), true))` 防止天空/无 `DepthNormals` 物体触发 `normalize(0) = NaN`；
+  - **Deferred vs Forward+ 合成位置**：URP Deferred 可在 Resolve 前直接读取 `_GBuffer0/1/2`（Albedo / Metallic / Normal+Smoothness）做精确替换；URP Forward/Forward+ 下 `_CameraNormalsTexture.a` 默认无粗糙度且 `_CameraOpaqueTexture` 已含 `SampleSH + SpecCube`，应将 SSR 结果经 `SetGlobalTextureAfterPass` 暴露为 `_SSRTexture` 并在自定义 Lit Shader 的 `GlobalIllumination()` 内替换 Specular IBL，避免双重叠加；
+  - **5 级 Hi-Z 循环绑定**：严禁循环内调用 `material.SetTexture`；每级 `AddRasterRenderPass` 独立传 `passData(src, dst)` 并在 `SetRenderFunc` 内用 `ctx.renderGraphPool.GetTempMaterialPropertyBlock()` 绑定（或直接用单 Pass Compute SPD 写入 `RWTexture2D` Mip 链）；移动端务必 `0.5×` 半分辨率追踪且 `maxSteps <= 24`。
+
+#### J4. 半分辨率 SSGI & 跨帧持久化 DDGI Compute（`screen-space-gi` & `lumen-ddgi-rtgi`）
+- **SSGI 能量防爆、天空防护与 RenderGraph 双边降噪**：
+  - **坐标系与天空邻域防护**：同 J3 执行 `viewPos.z = -viewPos.z` + `ComputeScreenPos` 投影；在 7-tap 联合双边降噪与 4-tap 双边上采样中**必须跳过天空邻域像素**并使用 `SafeNormalize`，防止剪影边缘出现 `NaN` 黑框；
+  - **防二次反弹能量爆炸与 Forward 接入**：URP Forward 下读取 `_CameraOpaqueTexture` 时须乘衰减系数（`<= 0.5`）并钳制峰值 `min(rad, 7.5)`，经 `SetGlobalTextureAfterPass` 暴露 `_SSGITexture` 在自定义 Lit 中替代/调制 `SAMPLE_GI`；
+  - **H/V 双边降噪防覆盖**：同一双边滤波材质在 Horizontal / Vertical 两趟 `AddRasterRenderPass` 间必须用 **`ctx.renderGraphPool.GetTempMaterialPropertyBlock()`**（或拆分两个 ShaderLab Pass）传入 `_TexelStep`，严禁循环中调用 `material.SetVector`；
+  - **时域降噪与 APV 兜底**：商业项目结合 `ScriptableRenderPassInput.Motion` 做 90% EMA + 3×3 Variance Clipping 可压低至 `2 rays × 6 steps`，并用 Contact AO 调制 `SAMPLE_GI` / APV 作为视野盲区回退。
+- **DDGI Compute Shader 编排（对接 `core/ddgi-probe-update.compute.hlsl.txt`）**：
+  - **必须拆分为独立 `AddComputePass` 插入 UAV→UAV 屏障**：按序分别调度 `TraceProbes` → `CSUpdateProbeIrradiance` → `CSCopyIrradianceBorders` 与 `CSUpdateProbeDistance` → `CSCopyDistanceBorders`（绝不可把 Update 和 CopyBorders 塞进同一个 ComputePass，也不可在单 Kernel 中混用双 UAV！）；
+  - **格式与首帧冷启动**：原地读写图集使用 **`GraphicsFormat.R16G16B16A16_SFloat`**（规避 `B10G11R11_UFloatPack32` 在 DX11/Metal/Vulkan 上不支持 Typed UAV Load 的报错，或改用 SRV prev → UAV curr Ping-Pong），外部持久化 `RTHandle` 经 `renderGraph.ImportTexture` 导入并标记 **`builder.AllowPassCulling(false)`**；**第 0 帧或瞬移重置时必须将 `_Hysteresis = 0.0`** 防止全零距离图触发 ~100 帧误遮挡全黑；
+  - **切比雪夫防漏光顺序**：运行时采样先对可见性与背向权重执行 `max(m2 - m1*m1, 1e-4)`（**严禁 `abs`**）与 `crushThreshold = 0.2` 压零，**随后**再乘以三线性权重，并施加法线 + 视角联合偏置（`worldPos + N * normalBias + V * viewBias`）；采样输出为 $E / \pi$，直接乘 `albedo`。
+
+---
+
 ## 5. Agent 输出前必检 Checklist（8 项硬验收）
 
 每次完成向 Unity URP 的代码翻译后，必须逐项自查并在回复中简要确认：

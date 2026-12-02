@@ -55,6 +55,11 @@ export const SCENE_DEFAULT_LIGHTING: Record<string, Pick<GlobalConstraints, 'lig
     lightAzimuthDeg: -148,
     lightElevationDeg: 28,
   },
+  'gi-gallery': {
+    // Raking warm atrium sunlight illuminating crimson left wall & casting deep shadow pockets for GI bounce
+    lightAzimuthDeg: 48,
+    lightElevationDeg: 46,
+  },
 };
 
 export interface ConstraintPreset {

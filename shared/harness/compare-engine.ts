@@ -11,7 +11,8 @@ export type SceneCameraPreset =
   | 'terrain-ridge'
   | 'foliage-meadow'
   | 'nav-arena'
-  | 'water-cove';
+  | 'water-cove'
+  | 'gi-gallery';
 
 const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number]; target: [number, number, number] }> = {
   'shadow-gym': {
@@ -45,6 +46,10 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
   'water-cove': {
     pos: [-2.4, 7.4, 15.8],
     target: [0.2, 0.25, -2.2],
+  },
+  'gi-gallery': {
+    pos: [0.0, 3.05, 8.8],
+    target: [0.0, 1.85, -1.6],
   },
 };
 

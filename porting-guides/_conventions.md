@@ -149,3 +149,20 @@
 | `water_fft_checkerboard_sign_flip` | 中心化海洋频谱做完 2D IFFT 未执行 `(-1)^(x+y)` 符号还原导致海面全是高频针刺 | 在位移组装核中乘以 `((id.x + id.y) & 1) ? -1.0 : 1.0` |
 | `water_fft_async_readback_buoyancy_latency` | 船体浮力用 `Texture2D.ReadPixels` 同步拉取 GPU 位移图造成主线程阻塞卡死 | 降采样主涌浪级联至 `64²` 走 `AsyncGPUReadback`，或在 CPU 评估低频主波峰 |
 | `water_sph_narrow_range_bilateral_depth` | 屏幕空间粒子液体用普通高斯模糊平滑深度导致前景液滴与背景墙壁拉丝粘连 | 使用窄带双边深度滤波（Narrow-Range Filter）钳制深度跳跃 |
+| `gi_box_projection_zero_div_nan` | 盒投影反射射线与坐标轴严格平行（如垂直地板 `R.x == 0`）时 `(boxMax - P) / R` 触发除以 0 产生黑斑 `NaN` | 对 `R` 分量施加带符号防零保护（`abs(R.i) < 1e-4 ? ±1e-4 : R.i`）或调用 URP `BoxProjectedCubemapDirection` |
+| `gi_cubemap_roughness_mip_curve` | 粗糙度线性直映 Mip 级数导致中等粗糙度反射过糊或与 GGX 直接光高光不匹配 | 使用感性曲线 `rough * (1.7 - 0.7 * rough) * maxMip`（URP `PerceptualRoughnessToMipmapLevel`） |
+| `gi_cubemap_hdr_decode_rgbm_vs_fp16` | 直接读取 `unity_SpecCube0.rgb` 而未解包 HDR 编码，导致移动端 RGBM/dLDR 压缩探针高光过暗或色偏 | 始终调用 `DecodeHDREnvironment(encoded, unity_SpecCube0_HDR)` |
+| `gi_sh_ringing_negative_clamp` | L2 球谐在单侧强光下产生振铃负值（Ringing），导致暗部漫反射为负甚至出现黑斑 | 球谐展开末尾必须执行 `max(shIrradiance, 0.0)` 钳制非负 |
+| `gi_sh_unity_unity_sha_packing_convention` | 手动按 Raw GLSL `uSH[9]` 传入 Unity 导致与内置探针系统断联，或开启 Unity 6 APV 后仅调 `SampleSH(normalWS)` 导致 APV/Lightmap 失效 | 传统探针用 `SampleSH(normalWS)`；Unity 6 APV/Lightmap 必须声明 `PROBE_VOLUMES_L1/L2` 并走 `OUTPUT_SH4` + `SAMPLE_GI` / `EvaluateAdaptiveProbeVolume` |
+| `gi_sh_thin_wall_light_leaking` | 稀疏 L2 球谐探针跨越薄墙插值，把室外日光或隔壁红墙色溢泄漏到暗室背面 | 启用 Unity 6 APV 虚拟偏移（Virtual Offset）/ Rendering Layers，或升级至带切比雪夫可见性的 DDGI |
+| `gi_ibl_single_scatter_energy_loss` | 传统 Karis 单散射 Split-Sum 丢失粗糙微表面多次弹射能量，使拉丝金/粗糙金属（`r >= 0.4`）发黑失能 | 叠加 Fdez-Agüera (2019) 多散射能量补偿（复用同张 BRDF LUT，仅 +6 ALU，零额外采样） |
+| `gi_ibl_brdf_lut_clamp_edge` | 采样 Karis BRDF LUT 时 `NoV → 0` 或 `rough → 0/1` 越界渗色导致模型边缘出现黑环或亮边 | 贴图设 `ClampToEdge` + `sRGB=false` + `MipMap=false`，并将采样 UV 钳位至 `[0.005, 0.995]` |
+| `gi_ssr_reversed_z_hiz_max_vs_min` | 在 Unity DX11/Metal/Vulkan (`UNITY_REVERSED_Z`) 直接对原始硬件深度用 `min` 建 Hi-Z 导致跳过前景全穿帮，或用 FP16 存原始 NDC 深度产生量化条纹 | Level 0 统一先转为正线性视图深度 `min(LinearEyeDepth(...), 65000.0)` 再全平台统一用 `min`（若存原始硬件深度则 Reversed-Z 用 `max`、GLES3 用 `min`） |
+| `gi_ssr_unity_viewpos_z_and_proj_y_flip` | Unity `ComputeViewSpacePosition` 返回 `+Z` 朝前而 `TransformWorldToViewDir` 返回 `-Z` 朝前导致反射方向全反，且 `UNITY_MATRIX_P` 在 DX11/Metal/Vulkan 带 Y 翻转导致屏幕追踪上下倒挂 | `ComputeViewSpacePosition` 后立即取反 `viewPos.z = -viewPos.z`；射线投影必须调用 `ComputeScreenPos(mul(UNITY_MATRIX_P, float4(P, 1.0)))`（`sp.xy / sp.w`） |
+| `gi_ssr_thickness_and_edge_fade` | SSR 厚度阈值过大导致背景反射拉丝（Stretching），无屏幕边界淡出导致画幅边缘反射突兀截断 | 厚度按步距自适应调优，并叠加 `edgeFade × roughFade × camFacingFade` 平滑回退至盒投影 CubeMap |
+| `gi_ssr_random_tex_cache_thrash` | 移动端全分辨率执行发散射线追踪导致纹理缓存命中率暴跌与 TBDR 严重掉帧 | 移动端降至 `0.5×` 半分辨率追踪、限制步数 `<= 24`、用 Hi-Z 跳步加速并在高粗糙材质早退 |
+| `gi_ssgi_double_bounce_energy_explosion` | 将已包含高强度环境光/上一帧 GI 的颜色缓冲直接喂给 SSGI，造成反复叠加能量爆炸与画面发灰 | SSGI 射线采样源必须是仅含直接光 + 自发光的缓冲（或对反馈色乘严格衰减并钳制峰值防萤火虫） |
+| `gi_ssgi_view_dependent_offscreen_fallback` | 屏幕空间彩色墙面或发光球移出相机视野后，SSGI 间接光瞬间消失造成明显闪烁跳跃 | 用 Contact AO 调制 `SAMPLE_GI` / Unity APV 探针作为屏幕外盲区的平滑兜底基底 |
+| `gi_ddgi_chebyshev_variance_bias` | DDGI 切比雪夫方差用 `abs()` 放大负舍入误差引发漏光，或在三线性权重之后应用 `crushThreshold` 导致单元中心有效探针全被压碎 | 方差用 `max(m2 - m1*m1, 1e-4)`（严禁 `abs`），`crushThreshold` 必须在乘以三线性权重**之前**仅作用于可见性权重 |
+| `gi_ddgi_octahedral_border_texel_copy` | 更新完 DDGI 八面体图集后未执行 1px 镜像边框拷贝，导致硬件双线性采样串色读取隔壁探针 | 每帧更新完辐照度（`8×8→10×10`）与距离（`16×16→18×18`）后必须调度 Border Copy Compute Kernel |
+| `gi_ddgi_normal_view_bias_self_shadow` | 仅沿法线偏置 DDGI 采样点在掠射角下仍会因低分辨率距离图触发错误自遮挡黑斑 | 采用法线 + 视线方向联合偏置 `worldPos + N * normalBias + V * viewBias` |

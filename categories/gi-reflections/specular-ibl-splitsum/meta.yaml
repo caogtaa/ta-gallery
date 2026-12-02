@@ -1,0 +1,94 @@
+id: gi-reflections/specular-ibl-splitsum
+title: Split-Sum PBR IBL 与多散射补偿 (Split-Sum Specular IBL + Multi-Scatter)
+title_en: Karis Split-Sum PBR Specular IBL with Fdez-Aguera Multi-Scattering Compensation
+category: gi-reflections
+order: 3
+tags:
+  [
+    gi,
+    reflections,
+    ibl,
+    pbr,
+    split-sum,
+    brdf-lut,
+    multi-scattering,
+    ggx,
+    mobile
+  ]
+summary: 运行期仅 2 次纹理采样（盒投影 GGX 预过滤环境 Mip 链 + 128² Karis BRDF LUT），并叠加 Fdez-Agüera
+  2019 零额外纹理的多散射能量补偿，彻底修复粗糙拉丝金属球（r=0.44/0.78）在单散射微表面 BRDF 下的发黑失能。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - cube_map_texture
+    - texture_lod
+    - color_buffer_half_float
+  precision:
+    world_pos_and_vectors: highp
+    brdf_lut_and_ibl: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "现代 PBR 商业手游与主机的黄金基线标准（UE4/UE5、Unity URP/HDRP、Filament）：离线一次性完成
+    GGX 重要性采样预过滤与 2D BRDF LUT 积分，运行期零额外 Pass，仅 2 次纹理采样即可覆盖从镜面镀铬到粗糙拉丝金的全粗糙度材质"
+  tbdr_notes: "预过滤 CubeMap（64²×6 + Mip）与 128² RG16F BRDF LUT 均常驻轻量只读纹理缓存，无任何帧内 RT
+    切换或全屏写回，极度契合移动 TBDR Tile Memory 架构"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "2 (1× 预过滤 CubeMap Mip + 1× 2D BRDF LUT; 地板额外 +1 粗糙度贴图)"
+  alu_level: low
+  bandwidth_level: low
+  memory_notes: "启动一次性积分 128² RG16F BRDF LUT（仅 64 KB）与 64²×6 预过滤 Mip 链（ASTC 压缩后约
+    48 KB）；多散射能量补偿复用同一张 BRDF LUT，零额外显存。"
+
+tradeoffs:
+  gains: "精准匹配 GGX 微表面粗糙度展宽分布（而非普通盒滤波模糊）；Fdez-Agüera 多散射公式仅增加 6 条
+    ALU、零额外采样即可通过白炉（White-Furnace）能量守恒测试，让粗糙金属重现通透高光"
+  sacrifices: "仍属于静态预过滤环境贴图范畴，无法反射动态移动发光球或实时角色，且在非凸复杂建筑内部仍存在探针视差误差；BRDF LUT 边缘必须
+    clamp 防止半像素渗色黑边"
+  best_for: "所有基于物理渲染（PBR）的 3D 手游/PC/主机项目作为基础环境反射层（特别是有大量金属、武器、装甲、抛光石材的场景）"
+  avoid_when: "超低端 GLES2 2D/极简风格化项目（无金属粗糙度变化时直接用 Box Cubemap 或 MatCap 更省）"
+  fallback_to: gi-reflections/box-projected-cubemap
+  upgrade_to: gi-reflections/screen-space-reflections
+
+porting_hazards:
+  - gi_ibl_single_scatter_energy_loss
+  - gi_ibl_brdf_lut_clamp_edge
+  - gi_cubemap_roughness_mip_curve
+  - gi_cubemap_hdr_decode_rgbm_vs_fp16
+  - gi_box_projection_zero_div_nan
+  - double_gamma_encoding_in_urp
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: gi-gallery
+  entry: ./demo.ts
+  external_repos: []
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/splitsum-ibl.frag.glsl
+    work_registers: 64
+    uniform_registers: 128
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 1.74
+      load_store: 0
+      texture: 0.5
+      varying: 0.75
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 4.55
+      load_store: 0
+      texture: 0.75
+      varying: 0.75
+      bound: arith_fma

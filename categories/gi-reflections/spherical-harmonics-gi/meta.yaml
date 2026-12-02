@@ -1,0 +1,79 @@
+id: gi-reflections/spherical-harmonics-gi
+title: L2 球谐光照探针 (L2 Spherical Harmonics GI)
+title_en: 9-Band L2 Spherical Harmonics Spatial Light Probe Diffuse GI
+category: gi-reflections
+order: 2
+tags: [ gi, spherical-harmonics, sh, light-probes, diffuse-gi, mobile, gles2 ]
+summary: 将三维空间的间接漫反射辐照度压缩为仅 9 个 RGB 球谐系数（27 个浮点数），在片元阶段零纹理采样、仅需约 15 条 FMA
+  指令即可还原康奈尔红/蓝墙面色溢与天窗方向性反弹光；内置“常数环境光 / 半球光 / L2 球谐”三档即时切换。
+
+backend:
+  min_api: GLES2
+  webgl_support: webgl2
+  required_features:
+    - uniform_vectors
+  precision:
+    sh_eval: mediump
+    world_pos_interp: highp
+
+mobile:
+  suitability: recommended
+  tier_guidance: "全平台动态角色、怪物、载具与可移动道具的漫反射 GI 绝对基石（Unity LightProbes `SampleSH` /
+    UE5 Volumetric Lightmap）：零额外 Pass、零 GI 纹理采样、仅 ~15 条 ALU FMA 指令，GLES 2.0
+    入门机也能全量开启"
+  tbdr_notes: "完全零离屏 RT 与零额外带宽消耗，Mali-G78 下全部球谐系数装入 Uniform 寄存器且可完全在 FP16 (`mediump`) 中执行"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "0 (纯 ALU 球谐展开; 地板额外 +1 瓷砖贴图)"
+  alu_level: very_low
+  bandwidth_level: very_low
+  memory_notes: "每颗探针仅占 9×3 = 27 个 float（108 字节；FP16 仅 54 字节）；10,000 颗开放世界探针总内存不足 1 MB！"
+
+tradeoffs:
+  gains: "零纹理采样、零离屏 RT 的极低 GPU 成本；平滑无噪点地表达 3D 任意方向的红/蓝漫反射色溢与天光反弹；可按顶点或片元在 3D
+    探针网格/四面体间无缝插值，天然适配动态角色"
+  sacrifices: "仅能表达极低频的漫反射辐照度（无法呈现镜面反射、锐利接触暗部或小面积高频光斑）；高对比度单侧强光下 L2
+    球谐可能出现轻微“振铃负值（Ringing）”，必须做 max(0) 钳制；薄墙两侧若未做探针可见性偏移易发生漏光（Light Leaking）"
+  best_for: "所有 3D 游戏的动态角色、NPC、怪物与植被间接漫反射照明，以及作为 SSGI 屏幕视野外区域的无盲区回退基底"
+  avoid_when: "需要高频镜面反射（请用 Box Cubemap / Split-Sum IBL / SSR）或动态接触阴影与锐利局部色溢（请升级至
+    SSGI / DDGI）"
+  fallback_to: null
+  upgrade_to: gi-reflections/screen-space-gi
+
+porting_hazards:
+  - gi_sh_ringing_negative_clamp
+  - gi_sh_unity_unity_sha_packing_convention
+  - gi_sh_thin_wall_light_leaking
+  - double_gamma_encoding_in_urp
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: gi-gallery
+  entry: ./demo.ts
+  external_repos: []
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/sh-gi.frag.glsl
+    work_registers: 51
+    uniform_registers: 124
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.63
+      load_store: 0
+      texture: 0
+      varying: 0.75
+      bound: varying
+    longest_path_cycles:
+      arithmetic: 4.44
+      load_store: 0
+      texture: 0.25
+      varying: 0.75
+      bound: arith_fma

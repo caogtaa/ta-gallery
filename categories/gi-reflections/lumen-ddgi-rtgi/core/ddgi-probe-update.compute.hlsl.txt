@@ -1,0 +1,358 @@
+// ============================================================================
+// DDGI (Dynamic Diffuse Global Illumination) — Production Reference HLSL
+// Based on Majercik et al. (NVIDIA RTXGI, JCGT 2019 & SIGGRAPH 2021)
+//
+// Target: Unity URP/HDRP Compute Shader (DX12 / Vulkan / Metal) or WebGPU WGSL
+// Includes:
+//   1. Exact Octahedral Encode / Decode (with SignNotZero guard)
+//   2. CSUpdateProbeIrradiance  — 8x8 interior (+1px border = 10x10 tile) cosine convolution + hysteresis
+//   3. CSUpdateProbeDistance    — 16x16 interior (+1px border = 18x18 tile) Chebyshev (mean, mean^2) moments
+//   4. CSCopyIrradianceBorders  — Single-UAV 1-texel octahedral border mirror copy (irradiance only)
+//   5. CSCopyDistanceBorders    — Single-UAV 1-texel octahedral border mirror copy (distance only)
+//   6. SampleDDGIIrradiance()   — Runtime 8-probe trilinear + Chebyshev variance visibility shader helper
+//
+// IMPORTANT UNITY INTEGRATION RULES:
+// - Uniforms are declared in default $Globals (NO named `cbuffer` wrapper) so Unity's
+//   `cmd.SetComputeFloatParam / IntParam / VectorParam` bind directly without a manual ConstantBuffer.
+// - Use `GraphicsFormat.R16G16B16A16_SFloat` (NOT `B10G11R11_UFloatPack32`) for in-place RWTexture2D
+//   Typed UAV Load compatibility on DX11/Metal/Vulkan (or ping-pong SRV prev -> UAV curr).
+// - Schedule Update and CopyBorders in SEPARATE `AddComputePass` calls so RenderGraph inserts UAV->UAV barriers!
+// - Set `_Hysteresis = 0.0` on Frame 0 (or after teleport/probe reset) to avoid ~100 frames of false Chebyshev occlusion.
+// ============================================================================
+
+#pragma kernel CSUpdateProbeIrradiance
+#pragma kernel CSUpdateProbeDistance
+#pragma kernel CSCopyIrradianceBorders
+#pragma kernel CSCopyDistanceBorders
+
+struct DDGIRayHit
+{
+    float3 radiance;   // Linear HDR incoming radiance at hit point (direct + previous-frame DDGI multi-bounce!)
+    float  distance;   // Hit distance in meters; NEGATIVE (< 0) marks a BACKFACE hit; >= 1e5 marks sky miss
+    float3 direction;  // Normalized world-space ray direction (randomized per frame via spherical Fibonacci + rotation)
+    float  _pad;
+};
+
+// Default $Globals parameters (directly bindable via Unity CommandBuffer.SetCompute*Param)
+float3 _VolumeOrigin;
+float  _ProbeSpacing;         // e.g. 2.0m (cascade 0), 6.0m (cascade 1)
+int3   _ProbeCounts;          // e.g. (16, 8, 16)
+int    _ProbesPerRow;         // Explicit near-square atlas row stride (e.g. 64; prevents >16384px width overflow!)
+int    _RaysPerProbe;         // e.g. 128 or 256 rays per probe per frame
+float  _Hysteresis;           // Temporal blend weight (0.95..0.985; MUST be 0.0 on Frame 0 / reset!)
+float  _MaxProbeDistance;     // Typically _ProbeSpacing * 1.5 (keep <= 200m for R16G16_SFloat, else use R32G32_SFloat!)
+float  _DepthSharpness;       // Typically 50.0 (sharpens distance lobe for crisp wall separation)
+float  _NormalBias;           // Typically 0.08 * _ProbeSpacing
+float  _ViewBias;             // Typically 0.25 * _ProbeSpacing
+float  _IrradianceGamma;      // Perceptual encoding gamma (5.0 reduces bright firefly temporal lag)
+int    _IrradianceInterior;   // 8  (full tile = 10x10 with 1px octahedral border)
+int    _DistanceInterior;     // 16 (full tile = 18x18 with 1px octahedral border)
+
+StructuredBuffer<DDGIRayHit> _RayHitBuffer;            // [probeIndex * _RaysPerProbe + rayIdx]
+RWTexture2D<float4>          _ProbeIrradianceAtlas;    // R16G16B16A16_SFloat (safe Typed UAV Load!)
+RWTexture2D<float2>          _ProbeDistanceAtlas;      // R16G16_SFloat (or R32G32_SFloat for large cascades)
+
+// ----------------------------------------------------------------------------
+// 1. Octahedral Mapping (Cigolle et al. 2014) — Zero NaN SignNotZero
+// ----------------------------------------------------------------------------
+float2 SignNotZero(float2 v)
+{
+    return float2((v.x >= 0.0) ? 1.0 : -1.0, (v.y >= 0.0) ? 1.0 : -1.0);
+}
+
+// Maps unit world direction -> [-1, 1]^2 octahedral coordinates
+float2 OctEncode(float3 dir)
+{
+    float l1 = abs(dir.x) + abs(dir.y) + abs(dir.z);
+    float2 p = dir.xy * (1.0 / max(l1, 1e-6));
+    if (dir.z < 0.0)
+    {
+        p = (1.0 - abs(p.yx)) * SignNotZero(p);
+    }
+    return p;
+}
+
+// Maps [-1, 1]^2 octahedral coordinates -> unit world direction
+float3 OctDecode(float2 oct)
+{
+    float3 v = float3(oct.x, oct.y, 1.0 - abs(oct.x) - abs(oct.y));
+    if (v.z < 0.0)
+    {
+        v.xy = (1.0 - abs(v.yx)) * SignNotZero(v.xy);
+    }
+    return normalize(v);
+}
+
+int FlattenProbeIndex(int3 gridCoord)
+{
+    return gridCoord.x + gridCoord.z * _ProbeCounts.x + gridCoord.y * (_ProbeCounts.x * _ProbeCounts.z);
+}
+
+int2 ProbeAtlasTileOrigin(int probeIdx, int tileSize)
+{
+    int stride = max(_ProbesPerRow, 1);
+    return int2((probeIdx % stride) * tileSize, (probeIdx / stride) * tileSize);
+}
+
+// ----------------------------------------------------------------------------
+// 2. Kernel 1: Update Octahedral Irradiance Atlas (8x8 interior per probe)
+// Dispatch: (totalProbes, 1, 1) with [numthreads(8, 8, 1)]
+// ----------------------------------------------------------------------------
+[numthreads(8, 8, 1)]
+void CSUpdateProbeIrradiance(uint3 groupId : SV_GroupID, uint3 localId : SV_GroupThreadID)
+{
+    int totalProbes = _ProbeCounts.x * _ProbeCounts.y * _ProbeCounts.z;
+    int probeIdx = (int)groupId.x;
+    if (probeIdx >= totalProbes || (int)localId.x >= _IrradianceInterior || (int)localId.y >= _IrradianceInterior)
+    {
+        return;
+    }
+
+    int tileSize = _IrradianceInterior + 2; // 10x10
+    int2 tileOrigin = ProbeAtlasTileOrigin(probeIdx, tileSize);
+    int2 pixelCoord = tileOrigin + int2(1, 1) + int2(localId.xy);
+
+    float2 octUv = ((float2(localId.xy) + 0.5) / float(_IrradianceInterior)) * 2.0 - 1.0;
+    float3 texelDir = OctDecode(octUv);
+
+    float3 result = 0.0;
+    float  weightSum = 0.0;
+    int    backfaceCount = 0;
+
+    int rayBase = probeIdx * _RaysPerProbe;
+    for (int r = 0; r < _RaysPerProbe; ++r)
+    {
+        DDGIRayHit hit = _RayHitBuffer[rayBase + r];
+        if (hit.distance < 0.0)
+        {
+            backfaceCount++;
+            continue; // Reject backface hits inside walls/floors
+        }
+
+        float weight = max(dot(texelDir, hit.direction), 0.0);
+        if (weight > 1e-4)
+        {
+            result += hit.radiance * weight;
+            weightSum += weight;
+        }
+    }
+
+    // If > 25% of rays hit backfaces, probe lies inside geometry -> skip update (pair with a ProbeState relocation pass)
+    if (float(backfaceCount) > float(_RaysPerProbe) * 0.25 || weightSum <= 1e-5)
+    {
+        return;
+    }
+
+    float3 newIrradiance = result / weightSum;
+    // Use max(..., 1e-6) before pow() to avoid HLSL exp2(y * log2(0)) NaN on zero radiance!
+    float3 encodedNew = pow(max(newIrradiance, 1e-6), 1.0 / _IrradianceGamma);
+    float3 encodedPrev = _ProbeIrradianceAtlas[pixelCoord].rgb;
+
+    // Fast reactivity boost when lighting shifts abruptly (e.g. door opens / flash explodes)
+    float maxDiff = max(abs(encodedNew.r - encodedPrev.r),
+                    max(abs(encodedNew.g - encodedPrev.g), abs(encodedNew.b - encodedPrev.b)));
+    float hyst = _Hysteresis;
+    if (maxDiff > 0.25) hyst = max(hyst - 0.15, 0.0);
+    if (maxDiff > 0.80) hyst = 0.0;
+
+    float3 blended = min(lerp(encodedNew, encodedPrev, hyst), 65000.0);
+    _ProbeIrradianceAtlas[pixelCoord] = float4(blended, 1.0);
+}
+
+// ----------------------------------------------------------------------------
+// 3. Kernel 2: Update Octahedral Chebyshev Distance Moments (16x16 interior)
+// Stores (meanDist, meanDist^2) for single-sample variance visibility test!
+// Dispatch: (totalProbes, 1, 1) with [numthreads(16, 16, 1)]
+// NOTE: For >256 rays/probe, batch-load `_RayHitBuffer` into `groupshared` LDS to cut global reads 256x.
+// ----------------------------------------------------------------------------
+[numthreads(16, 16, 1)]
+void CSUpdateProbeDistance(uint3 groupId : SV_GroupID, uint3 localId : SV_GroupThreadID)
+{
+    int totalProbes = _ProbeCounts.x * _ProbeCounts.y * _ProbeCounts.z;
+    int probeIdx = (int)groupId.x;
+    if (probeIdx >= totalProbes || (int)localId.x >= _DistanceInterior || (int)localId.y >= _DistanceInterior)
+    {
+        return;
+    }
+
+    int tileSize = _DistanceInterior + 2; // 18x18
+    int2 tileOrigin = ProbeAtlasTileOrigin(probeIdx, tileSize);
+    int2 pixelCoord = tileOrigin + int2(1, 1) + int2(localId.xy);
+
+    float2 octUv = ((float2(localId.xy) + 0.5) / float(_DistanceInterior)) * 2.0 - 1.0;
+    float3 texelDir = OctDecode(octUv);
+
+    float2 moments = 0.0;
+    float  weightSum = 0.0;
+
+    int rayBase = probeIdx * _RaysPerProbe;
+    for (int r = 0; r < _RaysPerProbe; ++r)
+    {
+        DDGIRayHit hit = _RayHitBuffer[rayBase + r];
+        // Backface hits clamp to short distance (0.2 * abs) to seal thin-wall light leaks!
+        float dist = (hit.distance < 0.0)
+            ? min(abs(hit.distance) * 0.2, _MaxProbeDistance)
+            : min(hit.distance, _MaxProbeDistance);
+
+        float cosDot = max(dot(texelDir, hit.direction), 0.0);
+        float weight = (cosDot > 1e-4) ? pow(cosDot, _DepthSharpness) : 0.0;
+        if (weight > 1e-5)
+        {
+            moments += float2(dist, dist * dist) * weight;
+            weightSum += weight;
+        }
+    }
+
+    if (weightSum <= 1e-5) return;
+
+    float2 newMoments = min(moments / weightSum, 65000.0);
+    float2 prevMoments = _ProbeDistanceAtlas[pixelCoord].rg;
+    _ProbeDistanceAtlas[pixelCoord] = lerp(newMoments, prevMoments, _Hysteresis);
+}
+
+// ----------------------------------------------------------------------------
+// 4. Kernel 3 & 4: Separate Single-UAV Octahedral 1-Texel Border Copies
+// Each kernel references ONLY its own RWTexture2D so DXC/SPIR-V reflection and
+// Unity RenderGraph resource validation never require binding an unrelated atlas!
+// ----------------------------------------------------------------------------
+[numthreads(64, 1, 1)]
+void CSCopyIrradianceBorders(uint3 tid : SV_DispatchThreadID)
+{
+    int totalProbes = _ProbeCounts.x * _ProbeCounts.y * _ProbeCounts.z;
+    int probeIdx = (int)tid.x;
+    if (probeIdx >= totalProbes) return;
+
+    int interior = _IrradianceInterior;
+    int tileSize = interior + 2;
+    int2 o = ProbeAtlasTileOrigin(probeIdx, tileSize);
+
+    for (int i = 0; i < interior; ++i)
+    {
+        int mirror = interior - 1 - i;
+        _ProbeIrradianceAtlas[o + int2(1 + i, 0)]            = _ProbeIrradianceAtlas[o + int2(1 + mirror, 1)];
+        _ProbeIrradianceAtlas[o + int2(1 + i, tileSize - 1)] = _ProbeIrradianceAtlas[o + int2(1 + mirror, interior)];
+        _ProbeIrradianceAtlas[o + int2(0, 1 + i)]            = _ProbeIrradianceAtlas[o + int2(1, 1 + mirror)];
+        _ProbeIrradianceAtlas[o + int2(tileSize - 1, 1 + i)] = _ProbeIrradianceAtlas[o + int2(interior, 1 + mirror)];
+    }
+
+    _ProbeIrradianceAtlas[o + int2(0, 0)]                       = _ProbeIrradianceAtlas[o + int2(interior, interior)];
+    _ProbeIrradianceAtlas[o + int2(tileSize - 1, 0)]            = _ProbeIrradianceAtlas[o + int2(1, interior)];
+    _ProbeIrradianceAtlas[o + int2(0, tileSize - 1)]            = _ProbeIrradianceAtlas[o + int2(interior, 1)];
+    _ProbeIrradianceAtlas[o + int2(tileSize - 1, tileSize - 1)] = _ProbeIrradianceAtlas[o + int2(1, 1)];
+}
+
+[numthreads(64, 1, 1)]
+void CSCopyDistanceBorders(uint3 tid : SV_DispatchThreadID)
+{
+    int totalProbes = _ProbeCounts.x * _ProbeCounts.y * _ProbeCounts.z;
+    int probeIdx = (int)tid.x;
+    if (probeIdx >= totalProbes) return;
+
+    int interior = _DistanceInterior;
+    int tileSize = interior + 2;
+    int2 o = ProbeAtlasTileOrigin(probeIdx, tileSize);
+
+    for (int i = 0; i < interior; ++i)
+    {
+        int mirror = interior - 1 - i;
+        _ProbeDistanceAtlas[o + int2(1 + i, 0)]            = _ProbeDistanceAtlas[o + int2(1 + mirror, 1)];
+        _ProbeDistanceAtlas[o + int2(1 + i, tileSize - 1)] = _ProbeDistanceAtlas[o + int2(1 + mirror, interior)];
+        _ProbeDistanceAtlas[o + int2(0, 1 + i)]            = _ProbeDistanceAtlas[o + int2(1, 1 + mirror)];
+        _ProbeDistanceAtlas[o + int2(tileSize - 1, 1 + i)] = _ProbeDistanceAtlas[o + int2(interior, 1 + mirror)];
+    }
+
+    _ProbeDistanceAtlas[o + int2(0, 0)]                       = _ProbeDistanceAtlas[o + int2(interior, interior)];
+    _ProbeDistanceAtlas[o + int2(tileSize - 1, 0)]            = _ProbeDistanceAtlas[o + int2(1, interior)];
+    _ProbeDistanceAtlas[o + int2(0, tileSize - 1)]            = _ProbeDistanceAtlas[o + int2(interior, 1)];
+    _ProbeDistanceAtlas[o + int2(tileSize - 1, tileSize - 1)] = _ProbeDistanceAtlas[o + int2(1, 1)];
+}
+
+// ============================================================================
+// 5. Runtime Fragment Shader Sampling Helper (Include in Forward/Deferred Lit)
+// Evaluates 8-probe trilinear cage with Chebyshev visibility & smooth backface wrap.
+// Returns diffuse irradiance divided by PI (E / PI -> multiply directly by albedo, NOT albedo / PI).
+// ============================================================================
+/*
+float3 SampleDDGIIrradiance(
+    float3 worldPos, float3 worldNormal, float3 viewDir,
+    Texture2D irrAtlas, Texture2D distAtlas, SamplerState samplerLinearClamp,
+    float2 irrAtlasInvSize, float2 distAtlasInvSize)
+{
+    // Combined Normal + View surface bias eliminates dark self-shadowing creases at grazing angles
+    float3 biasedPos = worldPos + (worldNormal * _NormalBias + viewDir * _ViewBias);
+
+    float3 rel = (biasedPos - _VolumeOrigin) / _ProbeSpacing;
+    int3 baseGrid = clamp(int3(floor(rel)), int3(0, 0, 0), _ProbeCounts - 2);
+    float3 alpha = saturate(rel - float3(baseGrid));
+
+    float3 sumIrr = 0.0;
+    float  sumWeight = 0.0;
+    float3 fallbackIrr = 0.0;
+    float  fallbackWeight = 0.0;
+
+    [unroll]
+    for (int i = 0; i < 8; ++i)
+    {
+        int3 offset = int3(i & 1, (i >> 1) & 1, (i >> 2) & 1);
+        int3 gridCoord = baseGrid + offset;
+        float3 probeWorldPos = _VolumeOrigin + float3(gridCoord) * _ProbeSpacing;
+
+        // 1. Visibility & backface weights FIRST (BEFORE trilinear so crushThreshold never crushes unoccluded center probes!)
+        float weight = 1.0;
+
+        float3 toProbe = probeWorldPos - worldPos;
+        float3 trueDirToProbe = toProbe * rsqrt(max(dot(toProbe, toProbe), 1e-8));
+        float wrap = (dot(trueDirToProbe, worldNormal) + 1.0) * 0.5;
+        weight *= (wrap * wrap) + 0.2;
+
+        // Chebyshev's Inequality Visibility Test (blocks light leaking through thin walls!)
+        float3 biasedToProbe = probeWorldPos - biasedPos;
+        float distToProbe = length(biasedToProbe);
+        float3 dirProbeToBiased = -biasedToProbe / max(distToProbe, 1e-5);
+
+        int probeIdx = FlattenProbeIndex(gridCoord);
+        int distTile = _DistanceInterior + 2;
+        float2 distOrigin = float2(ProbeAtlasTileOrigin(probeIdx, distTile));
+        float2 distOct = (OctEncode(dirProbeToBiased) * 0.5 + 0.5) * float(_DistanceInterior);
+        float2 distUv = (distOrigin + 1.0 + distOct) * distAtlasInvSize;
+        float2 moments = distAtlas.SampleLevel(samplerLinearClamp, distUv, 0).rg;
+
+        if (distToProbe > moments.x)
+        {
+            // NEVER use abs() here: negative FP16 rounding error must clamp up to minVariance (1e-4), not inflate variance!
+            float variance = max(moments.y - moments.x * moments.x, 1e-4);
+            float d = distToProbe - moments.x;
+            float chebyshev = variance / (variance + d * d);
+            chebyshev = max(chebyshev * chebyshev * chebyshev, 0.0);
+            weight *= chebyshev; // Allow occluded behind-wall probes to reach 0.0 cleanly (zero leak floor!)
+        }
+
+        // Crush tiny residual leak weights smoothly toward zero (applied strictly to visibility weight!)
+        const float crushThreshold = 0.2;
+        if (weight < crushThreshold)
+        {
+            weight *= (weight * weight) * (1.0 / (crushThreshold * crushThreshold));
+        }
+
+        // 2. Apply trilinear cage weight AFTER crushThreshold
+        float3 trilinear3 = lerp(1.0 - alpha, alpha, float3(offset));
+        float trilinear = max(trilinear3.x * trilinear3.y * trilinear3.z, 1e-4);
+        weight *= trilinear;
+
+        // Sample perceptually-encoded irradiance atlas along surface normal (guard > 1e-6 before pow!)
+        int irrTile = _IrradianceInterior + 2;
+        float2 irrOrigin = float2(ProbeAtlasTileOrigin(probeIdx, irrTile));
+        float2 irrOct = (OctEncode(worldNormal) * 0.5 + 0.5) * float(_IrradianceInterior);
+        float2 irrUv = (irrOrigin + 1.0 + irrOct) * irrAtlasInvSize;
+        float3 probeIrr = pow(max(irrAtlas.SampleLevel(samplerLinearClamp, irrUv, 0).rgb, 1e-6), _IrradianceGamma * 0.5);
+
+        sumIrr += probeIrr * weight;
+        sumWeight += weight;
+        fallbackIrr += probeIrr * trilinear;
+        fallbackWeight += trilinear;
+    }
+
+    float3 netIrr = (sumWeight > 1e-5) ? (sumIrr / sumWeight) : (fallbackIrr / max(fallbackWeight, 1e-5));
+    return netIrr * netIrr; // Complete gamma decode (returns E/PI -> multiply by albedo!)
+}
+*/

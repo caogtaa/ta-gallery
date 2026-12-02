@@ -160,7 +160,12 @@ function pickPrimaryFragmentShader(coreDir: string): string | null {
       f.includes('depth-water') ||
       f.includes('gerstner-ocean') ||
       f.includes('ripple-water') ||
-      f.includes('fluid-surface')
+      f.includes('fluid-surface') ||
+      f.includes('box-cubemap') ||
+      f.includes('sh-gi') ||
+      f.includes('splitsum-ibl') ||
+      f.includes('ssr-trace') ||
+      f.includes('ssgi-trace')
   );
   if (priority) return priority;
   const nonHelper = frags.find(

@@ -1,0 +1,107 @@
+id: gi-reflections/screen-space-gi
+title: 屏幕空间全局光照 (Half-Res SSGI + Contact AO)
+title_en: Half-Resolution Screen-Space Global Illumination with Bilateral
+  Denoising & Contact AO
+category: gi-reflections
+order: 5
+tags:
+  [
+    gi,
+    ssgi,
+    screen-space,
+    global-illumination,
+    color-bleeding,
+    contact-ao,
+    bilateral-denoise,
+    deferred
+  ]
+summary: 在半分辨率（0.5×）下沿余弦加权半球发射多条指数步长屏幕空间射线，实时捕获红蓝墙面漫反射溢色、公转橙色发光球局部辉光以及无缝统一的
+  Contact AO，再经深度/法线联合双边降噪与上采样无噪合成（并回退 L2 SH 兜底屏幕外区域）。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - mrt
+    - depth_texture
+    - color_buffer_half_float
+  precision:
+    ray_march_and_depth: highp
+    denoise_and_irradiance: mediump
+
+mobile:
+  suitability: conditional
+  tier_guidance: "仅建议 PC/主机与旗舰移动 GPU（骁龙 8 Gen 3 / Apple A17 Pro+）以半分辨率或四分之一分辨率运行（4
+    rays × 6 steps + 时域累积 TAA/SVGF）；中低端手游因全屏半球追踪开销与多趟双边降噪带宽极易掉帧，应降级至静态 Lightmap
+    + L2 SH 探针 + 廉价 GTAO/SSAO"
+  tbdr_notes: "需要全屏 MRT G-Buffer（仅直接光，避免二次反弹能量爆炸）与多张半分辨率 FP16 RT 往返降噪；在移动 TBDR
+    上属于典型带宽与随机纹理访问重负载，实战务必结合半/四分之一分辨率与时域重投影降噪"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 4
+  render_targets:
+    - name: GBuffer_MRT_DirectLit_Normal_Albedo_Depth
+      format: 3x RGBA16F + D32
+      scale: 1.0x
+      bytes_per_pixel: 28
+    - name: SSGI_Raw_HalfRes
+      format: RGBA16F (rgb=Irradiance, a=ContactAO)
+      scale: 0.5x
+      bytes_per_pixel: 8
+    - name: SSGI_Bilateral_PingPong_x2
+      format: 2x RGBA16F
+      scale: 0.5x
+      bytes_per_pixel: 16
+  texture_taps_per_pixel: "48 (半分辨率 6 rays × 8 steps，等效全分辨率约 12 次/像素 + 双边滤波 14 次)"
+  alu_level: high
+  bandwidth_level: high
+  memory_notes: "半分辨率 3 张 RGBA16F RT 仅占约 6 MB @ 1080p，但前置 MRT G-Buffer +
+    全屏深度重采样总带宽仍偏高；关闭双边上采样会导致物体边缘出现半分辨率溢色光晕。"
+
+tradeoffs:
+  gains: "零烘焙、完全动态实时响应发光物体移动（如公转橙球照亮白色底座与雕塑）、开关门与昼夜变化；同时免费输出与漫反射完全自洽的高精度近场 Contact
+    AO，消除浮空感"
+  sacrifices: "强视角依赖（View-Dependent）——当红墙或发光球转出相机视野时，屏幕空间溢色会瞬间消失，必须搭配 L2 SH
+    探针或世界空间 Radiance Cache 兜底；缺少时域累积时样本数受限，需强双边降噪平衡颗粒与涂抹感"
+  best_for: "PC/主机动态昼夜场景、开放世界近场局部溢色与接触阴影增强（Unity HDRP SSGI / UE5 Lumen Screen
+    Traces 底层基石）"
+  avoid_when: "中低端移动平台或固定烘焙光照足够胜任的封闭关卡（直接用 Lightmap + L2 SH 便宜 10 倍）"
+  fallback_to: gi-reflections/spherical-harmonics-gi
+  upgrade_to: gi-reflections/lumen-ddgi-rtgi
+
+porting_hazards:
+  - gi_ssgi_double_bounce_energy_explosion
+  - gi_ssgi_view_dependent_offscreen_fallback
+  - gi_ssr_unity_viewpos_z_and_proj_y_flip
+  - reversed_z_depth_reconstruction
+  - ssao_view_space_reconstruction_reversed_z
+  - double_gamma_encoding_in_urp
+
+demo:
+  mode: webgl2
+  scene: gi-gallery
+  entry: ./demo.ts
+  external_repos: []
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/ssgi-trace.frag.glsl
+    work_registers: 47
+    uniform_registers: 94
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.14
+      load_store: 0
+      texture: 0.25
+      varying: 0.25
+      bound: varying/texture
+    longest_path_cycles:
+      arithmetic: 6.75
+      load_store: 1
+      texture: 3.5
+      varying: 0.25
+      bound: arith_fma (dynamic-loop/iter)

@@ -176,6 +176,28 @@ const DEMO_LOADERS: Record<string, () => Promise<TechniqueFactory>> = {
     const mod = await import('@categories/water/eulerian-navier-stokes/demo');
     return mod.createEulerianNavierStokesRuntime;
   },
+
+  // Reflections & Global Illumination
+  'gi-reflections/box-projected-cubemap': async () => {
+    const mod = await import('@categories/gi-reflections/box-projected-cubemap/demo');
+    return mod.createBoxProjectedCubemapRuntime;
+  },
+  'gi-reflections/spherical-harmonics-gi': async () => {
+    const mod = await import('@categories/gi-reflections/spherical-harmonics-gi/demo');
+    return mod.createSphericalHarmonicsGiRuntime;
+  },
+  'gi-reflections/specular-ibl-splitsum': async () => {
+    const mod = await import('@categories/gi-reflections/specular-ibl-splitsum/demo');
+    return mod.createSpecularIblSplitsumRuntime;
+  },
+  'gi-reflections/screen-space-reflections': async () => {
+    const mod = await import('@categories/gi-reflections/screen-space-reflections/demo');
+    return mod.createScreenSpaceReflectionsRuntime;
+  },
+  'gi-reflections/screen-space-gi': async () => {
+    const mod = await import('@categories/gi-reflections/screen-space-gi/demo');
+    return mod.createScreenSpaceGiRuntime;
+  },
 };
 
 export function hasWebDemo(id: string): boolean {

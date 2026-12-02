@@ -1,0 +1,89 @@
+id: gi-reflections/box-projected-cubemap
+title: 盒投影视差校正 CubeMap (Box-Projected Cubemap)
+title_en: Local Box-Projected Parallax-Corrected Cubemap Reflection
+category: gi-reflections
+order: 1
+tags:
+  [
+    gi,
+    reflections,
+    cubemap,
+    box-projection,
+    parallax-corrected,
+    mobile,
+    gles2
+  ]
+summary: 基于 Sebastien Lagarde 视差校正公式，将世界空间反射射线与室内探针包围盒（AABB）求交并重新以探针中心归一化采样
+  CubeMap；零运行时额外 Pass 即可让大理石地板的红蓝墙面与拱门倒影精准贴地。
+
+backend:
+  min_api: GLES2
+  webgl_support: webgl2
+  required_features:
+    - cube_map_texture
+    - texture_lod
+  precision:
+    world_pos_and_aabb: highp
+    env_shading: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "手游室内大厅、博物馆、车库与水洼反射的性价比之王（Unity Reflection Probe 开启 Box
+    Projection / UE5 Box Reflection Capture）：运行期零额外 Pass、零 RT 带宽，仅凭 8 条 ALU
+    射线-包围盒求交指令与 1 次 samplerCube 采样即可获得令人信服的贴地倒影"
+  tbdr_notes: "完全无离屏渲染与全屏抓屏，对移动 TBDR 架构零带宽冲击；128²×6 带 Mip 的 ASTC 压缩 CubeMap 仅占
+    ~128 KB 显存且高度命中纹理缓存"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "1 (1× Mipmap CubeMap 采样; 地板额外 +1 粗糙度贴图)"
+  alu_level: very_low
+  bandwidth_level: very_low
+  memory_notes: "每颗 128²×6 带 Mip 探针压缩后仅约 128 KB，多房间可做双探针权重平滑混合（Unity Reflection
+    Probe Blending）。"
+
+tradeoffs:
+  gains: "零运行时额外 Pass 与零 RT 带宽；彻底解决传统无限远 CubeMap 在室内地板上“倒影漂浮错位、不贴墙脚”的致命穿帮；支持全方向
+    360° 反射无屏幕空间视野盲区"
+  sacrifices: "基于静态预烘焙探针，无法反射实时移动的角色、发光球与开关门变化（除非高成本周期重烘）；非矩形异形房间或存在大量室内遮挡柱时会出现视差变形与轻微穿透"
+  best_for: "中低端手游室内抛光地面、建筑玻璃幕墙、与 SSR 搭配作为屏幕边缘/背面兜底反射源"
+  avoid_when: "要求精准倒映实时移动主角与动态技能特效的镜面地板（请升级至 Hi-Z SSR 或平面反射）"
+  fallback_to: null
+  upgrade_to: gi-reflections/specular-ibl-splitsum
+
+porting_hazards:
+  - gi_box_projection_zero_div_nan
+  - gi_cubemap_roughness_mip_curve
+  - gi_cubemap_hdr_decode_rgbm_vs_fp16
+  - double_gamma_encoding_in_urp
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: gi-gallery
+  entry: ./demo.ts
+  external_repos: []
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/box-cubemap.frag.glsl
+    work_registers: 32
+    uniform_registers: 60
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 1.21
+      load_store: 0
+      texture: 0.25
+      varying: 0.75
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 2.55
+      load_store: 0
+      texture: 0.5
+      varying: 0.75
+      bound: arith_fma

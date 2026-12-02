@@ -71,6 +71,12 @@ const CATEGORY_QUICK_COMPARES: Record<string, Array<{ label: string; leftId: str
     { label: '交互流体：浅水波 PDE 涟漪 vs 欧拉 Navier-Stokes', leftId: 'water/shallow-water-ripples', rightId: 'water/eulerian-navier-stokes', accent: 'cyan' },
     { label: '动态水面：Gerstner 物理海浪 vs 浅水波涟漪', leftId: 'water/gerstner-planar-ocean', rightId: 'water/shallow-water-ripples', accent: 'indigo' },
   ],
+  'gi-reflections': [
+    { label: '反射跃升：盒投影 CubeMap vs Split-Sum 多散射 IBL', leftId: 'gi-reflections/box-projected-cubemap', rightId: 'gi-reflections/specular-ibl-splitsum', accent: 'cyan' },
+    { label: '动静反射：盒投影 CubeMap vs Hi-Z 屏幕空间反射', leftId: 'gi-reflections/box-projected-cubemap', rightId: 'gi-reflections/screen-space-reflections', accent: 'indigo' },
+    { label: '间接漫反射：L2 球谐探针 vs 半分辨率 SSGI 溢色', leftId: 'gi-reflections/spherical-harmonics-gi', rightId: 'gi-reflections/screen-space-gi', accent: 'cyan' },
+    { label: '屏幕空间双雄：Hi-Z SSR vs Half-Res SSGI', leftId: 'gi-reflections/screen-space-reflections', rightId: 'gi-reflections/screen-space-gi', accent: 'indigo' },
+  ],
 };
 
 const CPU_SERIES_COLORS = ['#f43f5e', '#22d3ee', '#34d399', '#f59e0b', '#a78bfa'];

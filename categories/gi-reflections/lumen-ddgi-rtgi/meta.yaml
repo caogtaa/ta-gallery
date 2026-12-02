@@ -1,0 +1,90 @@
+id: gi-reflections/lumen-ddgi-rtgi
+title: 硬件光追与体素/探针动态 GI (DDGI / UE5 Lumen / Unity APV)
+title_en: Hardware Ray-Traced & Probe-Based Dynamic GI (NVIDIA DDGI / UE5 Lumen / Unity APV)
+category: gi-reflections
+order: 6
+tags:
+  [
+    gi,
+    ddgi,
+    lumen,
+    raytracing,
+    rtgi,
+    apv,
+    octahedral-probes,
+    chebyshev,
+    compute-shader,
+    pc-console
+  ]
+summary: 次世代全动态全局光照与反射架构参考：深度对比 NVIDIA DDGI（八面体辐照度图集 + 切比雪夫方差可见性抗漏光）、UE5 Lumen（Screen Trace + Mesh/Global SDF + Surface Cache + Radiance Cache）与 Unity 6 APV / HDRP RTGI，附生产级 HLSL DDGI Compute 更新与切比雪夫采样参考代码。
+
+backend:
+  min_api: WebGPU_Vulkan_Metal
+  webgl_support: none
+  required_features:
+    - compute_shader
+    - hardware_raytracing_or_sdf
+    - storage_texture_rw
+  precision:
+    ray_tracing_and_chebyshev: highp
+    irradiance_atlas: mediump
+
+mobile:
+  suitability: avoid
+  tier_guidance: "完整硬件光追 RTGI 与 UE5 Lumen 属于 PC/主机与仅少数支持硬件光追（VK_KHR_ray_query / Metal RT）的旗舰移动芯片（骁龙 8 Gen 2+/天玑 9200+/Apple A17 Pro+）的 30fps 选项；绝大多数手游应采用“离线烘焙 APV/LightProbe + 盒投影 CubeMap + 局部 SSAO”，或仅在室内小场景部署稀疏低频 SDF-DDGI（每帧分摊更新 1/8 探针）"
+  tbdr_notes: "BVH 光线追踪与 3D 探针图集 Compute 更新需要非一致性内存随机访存与大尺寸全局结构存储，完全超出移动 TBDR 局部 Tile 缓存范畴；但 DDGI 将追踪分摊到 3D 探针网格后，屏幕端着色仅需读取 8 颗探针的 16 次双线性采样，比逐像素光追节省 1~2 个数量级带宽"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 5
+  render_targets:
+    - name: DDGI_RayHit_Buffer
+      format: StructuredBuffer (32 B/ray)
+      scale: 256 rays/probe
+      bytes_per_pixel: 32
+    - name: DDGI_Octahedral_Irradiance_Atlas
+      format: R11G11B10F / RGBA16F (10x10/probe)
+      scale: ProbeGrid 16x8x16
+      bytes_per_pixel: 4
+    - name: DDGI_Octahedral_Distance_Moments
+      format: R16G16_SFloat (18x18/probe)
+      scale: ProbeGrid 16x8x16
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: "16 (8 颗邻近探针 × [辐照度 + 切比雪夫深度矩])"
+  alu_level: high
+  bandwidth_level: high
+  memory_notes: "单个 16×8×16（2048 探针）DDGI 级联的八面体辐照度与距离图集仅占约 4.5 MB，远低于传统体素锥追踪（VXGI）；UE5 Lumen 的 Surface Cache Mesh Cards 与 Radiance Cache 则常占 80–200 MB 显存。"
+
+tradeoffs:
+  gains: "彻底消除屏幕空间（SSR/SSGI）的视角盲区与离线 Lightmap 烘焙等待时间；支持全场景动态昼夜、可破坏墙体、无限次多反弹漫反射（通过上一帧探针反馈）以及抗薄墙漏光（切比雪夫可见性检验 + 探针自动重定位）"
+  sacrifices: "需要 Compute Shader 与硬件光追（DXR/Vulkan Ray Query/Metal RT）或全局 SDF 场表示，WebGL2 无法运行；DDGI 高频细节受探针间距限制，近场小物体仍需结合 Screen Trace 或 Contact AO 补齐"
+  best_for: "PC/主机 3A 动态开放世界、可破坏室内建筑、需要实时迭代灯光美术的次世代管线"
+  avoid_when: "面向中低端移动设备的商业手游或 WebGL2 跨端项目（请回退至 L2 SH 探针 + Split-Sum IBL）"
+  fallback_to: gi-reflections/screen-space-gi
+  upgrade_to: null
+
+porting_hazards:
+  - gi_ddgi_chebyshev_variance_bias
+  - gi_ddgi_octahedral_border_texel_copy
+  - gi_ddgi_normal_view_bias_self_shadow
+  - gi_sh_thin_wall_light_leaking
+
+demo:
+  mode: external-only
+  scene: gi-gallery
+  entry: null
+  preview_note: "需要 Compute Shader、BVH 硬件光线追踪（DXR / Vulkan Ray Query / Metal RT）或全局 SDF Surface Cache，超出 WebGL2 能力边界；本目录提供完整生产级 HLSL DDGI 八面体探针更新与切比雪夫抗漏光采样 Compute Shader 源码及架构选型对比。"
+  external_repos:
+    - engine: DirectX 12 / Vulkan (NVIDIA)
+      title: NVIDIA RTXGI SDK — Dynamic Diffuse Global Illumination (DDGI)
+      url: https://github.com/NVIDIAGameWorks/RTXGI
+      notes: "Majercik et al. 官方案例源码：完整实现八面体辐照度/切比雪夫距离图集更新、1px 边界镜像拷贝、探针分类与防穿墙重定位。"
+    - engine: Unreal Engine 5
+      title: Unreal Engine 5 Lumen — Global Illumination and Reflections Docs
+      url: https://dev.epicgames.com/documentation/en-us/unreal-engine/lumen-global-illumination-and-reflections-in-unreal-engine
+      notes: "多层混合追踪架构标杆：Screen Traces (近场) → Mesh/Global SDF 或 Hardware RT (中远场) → Surface Cache Mesh Cards + Radiance Cache。"
+    - engine: Unity 6 (URP / HDRP)
+      title: Unity Adaptive Probe Volumes (APV) & HDRP Ray-Traced GI
+      url: https://docs.unity3d.com/Manual/urp/probevolumes.html
+      notes: "Unity 6 URP 正式落地的自适应探针体积（APV）支持砖块流式加载、虚拟偏移防漏光与昼夜场景切换混合；HDRP 提供原生 DXR/SSGI 管线。"

@@ -1,0 +1,104 @@
+id: gi-reflections/screen-space-reflections
+title: 屏幕空间反射 (Hi-Z SSR + Cubemap Fallback)
+title_en: Hierarchical-Z Screen-Space Reflections with Box-Projected Cubemap Fallback
+category: gi-reflections
+order: 4
+tags:
+  [
+    gi,
+    reflections,
+    ssr,
+    hi-z,
+    raymarching,
+    screen-space,
+    dynamic-reflections,
+    deferred
+  ]
+summary: 基于 WebGL2 MRT 几何缓冲与 5 级保守 Min-Z 线性深度金字塔实现 Hi-Z
+  跳步屏幕空间反射，无缝倒映实时公转的发光橙球与旋转雕塑；内置 Hi-Z vs Linear 步进热力图对比、4 步二分亚像素精修与盒投影 CubeMap
+  边缘兜底。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - mrt
+    - depth_texture
+    - color_buffer_half_float
+  precision:
+    ray_origin_and_depth: highp
+    roughness_blur_and_color: mediump
+
+mobile:
+  suitability: conditional
+  tier_guidance: "仅推荐 PC/主机及旗舰移动 SoC（骁龙 8 Gen 2+/天玑 9200+/Apple
+    A16+）在半分辨率（0.5×）下启用并限制最大步数 ≤ 24；中低端手游因全屏深度随机访存（Texture Cache Thrashing）与多级
+    RT 带宽开销极易掉帧，应降级至盒投影 CubeMap 或局部平面反射"
+  tbdr_notes: "需要先写出 MRT G-Buffer（颜色+法线+深度）再执行 Hi-Z 降采样与全屏光线追踪，必然打破 TBDR On-Chip
+    Tile 流水线产生主存往返；且发散的反射射线导致纹理缓存命中率骤降（建议半分辨率追踪 + 双边上采样 + TAA 时域降噪）"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 6
+  render_targets:
+    - name: GBuffer_MRT_Lit_Normal_Albedo_Depth
+      format: 3x RGBA16F + D32
+      scale: 1.0x
+      bytes_per_pixel: 28
+    - name: HiZ_MinDepth_Pyramid_5Levels
+      format: R16F (linear positive view depth)
+      scale: 0.5x (512x256 -> 32x16)
+      bytes_per_pixel: 2
+  texture_taps_per_pixel: "12-40 (Hi-Z 跳步平均 12-22 次 vs Linear 36+ 次; 粗糙模糊 +4 次)"
+  alu_level: high
+  bandwidth_level: high
+  memory_notes: "需常驻场景光照色、视图法线+粗糙度、深度纹理及 5 级 Hi-Z 金字塔（约 15-28 MB @
+    1080p；移动端实战务必降至半分辨率执行追踪以削减 75% 算力与带宽）。"
+
+tradeoffs:
+  gains: "完美反射所有屏幕内动态物体（移动发光球、旋转雕塑、角色与技能特效），且零额外几何场景重绘（不像 Planar Reflection
+    需要多画一遍场景）；与地面接触点倒影精准严丝合缝"
+  sacrifices: "只能反射当前相机屏幕缓冲内可见且朝向相机的表面——物体背面、屏幕外侧及视线遮挡区域必然丢失并回退至静态
+    CubeMap；深度随机采样与分支发散对移动 GPU 压力大；物体厚度判定需精细调优以防拉丝伪影"
+  best_for: "PC/主机及高端手游的潮湿大理石大厅、雨夜柏油马路、科幻金属走廊等动态反射高光卖点场景"
+  avoid_when: "中低端移动机型、需要精准镜面反射主角正脸/背后全貌的镜子（应改用 Planar Reflection 或 RT Reflection）"
+  fallback_to: gi-reflections/box-projected-cubemap
+  upgrade_to: gi-reflections/lumen-ddgi-rtgi
+
+porting_hazards:
+  - gi_ssr_reversed_z_hiz_max_vs_min
+  - gi_ssr_unity_viewpos_z_and_proj_y_flip
+  - gi_ssr_thickness_and_edge_fade
+  - gi_ssr_random_tex_cache_thrash
+  - gi_box_projection_zero_div_nan
+  - reversed_z_depth_reconstruction
+  - ssao_view_space_reconstruction_reversed_z
+  - double_gamma_encoding_in_urp
+
+demo:
+  mode: webgl2
+  scene: gi-gallery
+  entry: ./demo.ts
+  external_repos: []
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/ssr-trace.frag.glsl
+    work_registers: 64
+    uniform_registers: 128
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.56
+      load_store: 0
+      texture: 0.5
+      varying: 0.25
+      bound: arith_sfu
+    longest_path_cycles:
+      arithmetic: 6.69
+      load_store: 1
+      texture: 6.75
+      varying: 0.25
+      bound: texture (dynamic-loop/iter)
