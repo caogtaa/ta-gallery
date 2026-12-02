@@ -375,6 +375,93 @@ float  viewZ    = LinearEyeDepth(rawDepth, _ZBufferParams);
 
 ---
 
+### 模式 H：导航寻路与集群避障移植指南（Unity C# Burst / IJobParallelFor / NavMeshQuery 零 GC 落地规范）
+
+对于 `categories/navigation/*` 这类 **CPU 计算密集型**技术条目，`core/*.ts`（及 `core/*.cs.txt`）已经采用扁平 SoA（Structure-of-Arrays）零分配架构，向 Unity C# 移植时**严禁退化为 `MonoBehaviour + List<T>` 指针追踪模式**，须遵循以下 5 条工业落地规范：
+
+#### H1. 类型与容器映射（TypeScript TypedArray → Unity Burst `NativeArray`）
+| TA Gallery `core/*.ts` | Unity C# Burst / Job 等价结构 | 零 GC / 性能红线 |
+| :--- | :--- | :--- |
+| `Float32Array` (`posX/posZ`) | `NativeArray<float2>` (`Unity.Mathematics`) | `Allocator.Persistent` 预分配；`OnDestroy` 先 `Complete()` 再 `Dispose()` |
+| `Uint8Array` (`costGrid`) | `NativeArray<byte>` | 静态代价图只读加 `[ReadOnly]`，允许全部 Worker 无锁共享 |
+| `Int32Array` (`cellHead/agentNext`) | `NativeArray<int>` | 单线程 `BuildSpatialHashJob` O(N) 按代理 ID 升序构建，确保确定性 |
+| `scratch` 局部数组（ORCA 24 线 / Context 16 槽） | `stackalloc OrcaLine2D[24]`（须在 `.asmdef` 开启 `"allowUnsafeCode": true`）或安全的 `FixedList512Bytes<OrcaLine2D>` | 驻留每线程 CPU 栈 + L1 缓存，**0 B GC、零跨线程争用** |
+| `Math.hypot` / `Math.min` | `math.length` / `math.min` | 必须使用 `Unity.Mathematics.math`，触发原生 AOT / NEON 优化 |
+
+#### H2. 坐标系左右手陷阱（Simple Stupid Funnel & ORCA 半平面）
+- **ORCA / RVO2（2D XZ 平面）**：`det(a, b) = a.x * b.y - a.y * b.x` 在二维 `(x, z)` 平面内完全自洽（只要 `relPos`、`vel`、`dir` 均采用 `float2(worldPos.x, worldPos.z)` 且静态法线外指步行区），可直接复用 [burst-orca-job.cs.txt](../categories/navigation/ecs-burst-detour-crowd/core/burst-orca-job.cs.txt) 中的符号约定。
+- **NavMesh Funnel（`nav_funnel_winding_handedness_flip`）**：Unity 左手 Y-Up 与 Three.js 右手 Y-Up 的 `Cross(Forward, Up)` 朝向相反！从 Unity `NavMeshQuery.GetPortalPoints` 读取 Portal 左右端点后，务必用单 L 型拐角单元测试确认 `triArea2(Apex, Left, Right)` 的正负号与本库 `navmesh-funnel.ts` 一致（若左右颠倒，直接交换 `pLeft/pRight` 即可）。
+
+#### H3. 四大经典算法的 Unity 落地方案对照
+1. **Grid A* / JPS（`navigation/grid-astar-jps`）**：
+   - 将 `GridPathfinder` 转为 `[BurstCompile] struct GridAStarJob : IJob`；若并发处理多条请求，使用 `IJobParallelFor` 时必须给共享草稿区加 **`[NativeDisableParallelForRestriction]`** 并按 **`JobsUtility.ThreadIndexCount * gridSize`**（非 `ProcessorCount`）为每个 `[NativeSetThreadIndex]` 分配独立切片，严禁跨线程共享同一块 `gScore/openStamp`！
+   - 保持 `uint searchStamp++` 的 O(1) 清零策略与防斜向切角检查；对大数量请求务必通过固定容量环形队列做**分帧预算（Time-Slicing，每帧 4~12 次）**。
+2. **NavMesh + Funnel（`navigation/navmesh-funnel`）**：
+   - 优先对接 Unity 官方 `UnityEngine.Experimental.AI.NavMeshQuery`：由于 `NavMeshQuery` 是带内部节点池的 `[NativeContainer]`，**禁止在 `IJobParallelFor` 共享或嵌套进 `NativeArray<NavMeshQuery>`**——正确做法是分批调度 $K$ 个独立 `IJob`（每个持有 1 个 `NavMeshQuery`，配合 `GetPortalPoints` + 自实现 SSFA 漏斗拉直，注意 `PathUtils.FindStraightPath` 并非内置 API），合并 `JobHandle` 后在主线程调用 `NavMeshWorld.GetDefaultWorld().AddDependency(handle)`；
+   - 或直接导入自研轻量凸多边形数组（适合 2.5D 帧同步、完全脱离 Unity NavMesh 非确定性；多边形定位需用 `triArea2 >= 0` + BVH 加速）。
+3. **Flow Field 流场（`navigation/flow-field-crowd`）**：
+   - **两阶段 Job 链**：`BuildFlowFieldJob (IJob)` 仅在目标格或动态障碍变动时调度（严格 4 邻域环形队列防对角穿墙）→ `FlowFieldMoveAndSeparateJob (IJobParallelFor)` 全核并行执行双线性查表 + 空间哈希分离；
+   - 按目标格哈希建 LRU 缓存（上限 8~16 张），避免多独立目标场景退化。
+4. **Context Steering & ORCA（`context-steering-boids` / `orca-rvo2-avoidance`）**：
+   - 严格双缓冲流水线：`BuildSpatialHashJob (IJob)` → `SolveAvoidanceParallelJob (IJobParallelFor，只读旧位置速度)` → `IntegrateAndClampJob (IJobParallelFor，固定 FixedDt 写回新位置并提交 `TransformAccessArray` 或 `Graphics.RenderMeshInstanced` 矩阵)`；
+   - **Burst `FloatMode` 严禁踩坑**：含 `math.isfinite` 防护的 ORCA Job 必须用 **`FloatMode.Default`**（帧同步用 `FloatMode.Deterministic`），**严禁使用 `FloatMode.Fast`**——`-ffast-math` 会把 `math.isfinite` 常量折叠为 `true` 从而剥离 NaN 保护！
+   - 移动端 500+ 单位将 `MaxNeighbors` 封顶为 `8~10`，动态格半径 `cellRad = max(1, ceil(NeighborDist * InvCellSize))`，墙体推离速度严格钳制 `< MaxSpeed` 并完整保留 `LinearProgram3`（含 `lockedObst = beginLine < numObstLines ? 0 : numObstLines` 尖角回退）。
+
+#### H4. CPU 导航移植专项自检（CPU 导航条目替代下方 Shader 项 1–7，与第 8 项合并执行）
+- [ ] **热路径零 GC**：在 Unity Profiler Deep Profile / Allocation Callstack 下验证 `Update`/`FixedUpdate` 全程 **`GC.Alloc == 0 B`**（返回值如 `NavMeshQueryResult` 为 `struct`）。
+- [ ] **空间哈希覆盖半径**：确认 `cellRad = max(1, ceil(queryRadius / cellSize))`，且最佳配置 `cellSize >= max(2 * agentRadius, queryRadius)` 以命中 3×3 快路径。
+- [ ] **Burst 编译安全**：若用 `stackalloc` 已开启 `.asmdef` `allowUnsafeCode`（或改用 `FixedList512Bytes`）；含 `math.isfinite` 防护的 Job 未启用 `FloatMode.Fast`；`NavMeshQuery` 未在 `IJobParallelFor` 共享。
+- [ ] **原生容器生命周期**：所有 `NativeArray` / `NavMeshQuery` 均在 `OnDestroy` 先 `Complete()` 后 `Dispose()`。
+- [ ] **固定步长与墙体边界兜底**：避障与位置积分在 `FixedUpdate` 执行，静态墙体推离速度 `< MaxSpeed`、中心入墙有最近边面弹出，ORCA 完整包含 `LinearProgram3` 与 `math.isfinite` 保护。
+
+---
+
+### 模式 I：水体渲染与实时流体模拟移植指南（URP 14 & Unity 6 RenderGraph）
+
+水体与流体在 Unity URP 中跨越**前向透明着色**、**抓屏深度/折射（CopyColor/CopyDepth）**、**镜像平面反射相机**、**跨帧持久化 Ping-Pong PDE/流体仿真**与 **Compute FFT 海面**五类管线形态，移植时须严格遵守以下规范：
+
+> **法线贴图与 VTF 通用红线**：Unity 压缩法线贴图（`BC5 / DXT5nm / ASTCnm`）必须使用 **`UnpackNormalScale(SAMPLE_TEXTURE2D(...), scale)`**，严禁照抄 GLSL 的 `tex.xyz * 2.0 - 1.0`；顶点着色器读取高度场/位移图（VTF）必须使用 **`SAMPLE_TEXTURE2D_LOD(tex, sampler_LinearClamp, uv, 0)`**；且所有演示源码中内联的海湾 SDF 障碍/岸深函数，在真实项目中应替换为烘焙地形高度图或顶视正交障碍 Mask RT。
+
+#### I1. 移动端零 RT 水体 vs 深度折射焦散水体（`mobile-fresnel-water` & `depth-refraction-caustics`）
+- **零 RT 基线**：使用 `Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent" "RenderType"="Transparent" }`、`Blend SrcAlpha OneMinusSrcAlpha`、`ZWrite Off`；切线法线转世界 `XZ` 水面使用 `half3(nTS.x, max(0.15h, nTS.z), nTS.y)`；高光指数 `pow(NoH, 280)` 在移动端须保持 `float`（或用 URP `BRDF.hlsl` 的 `cross(N, H)` Lagrange GGX 防 FP16 色带）；严禁保留 GLSL 末尾的 `pow(col, 1/2.2)`。
+- **深度折射与全平台 Reversed-Z / GLES3 铁律**：
+  1. 在 URP Asset 开启 `Depth Texture` 与 `Opaque Texture`（移动端将 `Opaque Downsampling` 设为 **`2x Bilinear`** 省 75% 带宽）；水体 Shader 包含 `DeclareDepthTexture.hlsl` 与 `DeclareOpaqueTexture.hlsl`，使用 **`SampleSceneColor(uv)`**（兼容 XR 与动态分辨率）且设 `Blend Off`（由 `edgeBlend` 在片元内混回水底色，避免与 `_CameraOpaqueTexture` 双重混合）；
+  2. 屏幕 UV 与水面线性深度强制调用：`float2 screenUv = GetNormalizedScreenSpaceUV(IN.positionHCS);`、`float surfaceEyeZ = LinearEyeDepth(IN.positionHCS.z, _ZBufferParams);`（避免把 `SV_POSITION.w` 误当作 `ComputeScreenPos.w`！）；
+  3. **视图空间折射 + 防前景漏色校验**：将水法线转视图空间 `TransformWorldToViewDir(N, true)` 并按 `1 / max(surfaceEyeZ, 2.5)` 缩放偏移 `refrUv`；二次采样 `refrEyeZ = LinearEyeDepth(SampleSceneDepth(refrUv), _ZBufferParams)`，若 `refrEyeZ - surfaceEyeZ < 0.05`（留 5 cm 缓冲抵消 `2x Bilinear` 边缘渗透）或击中天空则立即回退 `screenUv`；
+  4. **水下焦散世界坐标重建（兼容 Android GLES3 `!UNITY_REVERSED_Z`）**：
+     ```hlsl
+     #if defined(UNITY_REVERSED_Z)
+         bool isSky = (finalRawDepth <= 1e-5);
+         float deviceDepth = finalRawDepth;
+     #else
+         bool isSky = (finalRawDepth >= 0.99995);
+         float deviceDepth = lerp(UNITY_NEAR_CLIP_VALUE, 1.0, finalRawDepth);
+     #endif
+     ```
+     仅在 `!isSky && waterDepth < 14.0` 时调用 `ComputeWorldSpacePosition(finalRefrUv, deviceDepth, UNITY_MATRIX_I_VP)`，并按 `(bedWorldPos.y - vWorldPos.y)` 沿日光投影；Beer-Lambert 混合严格使用单次透射率 `lerp(deepScatter, underCol, transmittance)`。
+
+#### I2. Gerstner 海浪与斜近平面镜反射（`gerstner-planar-ocean`）
+- **Gerstner 陡度护栏**：将 `uSteepness * ampScale` 全局封顶确保所有波陡度总和 $\sum Q_i \le 0.85$；顶点法线 `cross(binormal, tangent)` 在片元插值后需先 `normalize(vWaveNormal)` 再叠加微法线。
+- **Unity 6 / URP 14 平面反射正确触发路径**：
+  1. 在 `RenderPipelineManager.beginCameraRendering` 中（加防重入锁与 `camera.cameraType != CameraType.Reflection` 判断）调用 **`UniversalRenderPipeline.SubmitRenderRequest`**（Unity 6，切勿调用已移除的 `RenderSingleCamera` 或在 `RecordRenderGraph` 内套娃渲染相机）；
+  2. **仅关闭反射相机阴影**：通过 `reflectCam.GetUniversalAdditionalCameraData().renderShadows = false` 关闭（**严禁**修改全局 `QualitySettings.shadows` 或 `urpAsset.shadowDistance` 破坏主相机阴影！），`cullingMask` 剔除水体/草海/粒子，RT 设为 `0.5×` 且关 MSAA；
+  3. **镜像矩阵背面剔除与斜近平面**：若采用镜像视图矩阵（$\det = -1$），反射渲染前后必须成对设 `GL.invertCulling = true / false`；斜近平面必须调 `reflectCam.CalculateObliqueMatrix(clipPlaneCamSpace)`（可带 `clipPlaneOffset ≈ -0.05` 消波谷漏缝）；
+  4. **相机偏航无关反射 UV**：在世界空间对水面点做扰动 `(posWS.x + N.x * k, waterY, posWS.z + N.z * k)` 后乘以 CPU `reflectVP`（或结合 `ComputeScreenPos(mul(gpuReflectVP, wp))` 自动适配 `UNITY_UV_STARTS_AT_TOP`）。
+
+#### I3. 跨帧持久化 Ping-Pong 浅水波 PDE & 欧拉流体（`shallow-water-ripples` & `eulerian-navier-stokes`）
+- **半浮点格式与移动端检测**：主缓冲使用 `GraphicsFormat.R16G16B16A16_SFloat`（Android GLES3 启动时经 `SystemInfo.IsFormatSupported(fmt, GraphicsFormatUsage.Render)` 校验；若浅水波拆为 `R16G16_SFloat`，须把障碍掩码拆至独立 `R8` 静态图；Navier-Stokes 压力场推荐单通道 `R16_SFloat` 省 75% Jacobi 带宽）。
+- **步进节流差异**：浅水波 PDE 受 CFL 红线约束（`c2 <= 0.42`），用 60 Hz 固定子步累加器（每帧最多 3 步）；**欧拉 Navier-Stokes 采用无条件稳定的半拉格朗日平流，每帧严禁超过 1 步**（否则 3 子步 × 19 Pass = 57 Pass 引发掉帧死亡螺旋！），移动端可 30 Hz 隔帧步进。
+- **Unity 6 RenderGraph 跨帧持久化与多轮 Jacobi 绑定**：
+  - 复用模式 G2 的 5 项硬规则：外部持久化双 `RTHandle`（`Dispose()` 释放）+ `renderGraph.ImportTexture` + `AllowPassCulling(false)` + `GetFullScreenTriangleTexCoord` 防 60 Hz 上下翻转 + `CameraType.Game && CameraRenderType.Base` 防多相机加速；
+  - **Jacobi 16 轮循环严禁 `material.SetTexture`**：RenderGraph 为延迟录制，循环中直接改材质纹理会导致全部 16 轮指向最后一张图！必须在每个 `AddRasterRenderPass` 的 `passData` 中记录当前 `src/dst` 句柄并在 `SetRenderFunc` 内通过 `ctx.renderGraphPool.GetTempMaterialPropertyBlock()`（或 `cmd.SetGlobalTexture`）绑定，同时维护奇偶轮次 Ping-Pong 索引；
+  - 有限差分采样边界钳制在 `[0.5 * texel, 1 - 0.5 * texel]`（建议 `sampler_PointClamp`），Navier-Stokes 压力场外缘开放边界钉死 **Dirichlet `p = 0.0`** 防止热启动 FP16 压力直流漂移，表面法线差分同样施加固体 Neumann 保护消除柱体边缘光晕。
+
+#### I4. Compute Shader FFT 海洋与 SPH 粒子流体（`fft-ocean-sph-fluid`）
+- **Unity 6 RenderGraph Compute 编排**：使用 `AddComputePass` 依次编排 `CSUpdateSpectrum` → `Horizontal/Vertical Stockham IFFT (groupshared LDS)` → `CSAssembleDisplacement`，通过 `builder.UseTexture(..., AccessFlags.ReadWrite)` 自动插入 UAV→SRV 内存屏障；
+- **Tessendorf 符号与双实场打包**：参考 `core/fft-ocean-spectrum.compute.hlsl.txt`，在标准 $e^{+i\mathbf{k}\cdot\mathbf{x}}$ IDFT 下保持 `chop = +i*(k/|k|)*hkt`、`dDx_dx = -hkt * kx^2/|k|` 与完整非对角项 `jxz`（保证 45° 风向白沫旋转不变性），每 2 个实场打包进 1 个复数 `float2` 令 IFFT 次数减半，输出未归一化线性斜率 `(sx, sz)` 供 3 个互质级联（`11m / 47m / 250m`）在片元线性相加后统一归一化，并显式清零 DC/Nyquist 频点。
+
+---
+
 ## 5. Agent 输出前必检 Checklist（8 项硬验收）
 
 每次完成向 Unity URP 的代码翻译后，必须逐项自查并在回复中简要确认：

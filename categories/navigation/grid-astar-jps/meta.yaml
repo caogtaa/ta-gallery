@@ -1,0 +1,103 @@
+id: navigation/grid-astar-jps
+title: 网格 A* 与 JPS 跳点寻路 (Grid A* & JPS)
+title_en: Zero-GC Flat Grid A*, Jump Point Search & LOS Smoothing
+category: navigation
+order: 1
+tags: [ navigation, pathfinding, astar, jps, grid, cpu, zero-gc, typed-array ]
+summary: 基于扁平 TypedArray + 时间戳零清零机制的 64×64 网格 A* 与 JPS（Jump Point Search）跳点寻路，支持
+  8 邻域防切角、地形加权代价（泥潭绕行）与视线拉直平滑，用于衡量经典逐人寻路的 CPU 成本基线。
+
+backend:
+  min_api: GLES2
+  webgl_support: webgl2
+  required_features:
+    - instanced_drawing
+    - cpu_flat_typed_array
+  precision:
+    grid_cost_and_heap: highp
+
+mobile:
+  suitability: conditional
+  tier_guidance: "适用于 2D 战棋、SLG、塔防或中小规模（< 60
+    寻路请求/秒）动态破坏地形；若百人以上单位同时高频重规划，必须采用分帧预算队列（Time-Slicing，每帧限 2~6 次寻路）或切换为
+    NavMesh / Flow Field"
+  tbdr_notes: "纯 CPU 逻辑算法，GPU 仅需 2 次 Instanced DrawCall 绘制单位，零额外 RT
+    与零带宽负担；移动端的真正瓶颈在单核 CPU 主频、L1/L2 缓存命中率与托管堆 GC 停顿（必须用时间戳数组避免每帧 new/memset）"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "0 (纯 CPU 寻路 + 轻量实例化渲染)"
+  alu_level: very_low
+  bandwidth_level: very_low
+  memory_notes: "64×64 网格工作区仅占约 112 KB（gScore/parent/openStamp/closedStamp/heap
+    全部预分配复用）；大地图（如 512×512）每张地图约需 6 MB 静态工作区。"
+  cpu_profile:
+    complexity_big_o: "O(N_replan · V_grid log V_grid)"
+    cpu_level: high
+    memory_footprint_kb_at_500: 240
+    gc_alloc_per_frame_bytes: 0
+    multithreading_friendly: embarrassingly_parallel
+    determinism: deterministic
+    cache_locality: grid_contiguous
+    unity_burst_speedup_est: "5x–10x vs Mono (每 Worker 独立 NativeArray 寻路草稿区)"
+
+tradeoffs:
+  gains: "实现直观且天然确定性（适合帧同步）；障碍物增删仅需 O(1) 修改单字节格子；标准 A* 原生支持泥潭/公路/危险区等多级地形加权代价；JPS
+    在无权重开阔图上可减少 60%~85% 堆操作"
+  sacrifices: "搜索图节点数随分辨率平方暴增（64²=4096 格 vs 同地形 NavMesh 仅 ~28 个多边形）；未经拉直存在明显 8
+    方向阶梯折线；JPS 无法直接处理非均匀地形权重；不带集群互避"
+  best_for: "2D/2.5D 战棋、实时建造/破坏地形、塔防波次校验、小数量高价值单位寻路"
+  avoid_when: "500+ 单位高频同时追逐动态目标（改用 Flow Field），或大面积 3D 开阔地形（改用 NavMesh + Funnel）"
+  fallback_to: null
+  upgrade_to: navigation/navmesh-funnel
+
+porting_hazards:
+  - nav_zero_gc_hot_path_typed_pool
+  - nav_astar_stamp_reset_overflow
+  - nav_grid_diagonal_corner_cutting
+  - nav_jps_uniform_cost_limitation
+  - nav_time_sliced_replan_budget
+
+demo:
+  mode: webgl2
+  scene: nav-arena
+  entry: ./demo.ts
+  external_repos: []
+static_analysis:
+  cpu_benchmark:
+    runner: Node.js v24.14.1 V8 (single-thread JS baseline)
+    cpu_model: Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz
+    scenario: nav-arena chokepoint-clash (40×40m, 64×64 grid, 10% replan/tick for
+      pathfinders, 100% agents/tick for crowd/avoidance)
+    iterations_per_tier: 60
+    algorithm_file: core/grid-astar.ts
+    mobile_budget_note: Node.js V8 单线程 JS 实测基线；迁移至 Unity C# Burst + 4~8 核
+      IJobParallelFor 通常可获 6×–16× 加速（移动端 AI 帧预算建议 ≤ 2.0 ms/帧）。
+    tiers:
+      - agent_count: 50
+        avg_ms: 0.5682
+        p95_ms: 0.9353
+        us_per_agent: 11.364
+        ops_per_tick: 2587
+        heap_delta_bytes: 0
+      - agent_count: 200
+        avg_ms: 2.0249
+        p95_ms: 3.0614
+        us_per_agent: 10.125
+        ops_per_tick: 9884
+        heap_delta_bytes: 0
+      - agent_count: 500
+        avg_ms: 5.1037
+        p95_ms: 7.7226
+        us_per_agent: 10.207
+        ops_per_tick: 25299
+        heap_delta_bytes: 0
+      - agent_count: 1000
+        avg_ms: 10.1406
+        p95_ms: 15.2887
+        us_per_agent: 10.141
+        ops_per_tick: 49776
+        heap_delta_bytes: 0

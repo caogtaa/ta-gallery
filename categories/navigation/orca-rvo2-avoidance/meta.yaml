@@ -1,0 +1,116 @@
+id: navigation/orca-rvo2-avoidance
+title: 互惠速度障碍避障 (ORCA / RVO2)
+title_en: Optimal Reciprocal Collision Avoidance (RVO2 Half-Plane LP Solver)
+category: navigation
+order: 5
+tags:
+  [
+    navigation,
+    avoidance,
+    orca,
+    rvo2,
+    velocity-obstacle,
+    linear-programming,
+    crowd,
+    cpu,
+    zero-gc
+  ]
+summary: 基于 van den Berg 论文的纯正 ORCA (RVO2) 互惠速度障碍求解器：通过零 GC 空间哈希检索最近 K
+  个邻居、构建截断速度障碍与互惠半平面，再用增量 2D 线性规划（含稠密无解 LP3 投影回退）数学消除狭道迎面震荡与死锁。
+
+backend:
+  min_api: GLES2
+  webgl_support: webgl2
+  required_features:
+    - instanced_drawing
+    - cpu_flat_typed_array
+  precision:
+    lp_determinant_and_cutoff: highp
+
+mobile:
+  suitability: conditional
+  tier_guidance: "MOBA、策略游戏、写实群体街道与高密度狭道对冲的黄金避障标准（Unity DetourCrowd / 商业 RVO2
+    插件内核）；单核 JS 实测 200 人约 0.40 ms、500 人约 1.04 ms，1000 人高密度拥堵下因 LP3 回退升至 ~2.9
+    ms，移动端 500 人以上建议控制邻域上限 K <= 8~10 并放入 Unity Burst IJobParallelFor 多核执行"
+  tbdr_notes: "纯 CPU 几何线性规划计算，GPU 零额外开销；瓶颈在单核浮点分支与 LP3 无解回退（极度拥挤时每代理执行 O(K²)
+    投影），通过限制 neighborCap <= 10 与合理设置 timeHorizon 可控在移动端 2 ms 预算内"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "0 (纯 CPU 速度障碍半平面 LP 求解 + 轻量实例化渲染)"
+  alu_level: very_low
+  bandwidth_level: very_low
+  memory_notes: "核心工作区（空间哈希 + 每线程 24~28 条半平面草稿数组）仅占 < 32 KB；完全无堆分配。"
+  cpu_profile:
+    complexity_big_o: "O(N · (K_neighbors + LP(K)))"
+    cpu_level: medium
+    memory_footprint_kb_at_500: 128
+    gc_alloc_per_frame_bytes: 0
+    multithreading_friendly: embarrassingly_parallel
+    determinism: float_order_sensitive
+    cache_locality: soa_contiguous
+    unity_burst_speedup_est: "8x–16x vs Mono (原生 AOT + 4~8 核无锁 IJobParallelFor 并行)"
+
+tradeoffs:
+  gains: "数学消除“人行道左右互让抽搐（Reciprocal
+    Oscillation）”；在狭道对冲与环形交叉换位中自发涌现流畅的双向通行车道；只要可行解存在即严格保证时间窗 τ 内无碰撞；所有代理的 LP
+    求解天然完全独立，极易多核并行"
+  sacrifices: "单代理 CPU 成本显著高于 Flow Field 与普通 Boids（尤其在高密度拥堵触发 LP3
+    回退时）；属于纯局部规划，必须搭配 NavMesh / Flow Field 提供宏观期望速度
+    v_pref；对称死锁（完全共线迎面）需注入极微小扰动或靠 NavMesh 偏差打破"
+  best_for: "高密度狭道人流、环形交叉换位、MOBA 小兵与英雄顺滑互让、写实 NPC 街区漫步"
+  avoid_when: "数千无脑僵尸追逐单点且允许轻度挤推重叠（Flow Field + 简单分离便宜 5x 以上）"
+  fallback_to: navigation/context-steering-boids
+  upgrade_to: navigation/ecs-burst-detour-crowd
+
+porting_hazards:
+  - nav_orca_infeasible_lp3_fallback
+  - nav_orca_static_wall_full_responsibility
+  - nav_spatial_hash_cell_size_2r
+  - nav_zero_gc_hot_path_typed_pool
+  - nav_fixed_timestep_determinism
+  - nav_burst_soa_nativearray_dispose
+
+demo:
+  mode: webgl2
+  scene: nav-arena
+  entry: ./demo.ts
+  external_repos: []
+static_analysis:
+  cpu_benchmark:
+    runner: Node.js v24.14.1 V8 (single-thread JS baseline)
+    cpu_model: Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz
+    scenario: nav-arena chokepoint-clash (40×40m, 64×64 grid, 10% replan/tick for
+      pathfinders, 100% agents/tick for crowd/avoidance)
+    iterations_per_tier: 60
+    algorithm_file: core/orca-rvo2.ts
+    mobile_budget_note: Node.js V8 单线程 JS 实测基线；迁移至 Unity C# Burst + 4~8 核
+      IJobParallelFor 通常可获 6×–16× 加速（移动端 AI 帧预算建议 ≤ 2.0 ms/帧）。
+    tiers:
+      - agent_count: 50
+        avg_ms: 0.1174
+        p95_ms: 0.1826
+        us_per_agent: 2.348
+        ops_per_tick: 407
+        heap_delta_bytes: 0
+      - agent_count: 200
+        avg_ms: 0.4083
+        p95_ms: 0.8392
+        us_per_agent: 2.042
+        ops_per_tick: 2264
+        heap_delta_bytes: 0
+      - agent_count: 500
+        avg_ms: 1.0721
+        p95_ms: 1.6166
+        us_per_agent: 2.144
+        ops_per_tick: 5661
+        heap_delta_bytes: 0
+      - agent_count: 1000
+        avg_ms: 2.9322
+        p95_ms: 3.3554
+        us_per_agent: 2.932
+        ops_per_tick: 11315
+        heap_delta_bytes: 0

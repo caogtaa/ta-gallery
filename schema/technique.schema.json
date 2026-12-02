@@ -124,7 +124,42 @@
           "type": "string",
           "enum": ["very_low", "low", "medium", "high", "very_high"]
         },
-        "memory_notes": { "type": "string" }
+        "memory_notes": { "type": "string" },
+        "cpu_profile": {
+          "type": "object",
+          "required": [
+            "complexity_big_o",
+            "cpu_level",
+            "memory_footprint_kb_at_500",
+            "gc_alloc_per_frame_bytes",
+            "multithreading_friendly",
+            "determinism",
+            "cache_locality"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "complexity_big_o": { "type": "string", "minLength": 1 },
+            "cpu_level": {
+              "type": "string",
+              "enum": ["very_low", "low", "medium", "high", "very_high"]
+            },
+            "memory_footprint_kb_at_500": { "type": "number", "minimum": 0 },
+            "gc_alloc_per_frame_bytes": { "type": "number", "minimum": 0 },
+            "multithreading_friendly": {
+              "type": "string",
+              "enum": ["embarrassingly_parallel", "stage_parallel", "mostly_serial"]
+            },
+            "determinism": {
+              "type": "string",
+              "enum": ["deterministic", "float_order_sensitive", "nondeterministic"]
+            },
+            "cache_locality": {
+              "type": "string",
+              "enum": ["soa_contiguous", "grid_contiguous", "pointer_chasing"]
+            },
+            "unity_burst_speedup_est": { "type": "string" }
+          }
+        }
       }
     },
     "static_analysis": {
@@ -174,6 +209,51 @@
                 "texture": { "type": "number" },
                 "varying": { "type": "number" },
                 "bound": { "type": "string" }
+              }
+            }
+          }
+        },
+        "cpu_benchmark": {
+          "type": ["object", "null"],
+          "required": [
+            "runner",
+            "cpu_model",
+            "scenario",
+            "iterations_per_tier",
+            "algorithm_file",
+            "mobile_budget_note",
+            "tiers"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "runner": { "type": "string" },
+            "cpu_model": { "type": "string" },
+            "scenario": { "type": "string" },
+            "iterations_per_tier": { "type": "integer", "minimum": 1 },
+            "algorithm_file": { "type": "string" },
+            "mobile_budget_note": { "type": "string" },
+            "tiers": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "agent_count",
+                  "avg_ms",
+                  "p95_ms",
+                  "us_per_agent",
+                  "ops_per_tick",
+                  "heap_delta_bytes"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "agent_count": { "type": "integer", "minimum": 1 },
+                  "avg_ms": { "type": "number", "minimum": 0 },
+                  "p95_ms": { "type": "number", "minimum": 0 },
+                  "us_per_agent": { "type": "number", "minimum": 0 },
+                  "ops_per_tick": { "type": "number", "minimum": 0 },
+                  "heap_delta_bytes": { "type": "number", "minimum": 0 }
+                }
               }
             }
           }

@@ -1,0 +1,94 @@
+id: water/depth-refraction-caustics
+title: 深度折射、Beer-Lambert 吸收与焦散 (Depth Refraction & Caustics)
+title_en: Hardware-Depth Beer-Lambert Absorption, Guarded Refraction & Projected Caustics
+category: water
+order: 2
+tags:
+  [
+    water,
+    refraction,
+    beer-lambert,
+    caustics,
+    depth-foam,
+    depth-texture,
+    gles3
+  ]
+summary: 读取不透明场景颜色与硬件深度图，精确计算水柱深度实现 Beer-Lambert
+  红绿蓝分光谱吸收、带前景防漏色校验的屏幕折射、世界空间水下太阳投影焦散，以及自动贴合岸线与动态柱体的接触泡沫。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - depth_texture
+    - opaque_color_depth_prepass
+    - screen_space_uv_refraction
+  precision:
+    depth_reconstruct_and_world_pos: highp
+    caustics_and_shading: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "开放世界与风格化手游（《原神》中高档、《塞尔达：王国之泪》《鸣潮》）的主力水体方案：复用引擎已有的
+    OpaqueDepthTexture + CopyColor 即可一步获得清澈浅滩渐变、折射、焦散与动态贴边泡沫，无需双倍场景渲染"
+  tbdr_notes: "需要 1 次全屏 Opaque Color + Depth 抓屏（在 URP 中开启 Opaque Texture 与 Depth
+    Texture，移动端建议将 Opaque Downsampling 设为 2x Bilinear 可砍掉 75% 折射贴图带宽）"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 1
+  render_targets:
+    - name: opaque_scene_color_depth
+      scale: full_res_or_half_res
+      format: RGBA8_D24
+      bytes_per_pixel: 8
+  texture_taps_per_pixel: "12 (2×法线 + 2×深度防漏检 + 1×折射颜色 + 6×双层色散焦散 + 1×泡沫)"
+  alu_level: medium
+  bandwidth_level: medium
+  memory_notes: "若场景管线（如 SSAO/热扭曲/软粒子）已开启 CopyDepth 与 CopyColor，本水体可直接零额外 RT 复用。"
+
+tradeoffs:
+  gains: "红→绿→蓝物理光谱吸收瞬间带来“果冻清澈感”；自动为岸线、水下台阶与任何运行时涉水物体生成贴边白沫；防前景漏色校验彻底根除柱体周围的脏边光晕；\
+    世界空间焦散精准投射在任意斜坡与遗迹上"
+  sacrifices: "引入全屏抓屏 CopyColor/CopyDepth
+    带宽成本；屏幕空间折射无法还原被前景物体完全遮挡的水下像素；深度反推世界坐标与水深差在 Unity Reversed-Z 平台极易写反符号"
+  best_for: "清澈海湾、溪流、神庙水池、需要水下可见度与自动岸线泡沫的 3D 手游/PC/主机项目"
+  avoid_when: "极低端 GLES 2.0 机型或严禁抓屏 Resolve 的低功耗管线（请降级至移动端零 RT 双法线水体）"
+  fallback_to: water/mobile-fresnel-water
+  upgrade_to: water/gerstner-planar-ocean
+
+porting_hazards:
+  - water_refraction_foreground_depth_leak
+  - water_reversed_z_depth_linearization
+  - water_caustics_world_pos_reconstruct_uv_flip
+  - water_urp_copy_color_downsampling
+  - double_gamma_encoding_in_urp
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: water-cove
+  entry: ./demo.ts
+  external_repos: []
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/depth-water.frag.glsl
+    work_registers: 32
+    uniform_registers: 128
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 3.24
+      load_store: 1
+      texture: 1.5
+      varying: 0.5
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 4.34
+      load_store: 1
+      texture: 3
+      varying: 0.5
+      bound: arith_fma

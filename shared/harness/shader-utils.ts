@@ -10,6 +10,19 @@ export function stripGlslVersion(source: string): string {
 }
 
 /**
+ * Convenience factory creating a Three.js GLSL3 RawShaderMaterial from standalone
+ * `#version 300 es` shader files without duplicating stripGlslVersion boilerplate.
+ */
+export function createRawGLSL3Material(params: THREE.ShaderMaterialParameters): THREE.RawShaderMaterial {
+  return new THREE.RawShaderMaterial({
+    ...params,
+    glslVersion: THREE.GLSL3,
+    vertexShader: params.vertexShader ? stripGlslVersion(params.vertexShader) : undefined,
+    fragmentShader: params.fragmentShader ? stripGlslVersion(params.fragmentShader) : undefined,
+  });
+}
+
+/**
  * Returns normalized light direction pointing FROM origin TOWARD the directional light.
  */
 export function computeLightDirection(azimuthDeg: number, elevationDeg: number, out = new THREE.Vector3()): THREE.Vector3 {

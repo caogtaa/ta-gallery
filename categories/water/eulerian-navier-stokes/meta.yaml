@@ -1,0 +1,107 @@
+id: water/eulerian-navier-stokes
+title: GPU 欧拉流体模拟 (2D Eulerian Navier-Stokes)
+title_en: Incompressible 2D Stam Stable Fluids (Advect + Vorticity + Jacobi
+  Pressure Projection)
+category: water
+order: 5
+tags:
+  [
+    water,
+    fluid,
+    navier-stokes,
+    eulerian,
+    stable-fluids,
+    vorticity,
+    jacobi,
+    ping-pong,
+    gles3
+  ]
+summary: 在 192×192 RGBA16F 网格上运行完整的 Jos Stam 不可压缩 2D Navier-Stokes 欧拉求解器（半拉格朗日平流
+  + 涡度增强 + 散度/旋度 + Jacobi 压力泊松迭代 + Helmholtz-Hodge 投影），呈现绕石柱卡门涡街与双色流体漩涡。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - render_to_texture_pingpong
+    - color_buffer_half_float
+    - multi_pass_jacobi_solver
+  precision:
+    velocity_and_pressure: highp
+    surface_shading: mediump
+
+mobile:
+  suitability: conditional
+  tier_guidance: "极高观赏性的真实漩涡流体模拟，但每帧需执行 12~30 次 Ping-Pong Pass（其中 Jacobi
+    压力迭代占主体）；中低端手机切忌高分辨率实时跑全屏，工业界通常限制在 96²~128² 局部魔法池/特效区、降帧（30 Hz 步进）或离线烘焙成
+    Flow Map 供移动端水体采样"
+  tbdr_notes: "典型的多 Pass 带宽杀手！即便单张 192×192 RGBA16F 仅 288 KB，16 次 Jacobi + 平流/散度/投影
+    = 19 次离屏 RT 切换与 Tile Resolve（约 11 MB/帧），在移动端 TBDR 必须严控分辨率 <= 128² 且迭代 <=
+    10~12 次"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 19
+  render_targets:
+    - name: fluid_vel_dye_pingpong
+      scale: fixed_192x192
+      format: RGBA16F
+      bytes_per_pixel: 8
+    - name: fluid_div_curl
+      scale: fixed_192x192
+      format: RGBA16F
+      bytes_per_pixel: 8
+    - name: fluid_pressure_pingpong
+      scale: fixed_192x192
+      format: RGBA16F
+      bytes_per_pixel: 8
+  texture_taps_per_pixel: "8 (片元展示 Pass：1×速度染料 + 1×旋度 + 4×压力法线 + 2×双相位微法线)"
+  alu_level: high
+  bandwidth_level: very_high
+  memory_notes: "5 张 192×192 RGBA16F 纹理总显存仅 1.4 MB，核心代价不在显存体积而在每帧 ~19 次 FBO 切换与 Jacobi 迭代带宽。"
+
+tradeoffs:
+  gains: "真正的不可压缩流体动力学（∇·u = 0）：液体绕石柱自动分裂并在柱后脱落卡门涡街、浮球拖出逼真卷曲漩涡，并能实时驱动水面法线平流与泡沫染料混合"
+  sacrifices: "Jacobi 压力泊松求解器需要大量串行 Ping-Pong Pass（12~28 次/帧），RenderPass
+    切换与带宽开销远超浅水波 PDE；半拉格朗日平流自带数值耗散需靠涡度增强补偿；纯 2D 网格无法表现 3D 翻浪水花"
+  best_for: "局部交互水池、风格化水墨/魔法液体特效、离线烘焙高质量 Flow Map 资产、PC/主机实时 2D 流体表现"
+  avoid_when: "全屏大范围开放世界移动端水面（请离线烘焙 Flow Map 配合移动端水体，或实时交互仅用 1-Pass 浅水波 PDE）"
+  fallback_to: water/shallow-water-ripples
+  upgrade_to: water/fft-ocean-sph-fluid
+
+porting_hazards:
+  - water_ns_jacobi_pass_count_tbdr_budget
+  - water_ns_vorticity_confinement_overshoot
+  - water_ns_boundary_no_slip_and_pressure_neumann
+  - water_wave_pde_neumann_wall_reflection
+  - water_wave_pde_rgba16f_required
+  - double_gamma_encoding_in_urp
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: water-cove
+  entry: ./demo.ts
+  external_repos: []
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/fluid-surface.frag.glsl
+    work_registers: 32
+    uniform_registers: 80
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.23
+      load_store: 0
+      texture: 0.5
+      varying: 0.25
+      bound: texture
+    longest_path_cycles:
+      arithmetic: 2.46
+      load_store: 0
+      texture: 3.25
+      varying: 0.75
+      bound: texture

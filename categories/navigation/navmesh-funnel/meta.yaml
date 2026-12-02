@@ -1,0 +1,102 @@
+id: navigation/navmesh-funnel
+title: 导航网格 A* 与漏斗拉直 (NavMesh & Funnel)
+title_en: Convex Polygon NavMesh A* & Simple Stupid Funnel String-Pulling
+category: navigation
+order: 2
+tags: [ navigation, navmesh, funnel, ssfa, recast, detour, cpu, zero-gc ]
+summary: 将可行走场地烘焙为紧凑的凸多边形导航网格（仅 15 个合并凸多边形 vs 同地形 4,096 格网格），先执行超轻量多边形图 A*
+  获取走廊，再经 Simple Stupid Funnel 漏斗拉直算法输出任意角度的最短紧贴拐角光滑路径。
+
+backend:
+  min_api: GLES2
+  webgl_support: webgl2
+  required_features:
+    - instanced_drawing
+    - cpu_flat_typed_array
+  precision:
+    funnel_area_cross: highp
+
+mobile:
+  suitability: recommended
+  tier_guidance: "3D ARPG、MMO、FPS、开放世界手游的绝对工业标准（Unity NavMesh / UE5 Recast &
+    Detour 底层原理）：单次跨地图寻路仅需展开十余个多边形、耗时微秒级，100~300 名角色分帧更新即可稳定在 0.3~0.8 ms 以内"
+  tbdr_notes: "纯 CPU 多边形走廊搜索与漏斗拉直，对移动 GPU 零额外 Pass 与零带宽占用；唯一需警惕的是运行时动态障碍频繁触发
+    NavMesh Carving 重建会带来 CPU 尖峰，通常应与局部避障（ORCA/Context Steering）搭配"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "0 (纯 CPU 凸多边形寻路 + 轻量实例化渲染)"
+  alu_level: very_low
+  bandwidth_level: very_low
+  memory_notes: "整张 40×40m 场地仅需 15 个合并凸多边形与邻接 Portal 边（总内存 < 8 KB，仅为同场地 64² 网格的
+    1/14）；开放世界按 Tile（如 64×64m/块）流式加载。"
+  cpu_profile:
+    complexity_big_o: "O(N_replan · (V_poly log V_poly + L_corridor))"
+    cpu_level: low
+    memory_footprint_kb_at_500: 145
+    gc_alloc_per_frame_bytes: 0
+    multithreading_friendly: embarrassingly_parallel
+    determinism: deterministic
+    cache_locality: soa_contiguous
+    unity_burst_speedup_est: "4x–8x vs Mono (Unity NavMeshQuery 已在 C++ Native 层跑通 Job)"
+
+tradeoffs:
+  gains: "搜索图节点数比同等精度网格小 1~2 个数量级，单次寻路速度提升 10x~50x；漏斗拉直天然输出任意角度、紧贴墙角的数学最短光滑路径，彻底根除
+    8 方向阶梯折线；天然支持 3D 多层立交桥与斜坡"
+  sacrifices: "需要离线或分块（Tile）体素化烘焙管线（Recast）；无法像网格那样 O(1) 随意改写动态障碍（动态切割 NavMesh
+    Carving 成本较高）；不自带智能体之间的互相避让，需叠加局部避障"
+  best_for: "3D ARPG/MMO、开放世界 NPC 与怪物寻路、多层建筑与斜坡地形、需要极致省内存与光滑路径的所有 3D 游戏"
+  avoid_when: "全地图每秒都有几十处方块破坏/建造的 2D 沙盒，或千人同时追逐同一动态目标且只关心宏观流向（此时 Flow Field 更省）"
+  fallback_to: navigation/grid-astar-jps
+  upgrade_to: navigation/orca-rvo2-avoidance
+
+porting_hazards:
+  - nav_funnel_winding_handedness_flip
+  - nav_zero_gc_hot_path_typed_pool
+  - nav_navmesh_clearance_bake_radius
+  - nav_corridor_agent_offmesh_clamp
+  - nav_unity_navmesh_offmesh_link_sync
+
+demo:
+  mode: webgl2
+  scene: nav-arena
+  entry: ./demo.ts
+  external_repos: []
+static_analysis:
+  cpu_benchmark:
+    runner: Node.js v24.14.1 V8 (single-thread JS baseline)
+    cpu_model: Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz
+    scenario: nav-arena chokepoint-clash (40×40m, 64×64 grid, 10% replan/tick for
+      pathfinders, 100% agents/tick for crowd/avoidance)
+    iterations_per_tier: 60
+    algorithm_file: core/navmesh-funnel.ts
+    mobile_budget_note: Node.js V8 单线程 JS 实测基线；迁移至 Unity C# Burst + 4~8 核
+      IJobParallelFor 通常可获 6×–16× 加速（移动端 AI 帧预算建议 ≤ 2.0 ms/帧）。
+    tiers:
+      - agent_count: 50
+        avg_ms: 0.0426
+        p95_ms: 0.0773
+        us_per_agent: 0.852
+        ops_per_tick: 37
+        heap_delta_bytes: 0
+      - agent_count: 200
+        avg_ms: 0.0694
+        p95_ms: 0.1344
+        us_per_agent: 0.347
+        ops_per_tick: 150
+        heap_delta_bytes: 0
+      - agent_count: 500
+        avg_ms: 0.1103
+        p95_ms: 0.2106
+        us_per_agent: 0.221
+        ops_per_tick: 376
+        heap_delta_bytes: 0
+      - agent_count: 1000
+        avg_ms: 0.1736
+        p95_ms: 0.2894
+        us_per_agent: 0.174
+        ops_per_tick: 752
+        heap_delta_bytes: 0

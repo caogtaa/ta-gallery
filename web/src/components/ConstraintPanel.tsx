@@ -1,9 +1,11 @@
 import React from 'react';
-import { Footprints, Gauge, Keyboard, Pause, Play, Sliders, Sun, User } from 'lucide-react';
+import { Compass, Footprints, Gauge, Keyboard, Pause, Play, Sliders, Sun, User, Users } from 'lucide-react';
 import { CONSTRAINT_PRESETS } from '@shared/harness/constraints';
 import type { SceneCameraPreset } from '@shared/harness/compare-engine';
 import type {
   GlobalConstraints,
+  NavAgentCountOption,
+  NavScenarioId,
   NprCharacterSelection,
   NprGaitMode,
   NprLocomotionMode,
@@ -222,6 +224,79 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
         </section>
       )}
 
+      {/* Navigation & Crowd Avoidance Stress Controls (Synced to Side A & B) */}
+      {activeScene === 'nav-arena' && (
+        <section className="space-y-3 rounded-xl border border-emerald-500/30 bg-[#101a20] p-3.5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-100">
+              <Compass className="h-3.5 w-3.5 text-emerald-400" />
+              <span>导航与避障压测控制台</span>
+            </div>
+            <span className="font-mono text-[10px] text-emerald-300">同步作用于 A/B</span>
+          </div>
+
+          <div className="space-y-1">
+            <div className="text-[11px] font-medium text-slate-400">测试场景拓扑</div>
+            <div className="grid grid-cols-1 gap-1">
+              {(
+                [
+                  { value: 'chokepoint-clash', label: '狭道对冲 (双阵营穿越中央窄门 + 泥潭)' },
+                  { value: 'circle-swap', label: '环形交叉换位 (RVO2 经典极限压力)' },
+                  { value: 'swarm-goal', label: '群集追逐单目标 (流场 O(1) 主场)' },
+                ] as Array<{ value: NavScenarioId; label: string }>
+              ).map((sc) => (
+                <button
+                  key={sc.value}
+                  onClick={() => update({ navScenario: sc.value })}
+                  className={`rounded-md px-2.5 py-1.5 text-left text-[11px] font-medium transition ${
+                    constraints.navScenario === sc.value
+                      ? 'bg-emerald-500 font-semibold text-slate-950'
+                      : 'bg-[#0b0e14] text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                  }`}
+                >
+                  {sc.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="inline-flex items-center gap-1 text-slate-400">
+                <Users className="h-3 w-3 text-cyan-400" />
+                <span>同屏智能体数量 (CPU 压测规模)</span>
+              </span>
+              <span className="font-mono font-semibold text-emerald-300">{constraints.navAgentCount}</span>
+            </div>
+            <div className="grid grid-cols-4 gap-1">
+              {([40, 100, 200, 400] as NavAgentCountOption[]).map((cnt) => (
+                <button
+                  key={cnt}
+                  onClick={() => update({ navAgentCount: cnt })}
+                  className={`rounded-md py-1 font-mono text-[11px] transition ${
+                    constraints.navAgentCount === cnt
+                      ? 'bg-cyan-500 font-semibold text-slate-950'
+                      : 'bg-[#0b0e14] text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                  }`}
+                >
+                  {cnt}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <label className="flex cursor-pointer items-center justify-between rounded-lg border border-slate-800 bg-[#0b0e14] px-2.5 py-2 text-xs text-slate-200">
+            <span>启用中央窄门动态障碍</span>
+            <input
+              type="checkbox"
+              checked={constraints.navDynamicObstacle}
+              onChange={(e) => update({ navDynamicObstacle: e.target.checked })}
+              className="h-4 w-4 accent-emerald-400"
+            />
+          </label>
+        </section>
+      )}
+
       {/* Hardware Constraint Simulator */}
       <section className="space-y-3 rounded-xl border border-slate-800/90 bg-[#121723] p-3.5">
         <div className="flex items-center justify-between">
@@ -232,7 +307,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
           <span className="text-[10px] text-slate-500">同步作用于对比双侧</span>
         </div>
 
-        {activeScene !== 'npr-stage' && activeScene !== 'post-stage' && activeScene !== 'terrain-ridge' && activeScene !== 'foliage-meadow' && (
+        {activeScene !== 'npr-stage' && activeScene !== 'post-stage' && activeScene !== 'terrain-ridge' && activeScene !== 'foliage-meadow' && activeScene !== 'nav-arena' && activeScene !== 'water-cove' && (
           <>
             <div className="grid grid-cols-2 gap-1.5">
               {CONSTRAINT_PRESETS.map((preset) => (

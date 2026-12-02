@@ -10,6 +10,9 @@ export const DEFAULT_CONSTRAINTS: GlobalConstraints = {
   nprCharacter: 'auto',
   nprLocomotion: 'patrol',
   nprGait: 'walk',
+  navScenario: 'chokepoint-clash',
+  navAgentCount: 100,
+  navDynamicObstacle: false,
 };
 
 export const SCENE_DEFAULT_LIGHTING: Record<string, Pick<GlobalConstraints, 'lightAzimuthDeg' | 'lightElevationDeg'>> = {
@@ -40,6 +43,16 @@ export const SCENE_DEFAULT_LIGHTING: Record<string, Pick<GlobalConstraints, 'lig
   'foliage-meadow': {
     // Warm golden backlit afternoon sun for grass wind sheen & translucent canopy SSS rim!
     lightAzimuthDeg: -138,
+    lightElevationDeg: 28,
+  },
+  'nav-arena': {
+    // Crisp high-angle tactical studio lighting so agent velocity vectors and overlays read clearly
+    lightAzimuthDeg: 32,
+    lightElevationDeg: 62,
+  },
+  'water-cove': {
+    // Golden backlit coastal sun gleaming across the water surface toward the camera
+    lightAzimuthDeg: -148,
     lightElevationDeg: 28,
   },
 };

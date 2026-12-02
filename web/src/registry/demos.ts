@@ -132,6 +132,50 @@ const DEMO_LOADERS: Record<string, () => Promise<TechniqueFactory>> = {
     const mod = await import('@categories/foliage/foliage-lod-impostor/demo');
     return mod.createFoliageLodImpostorRuntime;
   },
+
+  // Navigation & Avoidance
+  'navigation/grid-astar-jps': async () => {
+    const mod = await import('@categories/navigation/grid-astar-jps/demo');
+    return mod.createGridAstarJpsRuntime;
+  },
+  'navigation/navmesh-funnel': async () => {
+    const mod = await import('@categories/navigation/navmesh-funnel/demo');
+    return mod.createNavMeshFunnelRuntime;
+  },
+  'navigation/flow-field-crowd': async () => {
+    const mod = await import('@categories/navigation/flow-field-crowd/demo');
+    return mod.createFlowFieldCrowdRuntime;
+  },
+  'navigation/context-steering-boids': async () => {
+    const mod = await import('@categories/navigation/context-steering-boids/demo');
+    return mod.createContextSteeringBoidsRuntime;
+  },
+  'navigation/orca-rvo2-avoidance': async () => {
+    const mod = await import('@categories/navigation/orca-rvo2-avoidance/demo');
+    return mod.createOrcaRvo2AvoidanceRuntime;
+  },
+
+  // Water & Fluid Simulation
+  'water/mobile-fresnel-water': async () => {
+    const mod = await import('@categories/water/mobile-fresnel-water/demo');
+    return mod.createMobileFresnelWaterRuntime;
+  },
+  'water/depth-refraction-caustics': async () => {
+    const mod = await import('@categories/water/depth-refraction-caustics/demo');
+    return mod.createDepthRefractionCausticsRuntime;
+  },
+  'water/gerstner-planar-ocean': async () => {
+    const mod = await import('@categories/water/gerstner-planar-ocean/demo');
+    return mod.createGerstnerPlanarOceanRuntime;
+  },
+  'water/shallow-water-ripples': async () => {
+    const mod = await import('@categories/water/shallow-water-ripples/demo');
+    return mod.createShallowWaterRipplesRuntime;
+  },
+  'water/eulerian-navier-stokes': async () => {
+    const mod = await import('@categories/water/eulerian-navier-stokes/demo');
+    return mod.createEulerianNavierStokesRuntime;
+  },
 };
 
 export function hasWebDemo(id: string): boolean {

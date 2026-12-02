@@ -22,6 +22,8 @@ function detectShaderLanguage(filename: string): CoreShaderFile['language'] {
   if (lower.endsWith('.glsl') || lower.endsWith('.vert') || lower.endsWith('.frag')) return 'glsl';
   if (lower.endsWith('.wgsl')) return 'wgsl';
   if (lower.endsWith('.hlsl') || lower.endsWith('.hlsl.txt')) return 'hlsl';
+  if (lower.endsWith('.ts') || lower.endsWith('.ts.txt')) return 'ts';
+  if (lower.endsWith('.cs') || lower.endsWith('.cs.txt')) return 'cs';
   return 'txt';
 }
 
@@ -150,6 +152,12 @@ function main() {
       bandwidth_level: t.cost_profile.bandwidth_level,
       malioc_gpu: t.static_analysis?.malioc?.gpu ?? null,
       malioc_longest_bound: t.static_analysis?.malioc?.longest_path_cycles.bound ?? null,
+      cpu_level: t.cost_profile.cpu_profile?.cpu_level ?? null,
+      cpu_complexity: t.cost_profile.cpu_profile?.complexity_big_o ?? null,
+      gc_alloc_bytes: t.cost_profile.cpu_profile?.gc_alloc_per_frame_bytes ?? null,
+      multithreading_friendly: t.cost_profile.cpu_profile?.multithreading_friendly ?? null,
+      cpu_bench_500_ms:
+        t.static_analysis?.cpu_benchmark?.tiers.find((p) => p.agent_count === 500)?.avg_ms ?? null,
       gains: t.tradeoffs.gains,
       sacrifices: t.tradeoffs.sacrifices,
       fallback_to: t.tradeoffs.fallback_to,

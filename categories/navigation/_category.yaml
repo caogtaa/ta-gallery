@@ -1,0 +1,39 @@
+id: navigation
+title: 导航与避障
+title_en: Navigation & Avoidance
+description: "从经典 2D 网格 A*/JPS、凸多边形 NavMesh 漏斗拉直、千人集群 Flow Field 流场，到上下文转向（Context Steering）、互惠速度障碍 ORCA (RVO2) 及 DOTS/Burst 多线程集群架构。重点引入真实 CPU 侧多规模基准测试（50/200/500/1000 智能体）、零 GC 内存账本与移动端 AI 帧预算（2 ms/帧）横向对比。"
+default_scene: nav-arena
+
+comparison_axes:
+  - key: cpu_scaling
+    label: CPU 规模扩展性 (50→1000 人)
+    description: 不同智能体数量下的单帧 CPU 耗时与 P95 抖动曲线，核心评估是否击穿移动端 2 ms/帧 AI 预算
+  - key: gc_and_memory
+    label: 零 GC 与缓存局部性
+    description: 热路径托管堆分配（目标 0 B/帧）与 SoA 连续内存布局，避免手机端 GC 卡顿与 L1 Cache Miss
+  - key: path_quality
+    label: 路径自然度与动态避障质量
+    description: 网格锯齿 vs 任意角度拉直、狭道对冲是否死锁震荡、以及对移动障碍与地形权重的响应能力
+  - key: mt_and_determinism
+    label: 多核并行与确定性
+    description: 能否无锁拆入 Unity Burst/IJobParallelFor 并行提速，以及帧同步（Lockstep）重放确定性
+
+decision_guide:
+  - scenario: 2D 战棋 / 塔防 / 频繁破坏建造地图
+    recommended_id: navigation/grid-astar-jps
+    reason: 障碍修改仅需 O(1) 改写单格字节，JPS 在开阔图减少 70%+ 堆操作，原生支持地形加权代价
+  - scenario: 3D ARPG / 开放世界角色与怪物精准寻路
+    recommended_id: navigation/navmesh-funnel
+    reason: 凸多边形图节点数比网格少 2 个数量级，漏斗拉直输出任意角度最短光滑路径，内存极省
+  - scenario: RTS / 肉鸽割草 / 塔防数百至数千单位涌向少数目标
+    recommended_id: navigation/flow-field-crowd
+    reason: 一次 O(G) 流场构建供全部单位 O(1) 双线性查表复用，500+ 人规模下人均 CPU 成本远低于逐人 A*
+  - scenario: 动作游戏近战绕背 / 动态障碍密集 / 轻量级移动端群聚
+    recommended_id: navigation/context-steering-boids
+    reason: 零分配 O(N·K) 方向兴趣/危险圆盘评估，无需复杂线性规划，对高速移动障碍响应极快且机动自然
+  - scenario: 高密度狭道对冲 / 要求严格无穿插无震荡避让
+    recommended_id: navigation/orca-rvo2-avoidance
+    reason: 互惠速度障碍线性规划数学消除“人行道左右互让死锁”，在狭道自动涌现对向顺滑通行车道
+  - scenario: 万人同屏战争 / 确定性帧同步 / 旗舰主机与 PC 多核集群
+    recommended_id: navigation/ecs-burst-detour-crowd
+    reason: Unity DOTS/Burst SoA 并行任务 + DetourCrowd / UE5 Mass 释放 8~18x 多核 SIMD 吞吐

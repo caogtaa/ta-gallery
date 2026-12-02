@@ -3,7 +3,15 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { GlobalConstraints, RuntimeStats, TechniqueRuntime, ViewportRect } from '../types/technique';
 
 export type CompareLayoutMode = 'single' | 'split' | 'side-by-side';
-export type SceneCameraPreset = 'shadow-gym' | 'fog-valley' | 'npr-stage' | 'post-stage' | 'terrain-ridge' | 'foliage-meadow';
+export type SceneCameraPreset =
+  | 'shadow-gym'
+  | 'fog-valley'
+  | 'npr-stage'
+  | 'post-stage'
+  | 'terrain-ridge'
+  | 'foliage-meadow'
+  | 'nav-arena'
+  | 'water-cove';
 
 const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number]; target: [number, number, number] }> = {
   'shadow-gym': {
@@ -29,6 +37,14 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
   'foliage-meadow': {
     pos: [0.4, 4.4, 14.8],
     target: [0.0, 2.0, -4.5],
+  },
+  'nav-arena': {
+    pos: [0.0, 31.0, 26.5],
+    target: [0.0, 0.4, 0.8],
+  },
+  'water-cove': {
+    pos: [-2.4, 7.4, 15.8],
+    target: [0.2, 0.25, -2.2],
   },
 };
 

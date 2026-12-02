@@ -1,0 +1,112 @@
+id: navigation/flow-field-crowd
+title: 流场导航与千人集群寻路 (Flow Field / Continuum Crowds)
+title_en: Three-Stage Flow Field Navigation with Bilinear Sampling & Spatial Separation
+category: navigation
+order: 3
+tags:
+  [
+    navigation,
+    flow-field,
+    continuum-crowds,
+    rts,
+    swarm,
+    dijkstra,
+    cpu,
+    zero-gc
+  ]
+summary: 将全图目标寻路倒置为“从终点向全图扩散”的代价场→积分场→向量流场三阶段架构；数百至数千单位共享同一张流场，每帧仅需 O(1) 双线性查表 +
+  空间哈希轻量分离，实现极致的人均微秒级集群吞吐。
+
+backend:
+  min_api: GLES2
+  webgl_support: webgl2
+  required_features:
+    - instanced_drawing
+    - cpu_flat_typed_array
+  precision:
+    integration_and_gradient: highp
+
+mobile:
+  suitability: recommended
+  tier_guidance: "RTS、肉鸽割草（《吸血鬼幸存者》《弹壳特攻队》）、僵尸潮与塔防手游的绝对杀手锏：无论同屏 200 还是 2,000
+    个敌人，只要共享 1~4 个目标（如玩家/基地），全图构建一次流场即可 O(1) 驱动所有单位，人均 CPU 耗时随人数增加反而趋近常数"
+  tbdr_notes: "纯 CPU 网格场构建 + 查表，GPU 零额外 RT
+    负担；若目标点静止（如塔防基地）则完全无需重建流场，仅在玩家跨越格子或动态障碍改变时才触发一次 64² 重算（< 0.35 ms）"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "0 (纯 CPU 流场查表 + 轻量实例化渲染)"
+  alu_level: very_low
+  bandwidth_level: very_low
+  memory_notes: "每张 64×64 流场仅需 48 KB（integration Uint32 + flowX/Z Float32）；支持 LRU
+    缓存最近 8~16 个高频目标流场，总内存 < 1 MB。"
+  cpu_profile:
+    complexity_big_o: "O(G_rebuild) + O(N · K_sep)"
+    cpu_level: very_low
+    memory_footprint_kb_at_500: 165
+    gc_alloc_per_frame_bytes: 0
+    multithreading_friendly: stage_parallel
+    determinism: deterministic
+    cache_locality: grid_contiguous
+    unity_burst_speedup_est: "8x–15x vs Mono (场构建单 Job，千人查表与分离全核 IJobParallelFor)"
+
+tradeoffs:
+  gains: "共享目标下的规模扩展性无敌（500~2000 单位人均仅 ~0.4~1.0
+    μs）；天然尊重泥潭/公路地形加权代价并流畅贴墙绕行；双线性插值彻底消除 8 方向锯齿；极易叠加动态拥堵密度场"
+  sacrifices: "内存与构建耗时随“独立目标数量”线性增长——若 500 个单位各自去往 500
+    个不同坐标（如环形换位），流场完全失去复用优势；高分辨率大地图需配合分块流场（Portal-Tiled Flow Field）否则单次全图泛洪过慢"
+  best_for: "割草肉鸽、塔防潮水怪物、RTS 编队框选移动、大量杂兵围攻少数玩家/据点"
+  avoid_when: "每个单位都有完全独立且频繁变化的私人目的地（此时改用 NavMesh + ORCA）"
+  fallback_to: navigation/grid-astar-jps
+  upgrade_to: navigation/ecs-burst-detour-crowd
+
+porting_hazards:
+  - nav_flowfield_diagonal_wall_leak
+  - nav_flowfield_unique_goal_explosion
+  - nav_zero_gc_hot_path_typed_pool
+  - nav_spatial_hash_cell_size_2r
+  - nav_fixed_timestep_determinism
+
+demo:
+  mode: webgl2
+  scene: nav-arena
+  entry: ./demo.ts
+  external_repos: []
+static_analysis:
+  cpu_benchmark:
+    runner: Node.js v24.14.1 V8 (single-thread JS baseline)
+    cpu_model: Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz
+    scenario: nav-arena chokepoint-clash (40×40m, 64×64 grid, 10% replan/tick for
+      pathfinders, 100% agents/tick for crowd/avoidance)
+    iterations_per_tier: 60
+    algorithm_file: core/flow-field.ts
+    mobile_budget_note: Node.js V8 单线程 JS 实测基线；迁移至 Unity C# Burst + 4~8 核
+      IJobParallelFor 通常可获 6×–16× 加速（移动端 AI 帧预算建议 ≤ 2.0 ms/帧）。
+    tiers:
+      - agent_count: 50
+        avg_ms: 0.0625
+        p95_ms: 0.3774
+        us_per_agent: 1.25
+        ops_per_tick: 500
+        heap_delta_bytes: 0
+      - agent_count: 200
+        avg_ms: 0.0872
+        p95_ms: 0.2813
+        us_per_agent: 0.436
+        ops_per_tick: 3852
+        heap_delta_bytes: 0
+      - agent_count: 500
+        avg_ms: 0.2294
+        p95_ms: 0.4186
+        us_per_agent: 0.459
+        ops_per_tick: 22482
+        heap_delta_bytes: 0
+      - agent_count: 1000
+        avg_ms: 0.6595
+        p95_ms: 0.9324
+        us_per_agent: 0.659
+        ops_per_tick: 93998
+        heap_delta_bytes: 0

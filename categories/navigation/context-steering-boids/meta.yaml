@@ -1,0 +1,112 @@
+id: navigation/context-steering-boids
+title: 上下文转向与群集避障 (Context Steering & Boids)
+title_en: Circular Interest/Danger Context Steering vs Reynolds Boids & Spatial Hashing
+category: navigation
+order: 4
+tags:
+  [
+    navigation,
+    avoidance,
+    context-steering,
+    boids,
+    spatial-hash,
+    steering,
+    cpu,
+    zero-gc
+  ]
+summary: 用 16 槽位圆形“兴趣图（Interest Map）”与“危险图（Danger Map）”替代传统 Boids 矢量叠加，配合零 GC
+  均匀空间哈希（O(N·K) vs 暴力 O(N²) 可一键切换），实现流畅自然的绕障、侧翼机动与低成本动态避让。
+
+backend:
+  min_api: GLES2
+  webgl_support: webgl2
+  required_features:
+    - instanced_drawing
+    - cpu_flat_typed_array
+  precision:
+    steering_dot_and_weights: highp
+
+mobile:
+  suitability: recommended
+  tier_guidance: "动作游戏、俯视角射击、ARPG 怪物群（需要绕背、保持交战距离、自然绕开移动障碍）的手游高性价比局部避障方案：16
+    槽位全固定循环无分支、极易 SIMD 向量化，开启空间哈希后 200~400 实体稳控在 0.8~1.8 ms 内"
+  tbdr_notes: "纯 CPU 局部避障算法，GPU 零额外开销；相比 ORCA 无需 2D
+    线性规划求解器，指令极简但必须开启空间哈希网格（关闭空间哈希时 400 人退化为 16 万次 O(N²) 配对，CPU 耗时瞬间暴涨 8x~15x）"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "0 (纯 CPU 方向盘评估 + 轻量实例化渲染)"
+  alu_level: very_low
+  bandwidth_level: very_low
+  memory_notes: "仅需一张扁平空间哈希链表（cellHead + agentNext，< 16 KB）和 16 槽位线程局部变量（128
+    字节），完全驻留 CPU L1 Cache。"
+  cpu_profile:
+    complexity_big_o: "O(N · (K_neighbors · S_slots))"
+    cpu_level: low
+    memory_footprint_kb_at_500: 96
+    gc_alloc_per_frame_bytes: 0
+    multithreading_friendly: embarrassingly_parallel
+    determinism: deterministic
+    cache_locality: soa_contiguous
+    unity_burst_speedup_est: "10x–20x vs Mono (16 槽位循环自动展开为 float4 NEON/AVX2 向量)"
+
+tradeoffs:
+  gains: "彻底解决传统 Boids 排斥力与寻路力对冲抵消造成的原地抖动；轻松融合多种战术意图（追击、绕背、避开 AoE
+    红圈、贴墙滑行）；天然实时响应高速动态障碍，无需烘焙"
+  sacrifices: "纯反应式局部规划，没有数学上的无碰撞保证；在极高密度的狭道对冲中可能陷入局部极小值或拥堵停滞（此时 ORCA 表现明显更好）；面对 U
+    形死胡同仍需搭配宏观寻路（NavMesh/Flow Field）"
+  best_for: "ARPG 怪物近战包围与绕背、弹幕/AoE 躲避、高速载具/飞行器绕障、预算吃紧的中低端手游集群避让"
+  avoid_when: "高密度狭道双向对冲且要求严格无穿插无震荡（请升级到 ORCA / RVO2）"
+  fallback_to: null
+  upgrade_to: navigation/orca-rvo2-avoidance
+
+porting_hazards:
+  - nav_spatial_hash_cell_size_2r
+  - nav_zero_gc_hot_path_typed_pool
+  - nav_steering_force_cancellation_deadlock
+  - nav_fixed_timestep_determinism
+  - nav_burst_soa_nativearray_dispose
+
+demo:
+  mode: webgl2
+  scene: nav-arena
+  entry: ./demo.ts
+  external_repos: []
+static_analysis:
+  cpu_benchmark:
+    runner: Node.js v24.14.1 V8 (single-thread JS baseline)
+    cpu_model: Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz
+    scenario: nav-arena chokepoint-clash (40×40m, 64×64 grid, 10% replan/tick for
+      pathfinders, 100% agents/tick for crowd/avoidance)
+    iterations_per_tier: 60
+    algorithm_file: core/context-steering.ts
+    mobile_budget_note: Node.js V8 单线程 JS 实测基线；迁移至 Unity C# Burst + 4~8 核
+      IJobParallelFor 通常可获 6×–16× 加速（移动端 AI 帧预算建议 ≤ 2.0 ms/帧）。
+    tiers:
+      - agent_count: 50
+        avg_ms: 0.1276
+        p95_ms: 0.1889
+        us_per_agent: 2.552
+        ops_per_tick: 348
+        heap_delta_bytes: 0
+      - agent_count: 200
+        avg_ms: 0.4685
+        p95_ms: 0.7763
+        us_per_agent: 2.342
+        ops_per_tick: 3441
+        heap_delta_bytes: 0
+      - agent_count: 500
+        avg_ms: 1.0539
+        p95_ms: 1.251
+        us_per_agent: 2.108
+        ops_per_tick: 6991
+        heap_delta_bytes: 0
+      - agent_count: 1000
+        avg_ms: 2.0423
+        p95_ms: 2.3875
+        us_per_agent: 2.042
+        ops_per_tick: 13069
+        heap_delta_bytes: 0

@@ -1,0 +1,98 @@
+id: water/shallow-water-ripples
+title: 浅水波 PDE 实时交互涟漪 (Shallow-Water Wave Equation)
+title_en: Interactive 2D Wave Equation PDE with Neumann Wall Reflection (RGBA16F
+  Ping-Pong)
+category: water
+order: 4
+tags:
+  [
+    water,
+    ripples,
+    wave-equation,
+    pde,
+    shallow-water,
+    ping-pong,
+    rgba16f,
+    interactive,
+    gles3
+  ]
+summary: 基于 256×256 RGBA16F Ping-Pong 离屏渲染目标实时求解二维波动方程（∂²h/∂t² = c²∇²h），内建石柱与海岸线
+  Neumann 零通量边界条件，实现浮球尾浪与雨滴涟漪的物理碰墙反弹、拐角绕射与波峰干涉。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - render_to_texture_pingpong
+    - color_buffer_half_float
+    - vertex_texture_fetch
+  precision:
+    wave_height_and_cfl: highp
+    ripple_shading: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "动作/开放世界手游中极高性价比的交互水波方案（《原神》涉水涟漪、《战神》《对马岛之魂》浅滩水波）：仅需 1 次 256²
+    RGBA16F 全屏 Pass（约 0.12~0.25 ms，双缓冲共 1 MB），即可同时支撑数十名角色、船只、箭矢与雨滴的真实物理波浪干涉"
+  tbdr_notes: "256×256 尺寸极小，双缓冲单帧读写带宽不足 1.0 MB/f；大世界必须以主角为中心做整纹素吸附滑动窗口（Sliding
+    Window Texel Snap）+ 边缘海绵阻尼（Sponge Layer），严禁把整张 256² 铺满千米大地图"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 1
+  render_targets:
+    - name: shallow_water_pingpong_ab
+      scale: fixed_256x256
+      format: RGBA16F
+      bytes_per_pixel: 8
+  texture_taps_per_pixel: "7 (5×高度场差分法线/聚焦 + 1×微法线 + 1×泡沫)"
+  alu_level: low
+  bandwidth_level: low
+  memory_notes: "双缓冲 256×256 RGBA16F 占 1.0 MB（R=当前波高 h_t，G=上一步波高
+    h_{t-1}，B=障碍物掩码，A=持续尾流白沫）；禁止降级为 RGBA8 否则微小涟漪被 8-bit 量化吞噬并产生高频网格噪声。"
+
+tradeoffs:
+  gains: "真正的物理波传播、干涉叠加、遇柱反弹（Neumann 边界）与绕柱衍射；支持任意数量波源零 CPU
+    寻径开销；波峰聚焦（-Laplacian）直接生成自然涟漪焦散"
+  sacrifices: "严格 2.5D 高度场（无法翻卷拍浪或三维水花飞溅）；强依赖固定时间步长（Fixed Sub-Step）与 CFL 稳定性条件 c²
+    < 0.5，且必须采用半浮点 RGBA16F；超大世界需配合滑动窗口平移"
+  best_for: "角色涉水踩波、快艇/浮球尾浪、雨打水面、Boss 震荡波与庭院水池真实交互"
+  avoid_when: "需要三维倾倒液体/浪花卷破（需 SPH/FLIP 粒子流体）或无需任何物体交互的远景海面"
+  fallback_to: water/mobile-fresnel-water
+  upgrade_to: water/eulerian-navier-stokes
+
+porting_hazards:
+  - water_wave_pde_cfl_explosion_fixed_dt
+  - water_wave_pde_rgba16f_required
+  - water_wave_pde_neumann_wall_reflection
+  - foliage_trail_rt_sliding_window_snap
+  - double_gamma_encoding_in_urp
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: water-cove
+  entry: ./demo.ts
+  external_repos: []
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/ripple-water.frag.glsl
+    work_registers: 32
+    uniform_registers: 82
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.17
+      load_store: 0
+      texture: 0.25
+      varying: 0.25
+      bound: varying/texture
+    longest_path_cycles:
+      arithmetic: 2.11
+      load_store: 0
+      texture: 1.75
+      varying: 0.75
+      bound: arith_fma

@@ -111,3 +111,41 @@
 | `foliage_hiz_prev_frame_disocclusion_pop` | 上一帧 Hi-Z 遮挡剔除在相机快速转过障碍物边缘时引发 1 帧植被闪现 | 近景 8~12 米内跳过 Hi-Z 仅做视锥剔除，或采用 Two-Phase Occlusion Culling |
 | `foliage_compute_indirect_args_reset_barrier` | Compute 裁剪前未清零 `IndirectArgs[1]` (`instanceCount`) 导致跨帧无限累加崩驱动 | 每帧 Dispatch 前通过 Reset Pass 清零 `instanceCount` 并显式插入 RenderGraph UAV 依赖屏障 |
 | `foliage_nanite_wpo_disable_distance` | 对整片远景 Nanite 森林全程开启顶点风动导致虚拟阴影贴图每帧全量失效掉帧 | 必须配置 `WPO Disable Distance`（25~45m 外冻结顶点风动）保住 VSM 阴影页缓存命中率 |
+| `nav_zero_gc_hot_path_typed_pool` | 在寻路/避障热路径中 `new List/Dictionary/PriorityQueue` 或 Lambda 闭包导致手机端每帧 GC 抖动卡顿 | 全部寻路草稿区与空间哈希必须预分配扁平数组（Unity `NativeArray` / `stackalloc`），保证热路径 `GC.Alloc == 0 B/帧` |
+| `nav_astar_stamp_reset_overflow` | 每次 A* 搜索都 `Array.Clear(W*H)` 刷洗 L1 缓存，或用 `ushort` 时间戳跑几分钟溢出撞号导致寻路损坏 | 采用 `uint` 递增时间戳 `searchStamp++` 实现 O(1) 清零，并在接近 `uint.MaxValue - 1` 时执行安全全表清零回绕 |
+| `nav_grid_diagonal_corner_cutting` | 网格 8 邻域斜向移动或 LOS 视线拉直未检查两侧正交墙格，导致实体斜穿墙角卡死 | 斜向步进 `(dx, dz)` 强制校验 `(x+dx, z)` 与 `(x, z+dz)` 均可通行，障碍栅格按 `0.7~1.0 * agentRadius` 预膨胀 |
+| `nav_jps_uniform_cost_limitation` | 对包含泥潭/公路/危险区等多级权重的地图强套标准 JPS 导致绕路错误或彻底失去最优性 | JPS 仅适用于均匀二值通行图；带权重地形改用加权 A*、NavMesh 多边形区域权重或 Flow Field |
+| `nav_time_sliced_replan_budget` | 百人以上单位在同一帧同步触发 A* 重规划造成 10~30 ms 单帧 CPU 尖峰掉帧 | 使用固定容量环形请求队列执行分帧限流（Time-Slicing，每帧限 4~12 次），或切换至 Flow Field / NavMesh |
+| `nav_funnel_winding_handedness_flip` | Three.js 右手 Y-Up 与 Unity 左手 Y-Up 坐标系切换导致 Simple Stupid Funnel 左右 Portal 颠倒、路径穿墙乱折 | 移植到 Unity 左手系时必须验证 `triArea2(Apex, Left, Right)` 符号并与 Portal `(left, right)` 绕序严格对齐（单 L 型拐角单测验证） |
+| `nav_navmesh_clearance_bake_radius` | Funnel 拉直路径紧贴多边形顶点拐弯，若烘焙 NavMesh 未外扩 `agentRadius` 会导致角色半身嵌墙 | 离线/运行时烘焙 NavMesh 时务必设置 `agentRadius` 障碍膨胀净空 |
+| `nav_corridor_agent_offmesh_clamp` | 实体被技能击退或局部避障挤出 NavMesh 边界后 `locatePolygon` 返回 `-1` 导致 AI 永久卡死 | 定位失败时必须执行最近多边形边缘投影回退（Nearest Polygon Clamp）并拉回可行走区 |
+| `nav_unity_navmesh_offmesh_link_sync` | 在 Burst Job 中使用 `NavMeshQuery` 却未注册依赖，主线程动态更新/卸载 `NavMeshSurface` 引发原生野指针崩溃 | 所有 `NavMeshQuery` Job 必须通过 `NavMeshWorld.GetDefaultWorld().AddDependency(jobHandle)` 注册同步屏障 |
+| `nav_flowfield_diagonal_wall_leak` | Flow Field 积分场用 8 邻域扩散或双线性采样未清零墙体权重，导致单位被吸进薄墙角卡死 | 积分场严格使用 4 邻域泛洪，向量提取采用墙面感知中心差分，双线性采样时墙体格权重强制置 0 |
+| `nav_flowfield_unique_goal_explosion` | 为 500 个各自拥有不同终点的单位各自生成一张流场导致内存与 CPU 爆炸 | 流场仅用于少数共享目标并配 LRU 缓存（上限 8~16 张）；大世界须拆为 Sector/Portal 分块流场，高独立目标场景改用 NavMesh |
+| `nav_spatial_hash_cell_size_2r` | 空间哈希单格边长小于最大感知半径 `avoidRadius/neighborDist` 却只查 `3×3` 九宫格，漏检高速逼近邻居 | 强制满足 `cellSize >= max(2 * agentRadius, queryRadius)`，或按 `ceil(queryRadius / cellSize)` 动态扩展搜索格半径 |
+| `nav_steering_force_cancellation_deadlock` | 传统 Boids 将迎面排斥力与前向寻路力矢量直接相加产生零合力，角色在柱子/来人正前方原地抽搐 | 改用 16 槽位 Context Steering 标量危险掩码（`max(0, interest[s] - danger[s])`），保留 `0.10~0.15` 动量偏置打破对称僵局 |
+| `nav_orca_infeasible_lp3_fallback` | 简版 ORCA 省略 `linearProgram3` 投影回退，或在墙体硬约束无解时未释放 `lockedObst` 导致回退到原始 `prefVel` 穿墙或输出 `NaN` | 必须完整实现 `linearProgram3`，当 `beginLine < numObstLines` 时设 `lockedObst = 0` 最小化最大墙体穿透，并做 `isfinite` 兜底 |
+| `nav_orca_static_wall_full_responsibility` | 将静态墙体按 `0.5 * u` 构造、穿透推离速度超过 `MaxSpeed` 击穿 LP1 判别式，或中心入墙时 `dSq < 1e-8` 直接 `continue` 忽略墙体 | 静态障碍按 `1.0 * u` 排在最前端，推离速度严格钳制 `< 0.92 * MaxSpeed`，中心入墙按最近边面法线弹出，`wallSenseDist >= timeHorizonObst * maxSpeed + r` |
+| `nav_fixed_timestep_determinism` | 在变长 `Update(Time.deltaTime)` 中推进避障与位置积分导致帧率波动时轨迹发散、联机帧同步失步 | 核心仿真必须在 `FixedUpdate` 固定 `dt` 中推进，空间哈希按代理 ID 升序构建；强帧同步需开启 Burst `FloatMode.Deterministic` 或定点数 |
+| `nav_burst_soa_nativearray_dispose` | 持久化 `NativeArray` 忘记释放、`stackalloc` 缺 `.asmdef` `allowUnsafeCode`，或对含 `math.isfinite` 的 Job 误用 `FloatMode.Fast` 剥离 NaN 防护 | 在 `OnDestroy` 先 `Complete()` 再 `Dispose()`；含 `isfinite` 的 Job 使用 `FloatMode.Default`/`Deterministic`（严禁 `FloatMode.Fast`）；`stackalloc` 配 `.asmdef` 或用 `FixedList512Bytes` |
+| `water_flowmap_dual_phase_pulsing` | 流向图单周期流速过快或未加相位偏移导致水面周期性“心跳脉动” | 降低流向周期频率，两相位差 `0.5` 并对第二相位叠加非零随机 UV 偏移（如 `vec2(0.37, 0.61)`）与三角波权重混合 |
+| `water_tangent_normal_y_up_swizzle` | 切线空间法线（`+Z` 朝上）直接当世界空间 `Y-Up` 法线使用导致水面高光与折射方向偏转 90° | 在水平 `XZ` 水面上重排为 `vec3(nTS.x, max(0.15, nTS.z), nTS.y)` 或通过标准 TBN 矩阵变换 |
+| `water_transparent_zwrite_sorting` | 半透明前向水体误开 `ZWrite On` 遮挡水下/水面后续粒子，或误放 `Opaque` 队列导致背景不可见 | 前向透明水体用 `Queue="Transparent"` + `ZWrite Off` + `Blend SrcAlpha OneMinusSrcAlpha`；抓屏折射水体用 `Queue="Transparent"` 且不写深度或单独控制排序 |
+| `water_refraction_foreground_depth_leak` | 朴素屏幕折射直接用偏移后 `refrUv` 采样 `OpaqueTexture`，将伸出水面的前景石柱/角色腿部像素拉进周围水面形成脏光晕 | 偏移后先二次采样 `SampleSceneDepth(refrUv)`；若 `refrWaterDepth < 0`（样本在水面之前），立即回退至未偏移 `screenUv` |
+| `water_reversed_z_depth_linearization` | 直接照抄 WebGL2 `[0..1]` 深度反推公式导致 Reversed-Z 平台水深全黑，或在 Android GLES3 (`!UNITY_REVERSED_Z`) 直接把 `[0..1]` 传给 `ComputeWorldSpacePosition` 导致焦散错位/天空 `NaN` | 深度差用 `LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams)`；重建世界坐标前在 `!UNITY_REVERSED_Z` 用 `lerp(UNITY_NEAR_CLIP_VALUE, 1.0, rawDepth)` 重映射并跳过天空像素 |
+| `water_caustics_world_pos_reconstruct_uv_flip` | 在 `UNITY_UV_STARTS_AT_TOP` 平台传入未翻转 screenUv 重建水底世界坐标导致水下焦散上下倒挂，或硬编码水面 `Y=0` 导致高海拔湖面焦散漂移 | 使用 URP `GetNormalizedScreenSpaceUV(IN.positionHCS)` + `ComputeWorldSpacePosition`，且投影高度差用 `(bedWorldPos.y - vWorldPos.y)` |
+| `water_urp_copy_color_downsampling` | 移动端开启全分辨率 `Opaque Texture` 抓屏导致 TBDR 每帧多耗 15~25 MB 外部内存带宽 | 在 URP Asset 将 `Opaque Downsampling` 设为 **`2x Bilinear`**（省 75% 带宽；配合 `refrWaterDepth < 0.05` 防半分辨率柱体边缘渗透） |
+| `water_gerstner_steepness_sum_loop` | 多组 Gerstner 波陡度系数之和 $\sum Q_i > 1.0$（或再乘 `uWaveScale > 1`）导致波峰水平挤压过头自穿打结出现黑面 | 将组合缩放 `uSteepness * ampScale` 全局归一化封顶使 $\sum Q_i \le 0.85$，且在浅水岸线按水深平滑衰减振幅 |
+| `water_oblique_clip_reversed_z_matrix` | 手抄 OpenGL 版 Lengyel 斜近平面矩阵覆盖 Unity 反射相机投影矩阵导致 Reversed-Z 平台倒影全被裁黑，或漏设 `GL.invertCulling` 导致倒影法线/背面全反 | 调用 `reflectCam.CalculateObliqueMatrix(clipPlaneCameraSpace)`、镜像矩阵渲染前后成对设 `GL.invertCulling = true/false`，并用 `ComputeScreenPos` 采样反射 UV |
+| `water_planar_reflection_skybox_near_clip` | 斜近平面修改投影第 3 行后导致远裁剪面倾斜与反射 Pass 内 `_ZBufferParams` 失效，波谷出现岸线漏缝或天空误裁 | 允许极小负向 `clipPlaneOffset ≈ -0.05` 消波谷漏缝，保证天空盒处于 `UNITY_REVERSED_Z` 远平面深度 `0.0`，并在反射 Pass 内不依赖深度重建 |
+| `water_planar_reflection_layer_culling_budget` | 平面反射误调 Unity 6 已移除的 `RenderSingleCamera`、误改全局 `shadowDistance` 破坏主相机阴影，或全分辨率渲染草海导致 DrawCall 翻倍 | 在 `beginCameraRendering` 用 `UniversalRenderPipeline.SubmitRenderRequest`（加防重入守卫）、仅设每相机 `renderShadows = false`、`0.5×` 分辨率并剔除水体/草海层 |
+| `water_wave_pde_cfl_explosion_fixed_dt` | 浅水波方程直接乘变长 `Time.deltaTime` 或令 $c^2 \ge 0.5$，导致 10 帧内棋盘格数值爆炸成 `NaN` 全白 | 严格钳制 `c2 <= 0.42` 并用 60 Hz 固定子步累加器（每帧最多 3 步）驱动 Ping-Pong 更新 |
+| `water_wave_pde_rgba16f_required` | 为省显存将波动方程或欧拉速度/压力场降级为 `RGBA8`，导致微小涟漪量化卡死、产生网格噪点或截断负速度 | 必须使用 `GraphicsFormat.R16G16B16A16_SFloat`（或 `R16G16_SFloat` / `R16_SFloat`）半浮点格式 |
+| `water_wave_pde_neumann_wall_reflection` | Ping-Pong 全屏 Pass 未用 `GetFullScreenTriangleTexCoord` 触发 60 Hz 上下频闪，或障碍边界未用 Neumann 镜像导致波浪在柱边吸干或炸飞 | 全屏 Pass 用 `GetFullScreenTriangleTexCoord`；固体邻格高度取中心值 `hCurr` 实现零通量全反射，外缘加海绵阻尼层 |
+| `water_ns_jacobi_pass_count_tbdr_budget` | 在移动端用高分辨率跑 20~40 轮串行 Jacobi 压力迭代打爆 TBDR Tile Resolve 带宽 | 移动端限 `<= 128²`、热启动上一帧压力（8~12 轮）、30 Hz 降频步进，或用 Compute `groupshared` LDS 合并迭代 / 离线烘焙 Flow Map |
+| `water_ns_vorticity_confinement_overshoot` | 涡度增强系数过高向流场持续注入正反馈能量导致网格级高频发散锯齿 | 限制 `uVorticity` 范围并在平流末尾对 `length(vel)` 做硬上限钳制 |
+| `water_ns_boundary_no_slip_and_pressure_neumann` | 欧拉流体固体边界速度与压力条件写反导致穿柱，或全边界纯 Neumann 热启动压力缺乏 Dirichlet 锚点导致长时运行后 `RGBA16F` 压力直流漂移锁死 | 固体内速度用 Ghost `-vC`（或 `0`）No-Slip，固体邻格压力镜像 `pC`（Neumann），**开放外边界必须钉死 Dirichlet `p = 0.0`** 消除泊松零空间 |
+| `water_fft_cascade_non_harmonic_patch_sizes` | 多级联 FFT 海洋的物理边长成整数倍（如 16/64/256m）导致高空出现规律共振平铺 | 3 级联物理边长取互质比例（如 `11m / 47m / 250m`） |
+| `water_fft_checkerboard_sign_flip` | 中心化海洋频谱做完 2D IFFT 未执行 `(-1)^(x+y)` 符号还原导致海面全是高频针刺 | 在位移组装核中乘以 `((id.x + id.y) & 1) ? -1.0 : 1.0` |
+| `water_fft_async_readback_buoyancy_latency` | 船体浮力用 `Texture2D.ReadPixels` 同步拉取 GPU 位移图造成主线程阻塞卡死 | 降采样主涌浪级联至 `64²` 走 `AsyncGPUReadback`，或在 CPU 评估低频主波峰 |
+| `water_sph_narrow_range_bilateral_depth` | 屏幕空间粒子液体用普通高斯模糊平滑深度导致前景液滴与背景墙壁拉丝粘连 | 使用窄带双边深度滤波（Narrow-Range Filter）钳制深度跳跃 |

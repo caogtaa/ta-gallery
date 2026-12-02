@@ -144,24 +144,58 @@ function StatsBadgeStrip({
       )}
       <span className="font-medium text-slate-100">{tech.title}</span>
       {stats ? (
-        <>
-          <span className="font-mono text-slate-400">
-            Pass <strong className="text-slate-200">{stats.passes}</strong>
-          </span>
-          <span className="font-mono text-slate-400">
-            DC <strong className="text-slate-200">{stats.drawCalls}</strong>
-          </span>
-          <span className="font-mono text-slate-400">
-            RT带宽 <strong className={stats.estimatedRtBandwidthMb > 0 ? 'text-amber-300' : 'text-emerald-300'}>
-              {stats.estimatedRtBandwidthMb.toFixed(2)} MB/f
-            </strong>
-          </span>
-          {stats.shadowMapRes && (
+        stats.cpuStepMs !== undefined ? (
+          <>
             <span className="font-mono text-slate-400">
-              SM <strong className="text-cyan-300">{stats.shadowMapRes}²</strong>
+              CPU{' '}
+              <strong
+                className={
+                  stats.cpuStepMs <= 1.2
+                    ? 'text-emerald-300'
+                    : stats.cpuStepMs <= 2.0
+                      ? 'text-amber-300'
+                      : 'text-rose-300'
+                }
+              >
+                {stats.cpuStepMs.toFixed(2)} ms/f
+              </strong>
             </span>
-          )}
-        </>
+            {stats.cpuP95Ms !== undefined && (
+              <span className="font-mono text-slate-400">
+                P95 <strong className="text-slate-200">{stats.cpuP95Ms.toFixed(2)} ms</strong>
+              </span>
+            )}
+            {stats.activeAgents !== undefined && (
+              <span className="font-mono text-slate-400">
+                实体 <strong className="text-cyan-300">{stats.activeAgents}</strong>
+              </span>
+            )}
+            {stats.cpuOpsLabel && (
+              <span className="font-mono text-slate-400">
+                负载 <strong className="text-indigo-300">{stats.cpuOpsLabel}</strong>
+              </span>
+            )}
+          </>
+        ) : (
+          <>
+            <span className="font-mono text-slate-400">
+              Pass <strong className="text-slate-200">{stats.passes}</strong>
+            </span>
+            <span className="font-mono text-slate-400">
+              DC <strong className="text-slate-200">{stats.drawCalls}</strong>
+            </span>
+            <span className="font-mono text-slate-400">
+              RT带宽 <strong className={stats.estimatedRtBandwidthMb > 0 ? 'text-amber-300' : 'text-emerald-300'}>
+                {stats.estimatedRtBandwidthMb.toFixed(2)} MB/f
+              </strong>
+            </span>
+            {stats.shadowMapRes && (
+              <span className="font-mono text-slate-400">
+                SM <strong className="text-cyan-300">{stats.shadowMapRes}²</strong>
+              </span>
+            )}
+          </>
+        )
       ) : (
         <span className="font-mono text-orange-300">External-Only</span>
       )}
@@ -214,7 +248,11 @@ export const LabViewport: React.FC<LabViewportProps> = ({
             ? 'terrain-ridge'
             : leftTech.demo.scene === 'foliage-meadow'
               ? 'foliage-meadow'
-              : 'shadow-gym'
+              : leftTech.demo.scene === 'nav-arena'
+                ? 'nav-arena'
+                : leftTech.demo.scene === 'water-cove'
+                  ? 'water-cove'
+                  : 'shadow-gym'
   ) as SceneCameraPreset;
   const lastSceneRef = React.useRef<SceneCameraPreset | null>(null);
 

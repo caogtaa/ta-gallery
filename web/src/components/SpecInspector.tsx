@@ -51,6 +51,9 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
   const activeCoreFile = activeTech.core_files[activeFileIdx] ?? activeTech.core_files[0];
   const mobileBadge = getMobileBadgeMeta(activeTech.mobile.suitability);
   const mali = activeTech.static_analysis?.malioc;
+  const cpuProf = activeTech.cost_profile.cpu_profile;
+  const cpuBench = activeTech.static_analysis?.cpu_benchmark;
+  const isCpuTech = Boolean(cpuProf || cpuBench);
 
   return (
     <section className="border-t border-slate-800 bg-[#0d111a]">
@@ -59,8 +62,8 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
         <div className="flex flex-wrap items-center gap-1.5">
           {[
             { id: 'spec', label: '算法规约 (spec.md)', icon: FileText },
-            { id: 'core', label: `纯净着色器 (${activeTech.core_files.length})`, icon: Code2 },
-            { id: 'mobile', label: '移动端 / Mali-G78 与移植隐患', icon: Cpu },
+            { id: 'core', label: `${isCpuTech ? '纯净核心源码' : '纯净着色器'} (${activeTech.core_files.length})`, icon: Code2 },
+            { id: 'mobile', label: isCpuTech ? 'CPU 基准 / 移动端与移植隐患' : '移动端 / Mali-G78 与移植隐患', icon: Cpu },
             { id: 'agent', label: 'AI Agent 跨引擎移植', icon: Bot },
           ].map((item) => {
             const Icon = item.icon;
@@ -190,60 +193,136 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
               </div>
             </div>
 
-            {/* Mali Offline Compiler Card */}
+            {/* Mali Offline Compiler OR CPU Benchmark & Multi-Core Evaluation Card */}
             <div className="space-y-3 rounded-xl border border-slate-800 bg-[#121723] p-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">Arm Mali 离线静态分析</h3>
-                <span className="font-mono text-[11px] text-cyan-400">{mali ? mali.gpu : 'N/A'}</span>
-              </div>
-              {mali ? (
+              {isCpuTech ? (
                 <>
-                  <div className="font-mono text-[11px] text-slate-400">
-                    目标着色器：{mali.shader_file} ({mali.compiler_version})
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-emerald-300">CPU 基准测试与多核/Burst 评估</h3>
+                    <span className="font-mono text-[11px] text-emerald-400">{cpuProf?.gc_alloc_per_frame_bytes ?? 0}B GC</span>
                   </div>
-                  <div className="grid grid-cols-3 gap-2 text-center">
-                    <div className="rounded-lg bg-[#0b0e14] p-2.5">
-                      <div className="text-[10px] text-slate-500">工作寄存器</div>
-                      <div className="mt-0.5 font-mono text-base font-bold text-cyan-300">{mali.work_registers}</div>
+
+                  {cpuProf && (
+                    <div className="grid grid-cols-2 gap-2 text-[11px]">
+                      <div className="rounded-lg bg-[#0b0e14] p-2">
+                        <div className="text-[10px] text-slate-500">时间复杂度</div>
+                        <div className="mt-0.5 font-mono text-cyan-300">{cpuProf.complexity_big_o}</div>
+                      </div>
+                      <div className="rounded-lg bg-[#0b0e14] p-2">
+                        <div className="text-[10px] text-slate-500">500 实体内存 / 局部性</div>
+                        <div className="mt-0.5 font-mono text-slate-200">
+                          {cpuProf.memory_footprint_kb_at_500} KB · {cpuProf.cache_locality}
+                        </div>
+                      </div>
+                      <div className="rounded-lg bg-[#0b0e14] p-2">
+                        <div className="text-[10px] text-slate-500">多线程并行度</div>
+                        <div className="mt-0.5 font-mono text-emerald-300">{cpuProf.multithreading_friendly}</div>
+                      </div>
+                      <div className="rounded-lg bg-[#0b0e14] p-2">
+                        <div className="text-[10px] text-slate-500">帧同步确定性</div>
+                        <div className="mt-0.5 font-mono text-amber-300">{cpuProf.determinism}</div>
+                      </div>
                     </div>
-                    <div className="rounded-lg bg-[#0b0e14] p-2.5">
-                      <div className="text-[10px] text-slate-500">最长 ALU 周期</div>
-                      <div className="mt-0.5 font-mono text-base font-bold text-amber-300">{mali.longest_path_cycles.arithmetic}</div>
+                  )}
+
+                  {cpuProf?.unity_burst_speedup_est && (
+                    <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/[0.07] px-2.5 py-2 text-[11px] text-emerald-200">
+                      <strong>Unity Burst / Job 预期：</strong>{cpuProf.unity_burst_speedup_est}
                     </div>
-                    <div className="rounded-lg bg-[#0b0e14] p-2.5">
-                      <div className="text-[10px] text-slate-500">最长 Tex 周期</div>
-                      <div className="mt-0.5 font-mono text-base font-bold text-indigo-300">{mali.longest_path_cycles.texture}</div>
+                  )}
+
+                  {cpuBench ? (
+                    <div className="space-y-1.5">
+                      <div className="font-mono text-[10px] text-slate-400">
+                        实测源码：{cpuBench.algorithm_file} · {cpuBench.runner}
+                      </div>
+                      <table className="w-full border-collapse rounded-lg bg-[#0b0e14] font-mono text-[11px]">
+                        <thead>
+                          <tr className="border-b border-slate-800 text-[10px] text-slate-500">
+                            <th className="px-2 py-1.5 text-left">规模</th>
+                            <th className="px-2 py-1.5 text-right">均值</th>
+                            <th className="px-2 py-1.5 text-right">P95</th>
+                            <th className="px-2 py-1.5 text-right">μs/人</th>
+                            <th className="px-2 py-1.5 text-right">Ops/帧</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-800/70">
+                          {cpuBench.tiers.map((tier) => (
+                            <tr key={tier.agent_count}>
+                              <td className="px-2 py-1 text-slate-300">{tier.agent_count} 人</td>
+                              <td className={`px-2 py-1 text-right ${tier.avg_ms > 2.0 ? 'text-rose-400 font-semibold' : 'text-emerald-300'}`}>
+                                {tier.avg_ms.toFixed(3)}ms
+                              </td>
+                              <td className="px-2 py-1 text-right text-amber-300">{tier.p95_ms.toFixed(3)}ms</td>
+                              <td className="px-2 py-1 text-right text-cyan-300">{tier.us_per_agent.toFixed(2)}</td>
+                              <td className="px-2 py-1 text-right text-slate-400">{tier.ops_per_tick}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
-                  </div>
-                  <div className="space-y-1 rounded-lg border border-slate-800 bg-[#0b0e14] p-2.5 font-mono text-[11px] text-slate-300">
-                    <div>Bound Pipeline: <span className="text-cyan-300">{mali.longest_path_cycles.bound}</span></div>
-                    <div>Load/Store: {mali.longest_path_cycles.load_store}c · Varying: {mali.longest_path_cycles.varying}c</div>
-                    <div>Stack Spilling: {mali.stack_spilling ? 'YES (警告)' : 'No'} · Late ZS: {mali.has_late_zs_update ? 'YES' : 'No'}</div>
-                  </div>
+                  ) : (
+                    <p className="text-xs leading-relaxed text-slate-500">
+                      该条目为原生多核架构参考（无单线程 JS 基准）；可运行 `pnpm run bench:cpu -- --write` 更新全部可运行 CPU 算法实测数据。
+                    </p>
+                  )}
                 </>
               ) : (
-                <p className="text-xs leading-relaxed text-slate-500">
-                  该条目为引擎专属方案或尚未运行 `pnpm run bench:malioc -- --write` 采集静态编译指标。
-                </p>
-              )}
+                <>
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">Arm Mali 离线静态分析</h3>
+                    <span className="font-mono text-[11px] text-cyan-400">{mali ? mali.gpu : 'N/A'}</span>
+                  </div>
+                  {mali ? (
+                    <>
+                      <div className="font-mono text-[11px] text-slate-400">
+                        目标着色器：{mali.shader_file} ({mali.compiler_version})
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 text-center">
+                        <div className="rounded-lg bg-[#0b0e14] p-2.5">
+                          <div className="text-[10px] text-slate-500">工作寄存器</div>
+                          <div className="mt-0.5 font-mono text-base font-bold text-cyan-300">{mali.work_registers}</div>
+                        </div>
+                        <div className="rounded-lg bg-[#0b0e14] p-2.5">
+                          <div className="text-[10px] text-slate-500">最长 ALU 周期</div>
+                          <div className="mt-0.5 font-mono text-base font-bold text-amber-300">{mali.longest_path_cycles.arithmetic}</div>
+                        </div>
+                        <div className="rounded-lg bg-[#0b0e14] p-2.5">
+                          <div className="text-[10px] text-slate-500">最长 Tex 周期</div>
+                          <div className="mt-0.5 font-mono text-base font-bold text-indigo-300">{mali.longest_path_cycles.texture}</div>
+                        </div>
+                      </div>
+                      <div className="space-y-1 rounded-lg border border-slate-800 bg-[#0b0e14] p-2.5 font-mono text-[11px] text-slate-300">
+                        <div>Bound Pipeline: <span className="text-cyan-300">{mali.longest_path_cycles.bound}</span></div>
+                        <div>Load/Store: {mali.longest_path_cycles.load_store}c · Varying: {mali.longest_path_cycles.varying}c</div>
+                        <div>Stack Spilling: {mali.stack_spilling ? 'YES (警告)' : 'No'} · Late ZS: {mali.has_late_zs_update ? 'YES' : 'No'}</div>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="text-xs leading-relaxed text-slate-500">
+                      该条目为引擎专属方案或尚未运行 `pnpm run bench:malioc -- --write` 采集静态编译指标。
+                    </p>
+                  )}
 
-              <div className="space-y-1 pt-1">
-                <div className="text-[11px] font-semibold text-slate-300">变量精度红线</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {Object.entries(activeTech.backend.precision).map(([k, v]) => (
-                    <span
-                      key={k}
-                      className={`rounded border px-2 py-0.5 font-mono text-[10px] ${
-                        v === 'highp'
-                          ? 'border-rose-500/35 bg-rose-500/10 text-rose-300'
-                          : 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
-                      }`}
-                    >
-                      {k}: {v}
-                    </span>
-                  ))}
-                </div>
-              </div>
+                  <div className="space-y-1 pt-1">
+                    <div className="text-[11px] font-semibold text-slate-300">变量精度红线</div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {Object.entries(activeTech.backend.precision).map(([k, v]) => (
+                        <span
+                          key={k}
+                          className={`rounded border px-2 py-0.5 font-mono text-[10px] ${
+                            v === 'highp'
+                              ? 'border-rose-500/35 bg-rose-500/10 text-rose-300'
+                              : 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
+                          }`}
+                        >
+                          {k}: {v}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Porting Hazards */}

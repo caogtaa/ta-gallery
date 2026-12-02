@@ -12,7 +12,7 @@ const SHARED_ASSETS_DIR = path.join(ROOT, 'shared', 'assets');
 
 const MAX_TECHNIQUE_BINARY_BYTES = 512 * 1024; // 512 KB per technique
 const MAX_SHARED_ASSETS_BYTES = 10 * 1024 * 1024; // 10 MB shared assets
-const TEXT_EXTENSIONS = new Set(['.yaml', '.yml', '.md', '.glsl', '.wgsl', '.hlsl', '.txt', '.ts', '.tsx', '.json']);
+const TEXT_EXTENSIONS = new Set(['.yaml', '.yml', '.md', '.glsl', '.wgsl', '.hlsl', '.txt', '.ts', '.tsx', '.cs', '.json']);
 
 function getDirBinarySize(dir: string): number {
   if (!fs.existsSync(dir)) return 0;

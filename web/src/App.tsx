@@ -92,6 +92,7 @@ export function App() {
   };
 
   const maliBenchCount = catalog.techniques.filter((t) => Boolean(t.static_analysis?.malioc)).length;
+  const cpuBenchCount = catalog.techniques.filter((t) => Boolean(t.static_analysis?.cpu_benchmark)).length;
 
   return (
     <div className="min-h-screen bg-[#0b0e14] text-slate-100">
@@ -143,11 +144,11 @@ export function App() {
           <div className="hidden items-center gap-3 text-[11px] text-slate-400 md:flex">
             <span className="inline-flex items-center gap-1">
               <Cpu className="h-3.5 w-3.5 text-cyan-400" />
-              Mali-G78 基准: {maliBenchCount}/{catalog.techniques.length}
+              Mali-G78: {maliBenchCount} · CPU基准: {cpuBenchCount}
             </span>
             <span className="inline-flex items-center gap-1">
               <Bot className="h-3.5 w-3.5 text-indigo-400" />
-              Agent Skill: Unity URP Ready
+              Agent Skill: Unity URP / Burst Ready
             </span>
           </div>
         </div>

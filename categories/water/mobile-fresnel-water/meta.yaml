@@ -1,0 +1,79 @@
+id: water/mobile-fresnel-water
+title: 移动端轻量双法线水体 (Mobile Fresnel & Flow-Map Water)
+title_en: Zero-RT Forward Dual-Normal / Flow-Map Fresnel Water
+category: water
+order: 1
+tags: [ water, mobile, fresnel, flow-map, dual-normal, zero-rt, gles2 ]
+summary: 零离屏 RT、零抓屏 CopyColor/CopyDepth 的极致轻量单 Pass 前向水体：通过双层反向卷动法线（或 Valve
+  双相位流向图平流）、Schlick 菲涅尔、程序天空近似反射与 GGX 太阳碎光，构成中低端手游的基准水体方案。
+
+backend:
+  min_api: GLES2
+  webgl_support: webgl2
+  required_features:
+    - standard_alpha_blend
+    - texture_2d
+  precision:
+    world_pos_and_uv: highp
+    normal_and_fresnel: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "中低端 Android / GLES 2.0~3.0 手游、MOBA 河道与开放世界低画质档的首选基线：零额外 Pass、零
+    CopyColor/CopyDepth 带宽消耗，单水体 DrawCall 即可获得流畅的动态波纹、菲涅尔天光反射与碎金高光"
+  tbdr_notes: "对移动 TBDR 架构极度友好——完全跳过全屏 Color/Depth Resolve 回写主存，仅在半透明队列执行 1
+    次前向渲染（每像素仅 3 次纹理采样）"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "3 (2× 法线贴图 + 1× 泡沫噪声)"
+  alu_level: low
+  bandwidth_level: very_low
+  memory_notes: "仅需 2 张 256² 无缝压缩贴图（ASTC 6x6 共约 60 KB），零运行时 RT 显存。"
+
+tradeoffs:
+  gains: "零离屏 Pass 与零 TBDR 抓屏带宽；兼容 GLES 2.0
+    至全平台；支持一键切换双相位流向图（Flow-Map）让水流绕礁石自然转向；极低寄存器与 ALU 开销"
+  sacrifices: "无法实现真实的水下折射扭曲与投影焦散；无法自动为运行时动态插入水中的柱子/角色生成贴边泡沫（只能依赖离线烘焙顶点色或近似岸深）；反射\
+    仅能读取天空盒/探针而无真实场景倒影"
+  best_for: "低端机兼容档位、MOBA/MMO 河道与池塘、远景大面积水域、严格禁止 CopyDepth/CopyColor 的轻量管线"
+  avoid_when: "主角需要清澈透视水下遗迹/鱼群折射焦散（请升级至深度折射水体）或追求镜面写实倒影（请升级至 Gerstner 平面反射）"
+  fallback_to: null
+  upgrade_to: water/depth-refraction-caustics
+
+porting_hazards:
+  - water_flowmap_dual_phase_pulsing
+  - water_tangent_normal_y_up_swizzle
+  - water_transparent_zwrite_sorting
+  - double_gamma_encoding_in_urp
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: water-cove
+  entry: ./demo.ts
+  external_repos: []
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/mobile-water.frag.glsl
+    work_registers: 32
+    uniform_registers: 72
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 2.16
+      load_store: 0
+      texture: 0.75
+      varying: 0.5
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 2.72
+      load_store: 0
+      texture: 0.75
+      varying: 0.5
+      bound: arith_fma

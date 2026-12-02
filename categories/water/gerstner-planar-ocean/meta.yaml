@@ -1,0 +1,101 @@
+id: water/gerstner-planar-ocean
+title: Gerstner 物理海浪与平面镜反射 (Gerstner Waves & Planar Reflection)
+title_en: 6-Wave Trochoidal Gerstner Displacement, Crest SSS & Oblique Planar Reflection
+category: water
+order: 3
+tags:
+  [
+    water,
+    ocean,
+    gerstner,
+    planar-reflection,
+    oblique-clipping,
+    sss,
+    gles3
+  ]
+summary: 在顶点阶段叠加 6 组多向 Gerstner
+  摆线海浪并解析求导法线与浪峰折叠白沫，叠加逆光浪尖次表面散射（SSS），同时以斜近平面裁剪（Oblique Near-Plane
+  Clipping）镜像相机渲染半分辨率实时平面倒影。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - depth_texture
+    - planar_mirror_render_target
+    - oblique_projection_clipping
+  precision:
+    gerstner_phase_and_normal: highp
+    reflection_and_sss: mediump
+
+mobile:
+  suitability: conditional
+  tier_guidance: "高端移动机与 PC/主机开放海面、写实湖泊的标杆方案：6 波 Gerstner 顶点位移本身在移动端非常轻（< 0.3
+    ms），真正开销在平面反射相机使场景渲染 DrawCall 近似翻倍；手游落地必须将反射 RT 降至 1/2~1/4 分辨率且剔除小物件/阴影层"
+  tbdr_notes: "包含半分辨率 Planar Reflection RT 与 Depth Prepass 两个离屏 Pass；移动端可将反射层仅限天空盒
+    + 地形 + 主建筑，关闭反射相机 MSAA 与阴影以将带宽压到 4~6 MB/帧"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 2
+  render_targets:
+    - name: planar_reflection_rt
+      scale: half_res
+      format: RGBA8_D16
+      bytes_per_pixel: 6
+    - name: depth_prepass_rt
+      scale: full_res_or_half_res
+      format: D24
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: "5 (1×平面反射 + 1×深度 + 2×微法线 + 1×泡沫)"
+  alu_level: medium
+  bandwidth_level: high
+  memory_notes: "半分辨率反射 RT + 深度图在 1080p 下约占 5 MB 显存，主要瓶颈为反射相机的额外几何提交（DrawCall × 2）。"
+
+tradeoffs:
+  gains: "真实的 3D 尖峰宽谷海浪轮廓（支持 CPU 同步评估浮力）；零屏幕空间遮挡缺失的精准石拱/灯塔实时倒影；浪尖逆光翡翠色 SSS
+    与浪峰折叠白沫极富电影感"
+  sacrifices: "平面反射相机几乎使几何绘制翻倍（移动端需严格 Layer
+    剔除与降分辨率）；斜近平面裁剪仅适用于平坦水面，大浪起伏处边缘偶发轻微反射拉伸；超过 8~12 组波后顶点 ALU 与周期重复性开始显现（需升级 FFT
+    海面）"
+  best_for: "近海/开放海域、写实镜面湖泊、古风庭院倒影水池、需要浮力同步的船只航行场景"
+  avoid_when: "超多动态杂兵与复杂室内场景同屏的移动端低端机（请改用反射探针/SSR 或移动端双法线水体）"
+  fallback_to: water/depth-refraction-caustics
+  upgrade_to: water/fft-ocean-sph-fluid
+
+porting_hazards:
+  - water_gerstner_steepness_sum_loop
+  - water_oblique_clip_reversed_z_matrix
+  - water_reversed_z_depth_linearization
+  - water_planar_reflection_layer_culling_budget
+  - water_planar_reflection_skybox_near_clip
+  - double_gamma_encoding_in_urp
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: water-cove
+  entry: ./demo.ts
+  external_repos: []
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/gerstner-ocean.frag.glsl
+    work_registers: 32
+    uniform_registers: 124
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 2.56
+      load_store: 1
+      texture: 1.25
+      varying: 1
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 2.81
+      load_store: 1
+      texture: 1
+      varying: 1.13
+      bound: arith_fma

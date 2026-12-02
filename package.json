@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "validate": "tsx scripts/validate.ts",
     "build:index": "tsx scripts/build-index.ts",
-    "bench:malioc": "tsx scripts/malioc-bench.ts"
+    "bench:malioc": "tsx scripts/malioc-bench.ts",
+    "bench:cpu": "tsx scripts/cpu-bench.ts"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",

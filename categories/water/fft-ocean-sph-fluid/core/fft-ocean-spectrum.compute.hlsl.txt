@@ -1,0 +1,143 @@
+// =============================================================================
+// TA Gallery — Reference Unity Compute Shader: Tessendorf FFT Ocean Spectrum
+// (Time-Evolved H(k,t) -> Dual-Packed Complex Spectra -> Stockham IFFT -> Full Jacobian)
+// Engine-Only Architecture Reference (GLES 3.1+ Compute / Vulkan / Metal / DX12)
+//
+// CONVENTIONS:
+//   - IDFT Sign: Standard Tessendorf unnormalized inverse DFT `sum_k H(k,t) * exp(+i * k·x)`
+//     (no 1/N^2 factor; spectrum amplitude is scaled in H0).
+//   - Real-Pair Packing: Two real Hermitian spatial fields (A, B) are packed into one complex
+//     spectrum `S = A_hat + i * B_hat` so a single complex 2D Stockham IFFT returns `float2(A, B)`,
+//     halving IFFT dispatch count and groupshared LDS traffic!
+//   - Linear Slope Output: `_SlopeFoldTex` stores UNNORMALIZED `(dY/dx, dY/dz)` so the water
+//     shader can linearly sum 3 non-harmonic cascades (11m / 47m / 250m) before normalizing once!
+// =============================================================================
+
+#pragma kernel CSUpdateSpectrum
+#pragma kernel CSAssembleDisplacement
+
+static const float TWO_PI = 6.28318530718;
+static const float GRAVITY = 9.81;
+
+// Precomputed initial JONSWAP/Phillips spectrum H0(k) and conjugate H0(-k)*
+Texture2D<float4> _H0Spectrum; // RG = H0(k), BA = conj(H0(-k))
+
+// 4 single-complex (float2) spectra fed into standard Radix-2 Stockham 2D IFFT (exp(+i * k·x)):
+//   _SpecHeightChopX: real=Dy,    imag=Dx
+//   _SpecChopZSlopeX: real=Dz,    imag=dY/dx
+//   _SpecSlopeZJacXX: real=dY/dz, imag=dDx/dx
+//   _SpecJacZZJacXZ : real=dDz/dz, imag=dDx/dz (full rotationally invariant Jacobian!)
+RWTexture2D<float2> _SpecHeightChopX;
+RWTexture2D<float2> _SpecChopZSlopeX;
+RWTexture2D<float2> _SpecSlopeZJacXX;
+RWTexture2D<float2> _SpecJacZZJacXZ;
+
+// Post-IFFT spatial outputs (each float2 carries two real spatial channels: .x and .y)
+Texture2D<float2> _IfftHeightChopX;
+Texture2D<float2> _IfftChopZSlopeX;
+Texture2D<float2> _IfftSlopeZJacXX;
+Texture2D<float2> _IfftJacZZJacXZ;
+
+RWTexture2D<float4> _DisplacementTex; // RGB = (Dx, Dy, Dz), A = Jacobian J
+RWTexture2D<float4> _SlopeFoldTex;    // RG = unnormalized linear slopes (dY/dx, dY/dz), B = J, A = instantaneous foldFoam
+
+uint  _Resolution; // e.g. 256 (3 non-harmonic cascades: 250m swell, 47m mid, 11m capillary)
+float _PatchSize;  // Physical world meters of this cascade
+float _Time;
+float _Choppiness; // Positive horizontal chop factor lambda (~1.0 - 1.4)
+float _FoamBias;
+
+float2 ComplexMul(float2 a, float2 b)
+{
+    return float2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);
+}
+
+// Pack two Hermitian complex spectra (A, B) into single complex spectrum S = A + i * B
+float2 PackRealPair(float2 a, float2 b)
+{
+    return float2(a.x - b.y, a.y + b.x);
+}
+
+[numthreads(8, 8, 1)]
+void CSUpdateSpectrum(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= _Resolution || id.y >= _Resolution) return;
+
+    int halfN = (int)(_Resolution >> 1);
+    int2 n = int2((int)id.x - halfN, (int)id.y - halfN);
+
+    // Explicitly zero DC (0,0) and unpaired Nyquist bins to guarantee exact real-valued spatial IFFT
+    if ((n.x == 0 && n.y == 0) || n.x == -halfN || n.y == -halfN)
+    {
+        _SpecHeightChopX[id.xy] = 0.0;
+        _SpecChopZSlopeX[id.xy] = 0.0;
+        _SpecSlopeZJacXX[id.xy] = 0.0;
+        _SpecJacZZJacXZ[id.xy]  = 0.0;
+        return;
+    }
+
+    float2 kVec = float2(n) * (TWO_PI / _PatchSize);
+    float kLen = length(kVec);
+
+    // Deep-water dispersion relation: omega(k) = sqrt(g * |k|)
+    float omega = sqrt(GRAVITY * kLen);
+    float s, c;
+    sincos(omega * _Time, s, c);
+
+    float4 h0 = _H0Spectrum[id.xy];
+    float2 hkt = ComplexMul(h0.xy, float2(c, s)) + ComplexMul(h0.zw, float2(c, -s));
+
+    // Under IDFT exp(+i*k·x):
+    //   Crest at h(x) = +A cos(kx) must PINCH INWARD toward crest -> D_x(x) = -A sin(kx)
+    //   => D_x(k) = +i * (kx / |k|) * h(k,t) = (-hkt.y * invK.x, +hkt.x * invK.x)
+    //   => dDx/dx(k) = i*kx * D_x(k) = -(kx^2 / |k|) * h(k,t) < 0 at crests (J < 1 pinches crests!)
+    //   => dDx/dz(k) = -(kx * kz / |k|) * h(k,t) (symmetric off-diagonal for rotational invariance!)
+    float2 invK = kVec / kLen;
+    float2 chopX  = float2(-hkt.y * invK.x,  hkt.x * invK.x);
+    float2 chopZ  = float2(-hkt.y * invK.y,  hkt.x * invK.y);
+    float2 slopeX = float2(-hkt.y * kVec.x,  hkt.x * kVec.x); // i * kx * hkt
+    float2 slopeZ = float2(-hkt.y * kVec.y,  hkt.x * kVec.y); // i * kz * hkt
+    float2 dDx_dx = -hkt * (kVec.x * invK.x);
+    float2 dDz_dz = -hkt * (kVec.y * invK.y);
+    float2 dDx_dz = -hkt * (kVec.x * invK.y);
+
+    _SpecHeightChopX[id.xy] = PackRealPair(hkt, chopX);
+    _SpecChopZSlopeX[id.xy] = PackRealPair(chopZ, slopeX);
+    _SpecSlopeZJacXX[id.xy] = PackRealPair(slopeZ, dDx_dx);
+    _SpecJacZZJacXZ[id.xy]  = PackRealPair(dDz_dz, dDx_dz);
+}
+
+// Executed after 2D Horizontal + Vertical Stockham Radix-2 IFFT passes (exp(+i*k·x))
+[numthreads(8, 8, 1)]
+void CSAssembleDisplacement(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= _Resolution || id.y >= _Resolution) return;
+
+    // Checkerboard sign flip (-1)^(x + y) restores centered FFT spectrum phase
+    float signFlip = ((id.x + id.y) & 1u) != 0u ? -1.0 : 1.0;
+
+    float2 h_dx   = _IfftHeightChopX[id.xy] * signFlip;
+    float2 dz_sx  = _IfftChopZSlopeX[id.xy] * signFlip;
+    float2 sz_jxx = _IfftSlopeZJacXX[id.xy] * signFlip;
+    float2 jzz_xz = _IfftJacZZJacXZ[id.xy]  * signFlip;
+
+    float dy = h_dx.x;
+    float dx = h_dx.y * _Choppiness;
+    float dz = dz_sx.x * _Choppiness;
+
+    // Full rotationally invariant 2D Jacobian determinant:
+    //   J = (1 + lambda*dDx/dx)*(1 + lambda*dDz/dz) - (lambda*dDx/dz)^2
+    // At breaking wave crests, dDx/dx < 0 drives J -> 0 (or < 0), emitting whitecap spray foam!
+    float jxx = 1.0 + _Choppiness * sz_jxx.y;
+    float jzz = 1.0 + _Choppiness * jzz_xz.x;
+    float jxz = _Choppiness * jzz_xz.y;
+    float jacobian = jxx * jzz - jxz * jxz;
+    float foldFoam = saturate(_FoamBias - jacobian);
+
+    // Chop-compensated linear slopes (sum across cascades in fragment shader, then normalize once!)
+    float sx = dz_sx.y / max(jxx, 0.25);
+    float sz = sz_jxx.x / max(jzz, 0.25);
+
+    _DisplacementTex[id.xy] = float4(dx, dy, dz, jacobian);
+    _SlopeFoldTex[id.xy]    = float4(sx, sz, jacobian, foldFoam);
+}

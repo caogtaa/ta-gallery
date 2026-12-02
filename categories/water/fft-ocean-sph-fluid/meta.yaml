@@ -1,0 +1,87 @@
+id: water/fft-ocean-sph-fluid
+title: 计算着色器 FFT 海面与 SPH/FLIP 粒子流体 (FFT Ocean & SPH Fluid)
+title_en: Cascaded Compute FFT Spectral Ocean (JONSWAP) & 3D PBD/SPH Particle Fluids
+category: water
+order: 6
+tags:
+  [
+    water,
+    ocean,
+    fft,
+    jonswap,
+    compute-shader,
+    sph,
+    pbd,
+    flip,
+    external-only
+  ]
+summary: 面向次世代海战与 3D 泼溅液体的旗舰架构：通过 Compute Shader 计算 3 级联 JONSWAP/Phillips 海洋频谱 + Stockham 基-2 IFFT 零平铺大洋与 Jacobian 折浪白沫，以及 3D 粒子流体（SPH/PBD + 窄带双边深度屏幕空间液面重构）。
+
+backend:
+  min_api: GLES3.1_Compute
+  webgl_support: none
+  required_features:
+    - compute_shader
+    - storage_texture_rw_rgba16f
+    - groupshared_lds_memory
+  precision:
+    fft_twiddle_and_spectrum: highp
+    surface_shading: mediump
+
+mobile:
+  suitability: conditional
+  tier_guidance: "高端移动机（Vulkan/Metal Compute）已可稳定运行 2~3 级联 128²~256² FFT 海面（约 0.4~0.8 ms）；但 3D 十万级 SPH/FLIP 粒子流体仍主要面向 PC/主机旗舰或特定演示关卡，移动端应降级为 Gerstner 海浪 + 256² 浅水波 PDE"
+  tbdr_notes: "Stockham IFFT 可在单次 Compute Dispatch 内借助 groupshared LDS 片上共享内存完成整行/整列蝴蝶变换，彻底消除传统图形管线 Ping-Pong FBO 切换与主存带宽消耗"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 4
+  render_targets:
+    - name: fft_cascade_displacement_and_normal_arrays
+      scale: fixed_256x256_x3_cascades
+      format: RGBA16F
+      bytes_per_pixel: 8
+  texture_taps_per_pixel: "6 (3级联 Displacement/Normal 采样 + 折射/反射)"
+  alu_level: high
+  bandwidth_level: medium
+  memory_notes: "3 级联 256² RGBA16F 位移+法线图集约占 3 MB 显存；借助 LDS 共享内存 IFFT，带宽远低于同分辨率多 Pass 欧拉流体。"
+
+tradeoffs:
+  gains: "由数万组物理海洋波频谱叠加而成，彻底根除 Gerstner 波浪的周期重复感；精确解析斜率与 Jacobian 折浪白沫；3D SPH/FLIP 可实现倒水、浪花泼溅与刚体双向耦合"
+  sacrifices: "强依赖 Compute Shader、RWTexture2D 与 groupshared LDS（WebGL2 无法直接运行，需 WebGPU 或原生引擎）；FFT 频谱海面需要 AsyncGPUReadback 或降采样 CPU 采样支持船只浮力同步"
+  best_for: "PC/主机航海与开放海洋（《盗贼之海》《刺客信条》《地平线》）、Unity HDRP Water、UE5 Water + Niagara Fluids"
+  avoid_when: "WebGL2 / GLES 3.0 项目或中小体量水体（请回退至 Gerstner 平面反射海浪或深度折射水体）"
+  fallback_to: water/gerstner-planar-ocean
+  upgrade_to: null
+
+porting_hazards:
+  - water_fft_cascade_non_harmonic_patch_sizes
+  - water_fft_checkerboard_sign_flip
+  - water_fft_async_readback_buoyancy_latency
+  - water_sph_narrow_range_bilateral_depth
+  - water_wave_pde_rgba16f_required
+  - urp_render_graph_compute_pass
+
+demo:
+  mode: external-only
+  scene: water-cove
+  entry: null
+  preview_note: "真正的 Stockham LDS IFFT 海洋频谱求解与十万级 SPH/FLIP 3D 粒子流体依赖 Compute Shader + groupshared 共享内存（WebGL2 无 Compute 支持）。可查看下方完整 Unity Compute Shader（JONSWAP 频谱演化与 Jacobian 折浪合成）参考源码，或切回 Gerstner 海浪 / 欧拉流体实时体验。"
+  external_repos:
+    - engine: Unity
+      title: Unity HDRP Water System & BoatAttack (URP)
+      url: https://docs.unity3d.com/Packages/com.unity.render-pipelines.high-definition@17.0/manual/WaterSystem.html
+      notes: Unity 官方 3 级联 FFT 海洋频谱、波浪白沫与水下体积雾实现；BoatAttack 为 URP 开源实战标杆
+    - engine: Unity / Compute
+      title: gasgiant / FFT-Ocean (Unity Compute JONSWAP + 3-Cascade IFFT)
+      url: https://github.com/gasgiant/FFT-Ocean
+      notes: 业界广受好评的开源 Unity Compute Shader JONSWAP 频谱 + 3 级联无平铺 FFT 海面参考工程
+    - engine: Unreal Engine 5
+      title: UE5 Water Plugin & Niagara Fluids (FLIP / Shallow Water)
+      url: https://dev.epicgames.com/documentation/en-us/unreal-engine/water-system-in-unreal-engine
+      notes: Unreal 5 内置河海湖水体与基于 Compute Shader 的 Niagara 2D/3D FLIP 粒子流体框架
+    - engine: Cross-Engine / Paper
+      title: Jerry Tessendorf — Simulating Ocean Water & Screen-Space Fluid Rendering (NVIDIA)
+      url: https://people.computing.clemson.edu/~jtessen/reports/papers_files/coursenotes2004.pdf
+      notes: 现代游戏 FFT 频谱海面奠基论文，配合 NVIDIA Narrow-Range Filter 屏幕空间粒子液面重构

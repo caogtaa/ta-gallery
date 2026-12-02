@@ -155,7 +155,12 @@ function pickPrimaryFragmentShader(coreDir: string): string | null {
       f.includes('blade-grass') ||
       f.includes('trampling-grass') ||
       f.includes('tree-canopy') ||
-      f.includes('octahedral-impostor')
+      f.includes('octahedral-impostor') ||
+      f.includes('mobile-water') ||
+      f.includes('depth-water') ||
+      f.includes('gerstner-ocean') ||
+      f.includes('ripple-water') ||
+      f.includes('fluid-surface')
   );
   if (priority) return priority;
   const nonHelper = frags.find(

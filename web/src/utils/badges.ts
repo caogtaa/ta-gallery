@@ -57,12 +57,19 @@ export function buildAgentPortingPrompt(
   technique: CatalogTechnique,
   targetEngine: 'unity-urp' | 'ue5' | 'godot4'
 ): string {
+  const isCpuTech = Boolean(technique.cost_profile.cpu_profile);
   const engineLabel =
     targetEngine === 'unity-urp'
-      ? 'Unity URP（兼容 SRP Batcher 与 Unity 6 RenderGraph / URP 14）'
+      ? isCpuTech
+        ? 'Unity C# Burst / IJobParallelFor / NavMeshQuery（零 GC SoA 架构，兼容 Unity 2022.3 LTS / Unity 6）'
+        : 'Unity URP（兼容 SRP Batcher 与 Unity 6 RenderGraph / URP 14）'
       : targetEngine === 'ue5'
-        ? 'Unreal Engine 5（Custom HLSL / Material Graph / FSceneViewExtension）'
-        : 'Godot 4（GDShader / CompositorEffect）';
+        ? isCpuTech
+          ? 'Unreal Engine 5（C++ Async Task / Detour / MassEntity）'
+          : 'Unreal Engine 5（Custom HLSL / Material Graph / FSceneViewExtension）'
+        : isCpuTech
+          ? 'Godot 4（C# / GDExtension / NavigationServer3D）'
+          : 'Godot 4（GDShader / CompositorEffect）';
 
   const guideRef =
     targetEngine === 'unity-urp'
@@ -75,12 +82,16 @@ export function buildAgentPortingPrompt(
     `请按顺序读取以下最小上下文（跳过 demo.ts 与 web/ 目录）：`,
     `1. \`${technique.paths.meta}\``,
     `2. \`${technique.paths.spec}\``,
-    `3. \`${technique.paths.core_dir}/\` 下的核心着色器源码`,
-    `4. \`porting-guides/_conventions.md\` 与 \`${guideRef}\``,
+    `3. \`${technique.paths.core_dir}/\` 下的核心源码`,
+    `4. \`porting-guides/_conventions.md\` 与 \`${guideRef}\`${isCpuTech && targetEngine === 'unity-urp' ? '（重点阅读模式 H：导航寻路与集群避障移植指南）' : ''}`,
     ``,
     `输出要求：`,
-    `- 给出可直接放入项目的完整 Shader / 管线集成代码；`,
+    isCpuTech
+      ? `- 给出可直接放入项目的完整零 GC SoA Job / 管理器代码（\`GC.Alloc == 0 B/帧\`，完整 \`Dispose()\` 生命周期）；`
+      : `- 给出可直接放入项目的完整 Shader / 管线集成代码；`,
     `- 逐项显式处理并说明所有 porting_hazards：${technique.porting_hazards.join(', ')}；`,
-    `- 附带移植自检 Checklist 核对结果与移动端精度（float/half）说明。`,
+    isCpuTech
+      ? `- 附带移动端 CPU 帧预算（2.0 ms/帧）评估、多线程并行度说明与移植自检 Checklist 核对结果。`
+      : `- 附带移植自检 Checklist 核对结果与移动端精度（float/half）说明。`,
   ].join('\n');
 }

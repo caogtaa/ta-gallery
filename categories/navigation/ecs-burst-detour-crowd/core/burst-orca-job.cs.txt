@@ -1,0 +1,509 @@
+// =============================================================================
+// TA Gallery — Reference Unity C# Burst + IJobParallelFor SoA Crowd ORCA Kernel
+// Engine-Only Architecture Reference (Unity 2022.3 LTS / Unity 6 + Burst 1.8+)
+// Zero GC (0 B/frame), Lock-Free Double-Buffered SoA, Full LP1/LP2/LP3 Fallback
+//
+// BUILD REQUIREMENT:
+//   Uses `unsafe` stackalloc for zero-GC per-thread L1 scratchpads -> enable
+//   `"allowUnsafeCode": true` in your Assembly Definition (.asmdef), OR replace
+//   raw pointers with `FixedList512Bytes<OrcaLine2D>` / `FixedList64Bytes<int>`
+//   (`Unity.Collections`) for safe bounds-checked zero-GC stack storage.
+//
+// FLOAT MODE NOTE:
+//   Uses `FloatMode.Default` (NOT `FloatMode.Fast`!) because `-ffast-math` allows
+//   LLVM/Burst to strip `math.isfinite` NaN guards. For lockstep determinism use
+//   `FloatMode.Deterministic`. Remove `CompileSynchronously` in shipping builds.
+// =============================================================================
+
+using Unity.Burst;
+using Unity.Collections;
+using Unity.Jobs;
+using Unity.Mathematics;
+
+namespace TAGallery.Navigation.BurstCrowd
+{
+    /// <summary>
+    /// 轴对齐静态/动态障碍物矩形（纯值类型，可直接存入 NativeArray 跨线程只读访问）。
+    /// </summary>
+    public readonly struct ObstacleRect2D
+    {
+        public readonly float2 Min;
+        public readonly float2 Max;
+
+        public ObstacleRect2D(float2 min, float2 max)
+        {
+            Min = min;
+            Max = max;
+        }
+    }
+
+    /// <summary>
+    /// ORCA 半平面约束线：可行速度 v 满足 det(Direction, v - Point) >= 0。
+    /// </summary>
+    public struct OrcaLine2D
+    {
+        public float2 Point;
+        public float2 Direction;
+    }
+
+    /// <summary>
+    /// 阶段 1：单线程 O(N) 构建零 GC 扁平空间哈希链表（极快，10,000 单位 < 0.08 ms Burst）。
+    /// 严格按代理 ID 升序头插，保证多线程读取阶段的确定性邻居遍历顺序。
+    /// </summary>
+    [BurstCompile(FloatPrecision.Standard, FloatMode.Default)]
+    public struct BuildSpatialHashJob : IJob
+    {
+        [ReadOnly] public NativeArray<float2> Positions;
+        public NativeArray<int> CellHeads;
+        public NativeArray<int> AgentNext;
+
+        public float ArenaHalfExtent;
+        public float InvCellSize;
+        public int GridDim;
+
+        public void Execute()
+        {
+            int totalCells = GridDim * GridDim;
+            for (int c = 0; c < totalCells; c++)
+            {
+                CellHeads[c] = -1;
+            }
+
+            int count = Positions.Length;
+            for (int i = 0; i < count; i++)
+            {
+                float2 p = math.all(math.isfinite(Positions[i])) ? Positions[i] : float2.zero;
+                int gx = math.clamp((int)math.floor((p.x + ArenaHalfExtent) * InvCellSize), 0, GridDim - 1);
+                int gz = math.clamp((int)math.floor((p.y + ArenaHalfExtent) * InvCellSize), 0, GridDim - 1);
+                int hash = gz * GridDim + gx;
+
+                AgentNext[i] = CellHeads[hash];
+                CellHeads[hash] = i;
+            }
+        }
+    }
+
+    /// <summary>
+    /// 阶段 2：全核无锁并行 ORCA / RVO2 求解任务（IJobParallelFor）。
+    /// 仅读取上一帧双缓冲快照 Positions/Velocities，仅写入 OutVelocities[index]，零数据竞争。
+    /// 生产环境若需多体型混编（英雄+小兵），可将 AgentRadius/MaxSpeed 替换为 NativeArray&lt;float&gt;。
+    /// </summary>
+    [BurstCompile(FloatPrecision.Standard, FloatMode.Default)]
+    public struct SolveOrcaParallelJob : IJobParallelFor
+    {
+        private const int MaxNeighbors = 10;
+        private const int MaxLines = 24;
+        private const float RvoEpsilon = 1e-5f;
+
+        [ReadOnly] public NativeArray<float2> Positions;
+        [ReadOnly] public NativeArray<float2> Velocities;
+        [ReadOnly] public NativeArray<float2> PreferredVelocities;
+        [ReadOnly] public NativeArray<ObstacleRect2D> Obstacles;
+        [ReadOnly] public NativeArray<int> CellHeads;
+        [ReadOnly] public NativeArray<int> AgentNext;
+
+        [WriteOnly] public NativeArray<float2> OutVelocities;
+
+        public float ArenaHalfExtent;
+        public float InvCellSize;
+        public int GridDim;
+        public float AgentRadius;
+        public float MaxSpeed;
+        public float NeighborDist;
+        public float TimeHorizon;
+        public float TimeHorizonObst;
+        public float FixedDt;
+
+        public unsafe void Execute(int index)
+        {
+            // 线程栈上直接分配极小草稿区（零托管堆 GC、零 NativeArray 临时申请、100% L1 缓存命中）
+            int* nbIndices = stackalloc int[MaxNeighbors];
+            float* nbDistSq = stackalloc float[MaxNeighbors];
+            OrcaLine2D* lines = stackalloc OrcaLine2D[MaxLines];
+            OrcaLine2D* projLines = stackalloc OrcaLine2D[MaxLines];
+
+            float2 pos = Positions[index];
+            float2 vel = Velocities[index];
+            float invTau = 1f / math.max(0.1f, TimeHorizon);
+            float invTauObst = 1f / math.max(0.1f, TimeHorizonObst);
+            float invDt = 1f / math.max(1e-3f, FixedDt);
+
+            int lineCount = 0;
+            float wallSenseDist = math.max(AgentRadius * 4.2f, TimeHorizonObst * MaxSpeed + AgentRadius * 1.1f);
+            float wallSenseSq = wallSenseDist * wallSenseDist;
+            float maxWallPushSpeed = MaxSpeed * 0.92f; // 严禁超过最大速度圆盘，防 LP1/LP2 崩溃穿墙
+
+            // 1. 不可移动墙体半平面（1.0 全额避让责任，排在最前供 LP3 作为硬约束保护）
+            for (int o = 0; o < Obstacles.Length && lineCount < MaxLines - MaxNeighbors; o++)
+            {
+                ObstacleRect2D obs = Obstacles[o];
+                float2 closest = math.clamp(pos, obs.Min, obs.Max);
+                float2 diff = pos - closest;
+                float dSq = math.lengthsq(diff);
+                if (dSq >= wallSenseSq)
+                {
+                    continue;
+                }
+
+                float2 n;
+                float minSpeed;
+                if (dSq > 1e-8f)
+                {
+                    float d = math.sqrt(dSq);
+                    n = diff / d;
+                    float clearance = d - AgentRadius * 1.06f;
+                    minSpeed = clearance > 0f
+                        ? -clearance * invTauObst
+                        : math.min(maxWallPushSpeed, -clearance * invDt);
+                }
+                else
+                {
+                    // 实体中心已嵌入 AABB 内部：按最近边面法线强制弹回，绝不可 continue 忽略墙体！
+                    float dLeft = math.abs(pos.x - obs.Min.x);
+                    float dRight = math.abs(obs.Max.x - pos.x);
+                    float dTop = math.abs(pos.y - obs.Min.y);
+                    float dBottom = math.abs(obs.Max.y - pos.y);
+                    float m = math.min(math.min(dLeft, dRight), math.min(dTop, dBottom));
+                    if (m == dLeft) n = new float2(-1f, 0f);
+                    else if (m == dRight) n = new float2(1f, 0f);
+                    else if (m == dTop) n = new float2(0f, -1f);
+                    else n = new float2(0f, 1f);
+
+                    minSpeed = maxWallPushSpeed;
+                }
+
+                lines[lineCount++] = new OrcaLine2D
+                {
+                    Point = n * minSpeed,
+                    Direction = new float2(n.y, -n.x)
+                };
+            }
+
+            int numObstLines = lineCount;
+
+            // 2. 动态格半径空间哈希收集最近 K 个邻居（若 1/InvCellSize >= NeighborDist 则自动退化为最优 3x3）
+            int cellRad = math.max(1, (int)math.ceil(NeighborDist * InvCellSize));
+            int gx = math.clamp((int)math.floor((pos.x + ArenaHalfExtent) * InvCellSize), 0, GridDim - 1);
+            int gz = math.clamp((int)math.floor((pos.y + ArenaHalfExtent) * InvCellSize), 0, GridDim - 1);
+            int zMin = math.max(0, gz - cellRad);
+            int zMax = math.min(GridDim - 1, gz + cellRad);
+            int xMin = math.max(0, gx - cellRad);
+            int xMax = math.min(GridDim - 1, gx + cellRad);
+
+            int nbCount = 0;
+            float rangeSq = NeighborDist * NeighborDist;
+
+            for (int cz = zMin; cz <= zMax; cz++)
+            {
+                int row = cz * GridDim;
+                for (int cx = xMin; cx <= xMax; cx++)
+                {
+                    int nb = CellHeads[row + cx];
+                    while (nb != -1)
+                    {
+                        if (nb != index)
+                        {
+                            float dSq = math.lengthsq(Positions[nb] - pos);
+                            if (dSq < rangeSq)
+                            {
+                                int insertPos = nbCount < MaxNeighbors ? nbCount++ : MaxNeighbors - 1;
+                                nbIndices[insertPos] = nb;
+                                nbDistSq[insertPos] = dSq;
+
+                                int k = insertPos;
+                                while (k > 0 && nbDistSq[k] < nbDistSq[k - 1])
+                                {
+                                    (nbIndices[k], nbIndices[k - 1]) = (nbIndices[k - 1], nbIndices[k]);
+                                    (nbDistSq[k], nbDistSq[k - 1]) = (nbDistSq[k - 1], nbDistSq[k]);
+                                    k--;
+                                }
+
+                                if (nbCount == MaxNeighbors)
+                                {
+                                    rangeSq = nbDistSq[MaxNeighbors - 1];
+                                }
+                            }
+                        }
+
+                        nb = AgentNext[nb];
+                    }
+                }
+            }
+
+            // 3. 构造互惠 0.5*u ORCA 半平面
+            float combRad = AgentRadius * 2.04f;
+            float combRadSq = combRad * combRad;
+
+            for (int k = 0; k < nbCount && lineCount < MaxLines; k++)
+            {
+                int nb = nbIndices[k];
+                float2 relPos = Positions[nb] - pos;
+                float2 relVel = vel - Velocities[nb];
+                float distSq = math.lengthsq(relPos);
+
+                float2 dir;
+                float2 u;
+
+                if (distSq > combRadSq)
+                {
+                    float2 w = relVel - invTau * relPos;
+                    float wLenSq = math.lengthsq(w);
+                    float dot1 = math.dot(w, relPos);
+
+                    if (dot1 < 0f && dot1 * dot1 > combRadSq * wLenSq)
+                    {
+                        // 截断圆投影：即使 wLenSq -> 0 也保证 unitW 严格为单位向量！
+                        float wLen;
+                        float2 unitW;
+                        if (wLenSq > 1e-10f)
+                        {
+                            wLen = math.sqrt(wLenSq);
+                            unitW = w / wLen;
+                        }
+                        else
+                        {
+                            wLen = 0f;
+                            unitW = -relPos / math.sqrt(distSq);
+                        }
+
+                        dir = new float2(unitW.y, -unitW.x);
+                        u = (combRad * invTau - wLen) * unitW;
+                    }
+                    else
+                    {
+                        float leg = math.sqrt(math.max(1e-10f, distSq - combRadSq));
+                        if (Det(relPos, w) > 0f)
+                        {
+                            dir = new float2(relPos.x * leg - relPos.y * combRad, relPos.x * combRad + relPos.y * leg) / distSq;
+                        }
+                        else
+                        {
+                            dir = -new float2(relPos.x * leg + relPos.y * combRad, -relPos.x * combRad + relPos.y * leg) / distSq;
+                        }
+
+                        u = math.dot(relVel, dir) * dir - relVel;
+                    }
+                }
+                else
+                {
+                    float2 w = relVel - invDt * relPos;
+                    float wLen = math.length(w);
+                    float2 unitW;
+                    if (wLen > 1e-6f)
+                    {
+                        unitW = w / wLen;
+                    }
+                    else
+                    {
+                        // 严格反对称对撞破局法线：确保重合实体必向相反方向分离
+                        int lo = math.min(index, nb);
+                        int hi = math.max(index, nb);
+                        float angle = (((lo * 73) ^ (hi * 19)) & 255) * (math.PI * 2f / 256f);
+                        float sign = index < nb ? -1f : 1f;
+                        unitW = new float2(math.cos(angle), math.sin(angle)) * sign;
+                    }
+
+                    dir = new float2(unitW.y, -unitW.x);
+                    u = (combRad * invDt - wLen) * unitW;
+                }
+
+                lines[lineCount++] = new OrcaLine2D
+                {
+                    Point = vel + 0.5f * u,
+                    Direction = dir
+                };
+            }
+
+            // 4. 求解 2D LP（先清洗 prefVel 防上游 NaN 污染，再执行含高密度 LP3 回退的线性规划）
+            float2 prefVel = math.all(math.isfinite(PreferredVelocities[index])) ? PreferredVelocities[index] : float2.zero;
+            float2 solved = float2.zero;
+            int failLine = LinearProgram2(lines, lineCount, MaxSpeed, prefVel, false, ref solved);
+            if (failLine < lineCount)
+            {
+                LinearProgram3(lines, projLines, numObstLines, failLine, lineCount, MaxSpeed, ref solved);
+            }
+
+            OutVelocities[index] = math.all(math.isfinite(solved)) ? solved : float2.zero;
+        }
+
+        private static float Det(float2 a, float2 b) => a.x * b.y - a.y * b.x;
+
+        private static unsafe bool LinearProgram1(
+            OrcaLine2D* lines, int lineNo, float radius, float2 optVel, bool directionOpt, ref float2 result)
+        {
+            float2 pt = lines[lineNo].Point;
+            float2 dir = lines[lineNo].Direction;
+            float dotProd = math.dot(pt, dir);
+            float disc = dotProd * dotProd + radius * radius - math.lengthsq(pt);
+            if (disc < 0f)
+            {
+                return false;
+            }
+
+            float sqrtDisc = math.sqrt(disc);
+            float tLeft = -dotProd - sqrtDisc;
+            float tRight = -dotProd + sqrtDisc;
+
+            for (int i = 0; i < lineNo; i++)
+            {
+                float denom = Det(dir, lines[i].Direction);
+                float numer = Det(lines[i].Direction, pt - lines[i].Point);
+                if (math.abs(denom) <= RvoEpsilon)
+                {
+                    if (numer < -RvoEpsilon) return false;
+                    continue;
+                }
+
+                float t = numer / denom;
+                if (denom >= 0f) tRight = math.min(tRight, t);
+                else tLeft = math.max(tLeft, t);
+
+                if (tLeft > tRight) return false;
+            }
+
+            float tOpt = directionOpt
+                ? (math.dot(optVel, dir) > 0f ? tRight : tLeft)
+                : math.clamp(math.dot(dir, optVel - pt), tLeft, tRight);
+
+            result = pt + tOpt * dir;
+            return true;
+        }
+
+        private static unsafe int LinearProgram2(
+            OrcaLine2D* lines, int lineCount, float radius, float2 optVel, bool directionOpt, ref float2 result)
+        {
+            if (directionOpt)
+            {
+                result = optVel * radius;
+            }
+            else if (math.lengthsq(optVel) > radius * radius)
+            {
+                result = math.normalize(optVel) * radius;
+            }
+            else
+            {
+                result = optVel;
+            }
+
+            for (int i = 0; i < lineCount; i++)
+            {
+                if (Det(lines[i].Direction, lines[i].Point - result) > 0f)
+                {
+                    float2 temp = result;
+                    if (!LinearProgram1(lines, i, radius, optVel, directionOpt, ref result))
+                    {
+                        result = temp;
+                        return i;
+                    }
+                }
+            }
+
+            return lineCount;
+        }
+
+        private static unsafe void LinearProgram3(
+            OrcaLine2D* lines, OrcaLine2D* projLines, int numObstLines, int beginLine, int lineCount, float radius, ref float2 result)
+        {
+            // 若在墙体硬约束阶段即无解（尖角夹逼），释放墙体锁定使 LP3 最小化最大墙体穿透，绝不回退到原始 prefVel！
+            int lockedObst = beginLine < numObstLines ? 0 : numObstLines;
+            float distance = 0f;
+
+            for (int i = beginLine; i < lineCount; i++)
+            {
+                if (Det(lines[i].Direction, lines[i].Point - result) > distance)
+                {
+                    int projCount = lockedObst;
+                    for (int o = 0; o < lockedObst; o++)
+                    {
+                        projLines[o] = lines[o];
+                    }
+
+                    for (int j = lockedObst; j < i; j++)
+                    {
+                        float det = Det(lines[i].Direction, lines[j].Direction);
+                        float2 pt;
+                        if (math.abs(det) <= RvoEpsilon)
+                        {
+                            if (math.dot(lines[i].Direction, lines[j].Direction) > 0f) continue;
+                            pt = 0.5f * (lines[i].Point + lines[j].Point);
+                        }
+                        else
+                        {
+                            float f = Det(lines[j].Direction, lines[i].Point - lines[j].Point) / det;
+                            pt = lines[i].Point + f * lines[i].Direction;
+                        }
+
+                        float2 d = lines[j].Direction - lines[i].Direction;
+                        float dLen = math.length(d);
+                        if (dLen <= RvoEpsilon) continue;
+
+                        projLines[projCount++] = new OrcaLine2D { Point = pt, Direction = d / dLen };
+                    }
+
+                    float2 temp = result;
+                    float2 normal = new float2(-lines[i].Direction.y, lines[i].Direction.x);
+                    if (LinearProgram2(projLines, projCount, radius, normal, true, ref result) < projCount)
+                    {
+                        result = temp;
+                    }
+
+                    distance = Det(lines[i].Direction, lines[i].Point - result);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// 阶段 3：固定步长积分 + 硬几何墙体推离（在 OnDestroy 时务必先 Complete() 再成对 Dispose 所有 NativeArray）。
+    /// </summary>
+    [BurstCompile(FloatPrecision.Standard, FloatMode.Default)]
+    public struct IntegrateAndClampJob : IJobParallelFor
+    {
+        [ReadOnly] public NativeArray<float2> SolvedVelocities;
+        [ReadOnly] public NativeArray<ObstacleRect2D> Obstacles;
+        public NativeArray<float2> Positions;
+        public NativeArray<float2> Velocities;
+
+        public float ArenaHalfExtent;
+        public float AgentRadius;
+        public float FixedDt;
+
+        public void Execute(int index)
+        {
+            float2 vel = SolvedVelocities[index];
+            Velocities[index] = vel;
+            float limit = ArenaHalfExtent - AgentRadius - 0.15f;
+            float2 p = math.clamp(Positions[index] + vel * FixedDt, new float2(-limit), new float2(limit));
+
+            for (int o = 0; o < Obstacles.Length; o++)
+            {
+                ObstacleRect2D obs = Obstacles[o];
+                float2 closest = math.clamp(p, obs.Min, obs.Max);
+                float2 diff = p - closest;
+                float dSq = math.lengthsq(diff);
+                if (dSq < AgentRadius * AgentRadius)
+                {
+                    if (dSq > 1e-8f)
+                    {
+                        float d = math.sqrt(dSq);
+                        p += (diff / d) * (AgentRadius - d);
+                    }
+                    else
+                    {
+                        float dLeft = math.abs(p.x - obs.Min.x);
+                        float dRight = math.abs(obs.Max.x - p.x);
+                        float dTop = math.abs(p.y - obs.Min.y);
+                        float dBottom = math.abs(obs.Max.y - p.y);
+                        float m = math.min(math.min(dLeft, dRight), math.min(dTop, dBottom));
+                        if (m == dLeft) p.x = obs.Min.x - AgentRadius;
+                        else if (m == dRight) p.x = obs.Max.x + AgentRadius;
+                        else if (m == dTop) p.y = obs.Min.y - AgentRadius;
+                        else p.y = obs.Max.y + AgentRadius;
+                    }
+                }
+            }
+
+            Positions[index] = p;
+        }
+    }
+}

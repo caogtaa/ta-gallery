@@ -1,0 +1,90 @@
+id: navigation/ecs-burst-detour-crowd
+title: 多线程集群与 DetourCrowd / Mass (ECS Burst Crowd)
+title_en: Multi-Core Burst/ECS SoA Avoidance, Recast TileCache & UE5 Mass Crowd
+category: navigation
+order: 6
+tags:
+  [
+    navigation,
+    ecs,
+    burst,
+    job-system,
+    detour-crowd,
+    ue5-mass,
+    simd,
+    lockstep,
+    external-only
+  ]
+summary: 面向数千至万人同屏的旗舰原生多核导航架构：整合 Recast/Detour TileCache 异步分块寻路、Unity DOTS/Burst SoA 零 GC 并行 ORCA（含完整 C# Job 核心参考）与 UE5 MassEntity + ZoneGraph。
+
+backend:
+  min_api: GLES2
+  webgl_support: none
+  required_features:
+    - multicore_job_system
+    - simd_burst_or_cpp_native
+    - async_navmesh_tilecache
+  precision:
+    soa_positions_and_lp: highp
+
+mobile:
+  suitability: conditional
+  tier_guidance: "中高端移动设备（ARMv8 原生 AOT + 6~8 核）可将 1,000~3,000 单位全栈避障压缩到 < 1.2 ms；但需要完整的 ECS/Job 生命周期与 NativeArray 内存池基建，小型团队可先用 NavMesh + Flow Field / Context Steering"
+  tbdr_notes: "核心收益在多核 CPU 无锁并行（IJobParallelFor）与原生 Burst AOT + SoA 缓存行对齐，GPU 侧通常配合 GPU Skinning + Indirect Instancing 一次性合批渲染数千角色"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "0 (Native 多核 CPU / Burst AOT)"
+  alu_level: very_low
+  bandwidth_level: very_low
+  memory_notes: "每万名单位的 SoA 状态数组（pos/vel/prefVel/radius/hashNext）仅占约 400 KB 连续原生内存，完全消除 C# MonoBehaviour 指针追踪与 GC 停顿。"
+  cpu_profile:
+    complexity_big_o: "O((N · (K + LP(K))) / Cores)"
+    cpu_level: very_low
+    memory_footprint_kb_at_500: 64
+    gc_alloc_per_frame_bytes: 0
+    multithreading_friendly: embarrassingly_parallel
+    determinism: deterministic
+    cache_locality: soa_contiguous
+    unity_burst_speedup_est: "10x–20x vs Mono (6~8 核无锁 IJobParallelFor + 原生 AOT + stackalloc 零堆分配)"
+
+tradeoffs:
+  gains: "在多核与 SIMD 加持下实现 10x~20x CPU 吞吐跃升；支持 3,000~10,000+ 同屏带动态避障单位；异步 TileCache 支持动态建筑物实时切割 NavMesh 而不卡主线程；可结合定点数支撑万人帧同步"
+  sacrifices: "研发与调试复杂度高（需熟练驾驭 NativeArray 生命周期、JobHandle 依赖链与 Unsafe/stackalloc 边界）；无法在单线程 JS 浏览器环境中复现真实多核原生吞吐"
+  best_for: "SLG 大地图千人会战、无双割草旗舰级群战、开放世界大型城市 NPC 生态（UE5 Mass / Unity DOTS）"
+  avoid_when: "同屏活跃 AI 少于 80 人的中小体量项目（直接用引擎内置 NavMeshAgent 或单核 Context Steering 研发成本更低）"
+  fallback_to: navigation/orca-rvo2-avoidance
+  upgrade_to: null
+
+porting_hazards:
+  - nav_burst_soa_nativearray_dispose
+  - nav_unity_navmesh_offmesh_link_sync
+  - nav_orca_infeasible_lp3_fallback
+  - nav_fixed_timestep_determinism
+  - nav_spatial_hash_cell_size_2r
+
+demo:
+  mode: external-only
+  scene: nav-arena
+  entry: null
+  preview_note: "真实的多核 Burst/SIMD 吞吐与 Recast/Detour TileCache 异步分块切割强依赖原生多线程内存模型，单线程 WebGL2/JS 无法反映其真实硬件加速比。可查看下方完整 Unity Burst C# `SolveOrcaParallelJob` 源码，或切至 `navigation/orca-rvo2-avoidance` 实时体验同款数学内核。"
+  external_repos:
+    - engine: C++ / Cross-Engine
+      title: RecastNavigation (Recast + Detour + DetourCrowd + TileCache)
+      url: https://github.com/recastnavigation/recastnavigation
+      notes: 业界 90% 商业引擎（Unity / UE / Godot）底层共用的 NavMesh 生成、动态分块切割与群体走廊避障标准库
+    - engine: C++ / Cross-Engine
+      title: RVO2 Library — Official van den Berg ORCA Reference
+      url: https://github.com/snape/RVO2
+      notes: ORCA 论文原作者开源的标准 C++ 实现（KD-Tree + 完整 LP1/LP2/LP3 求解器）
+    - engine: Unity
+      title: Unity AI Navigation (NavMeshSurface & Experimental NavMeshQuery)
+      url: https://docs.unity3d.com/Packages/com.unity.ai.navigation@2.0/manual/index.html
+      notes: Unity 官方支持 Job System 的异步多边形路径查询与运行时分块烘焙方案
+    - engine: Unreal Engine 5
+      title: UE5 MassEntity, ZoneGraph & MassCrowd Avoidance
+      url: https://dev.epicgames.com/documentation/en-us/unreal-engine/overview-of-mass-entity-in-unreal-engine
+      notes: Unreal 5 面向数万级城市人群的 Archetype ECS 架构 + 车道拓扑图 + 异步避障

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRightLeft, Cpu, Eye, ExternalLink, Filter, Search, ShieldAlert, Sparkles } from 'lucide-react';
+import { Activity, ArrowRightLeft, Cpu, Eye, ExternalLink, Filter, Search, ShieldAlert, Sparkles } from 'lucide-react';
 import type { CatalogTechnique, CategoryMeta, MinApi, MobileSuitability } from '@shared/types/technique';
 import { getApiBadgeClass, getCostLevelMeta, getMobileBadgeMeta } from '../utils/badges';
 
@@ -59,7 +59,264 @@ const CATEGORY_QUICK_COMPARES: Record<string, Array<{ label: string; leftId: str
     { label: '互动压草：几何草海 vs 持久化 Trail RT 压痕', leftId: 'foliage/instanced-blade-grass', rightId: 'foliage/interactive-trampling-wind', accent: 'indigo' },
     { label: '森林缩放：法线迁移英雄树 vs 八面体 Impostor', leftId: 'foliage/stylized-tree-foliage', rightId: 'foliage/foliage-lod-impostor', accent: 'cyan' },
   ],
+  navigation: [
+    { label: '寻路对决：Grid A*/JPS vs NavMesh 漏斗', leftId: 'navigation/grid-astar-jps', rightId: 'navigation/navmesh-funnel', accent: 'cyan' },
+    { label: '百人集群：Grid A* vs Flow Field 流场', leftId: 'navigation/grid-astar-jps', rightId: 'navigation/flow-field-crowd', accent: 'indigo' },
+    { label: '避障对决：Context Steering vs ORCA (RVO2)', leftId: 'navigation/context-steering-boids', rightId: 'navigation/orca-rvo2-avoidance', accent: 'cyan' },
+    { label: '全栈对照：Flow Field 流场 vs ORCA 避障', leftId: 'navigation/flow-field-crowd', rightId: 'navigation/orca-rvo2-avoidance', accent: 'indigo' },
+  ],
+  water: [
+    { label: '带宽取舍：零 RT 双法线 vs 深度折射焦散', leftId: 'water/mobile-fresnel-water', rightId: 'water/depth-refraction-caustics', accent: 'cyan' },
+    { label: '写实跃升：深度折射 vs Gerstner 平面反射', leftId: 'water/depth-refraction-caustics', rightId: 'water/gerstner-planar-ocean', accent: 'indigo' },
+    { label: '交互流体：浅水波 PDE 涟漪 vs 欧拉 Navier-Stokes', leftId: 'water/shallow-water-ripples', rightId: 'water/eulerian-navier-stokes', accent: 'cyan' },
+    { label: '动态水面：Gerstner 物理海浪 vs 浅水波涟漪', leftId: 'water/gerstner-planar-ocean', rightId: 'water/shallow-water-ripples', accent: 'indigo' },
+  ],
 };
+
+const CPU_SERIES_COLORS = ['#f43f5e', '#22d3ee', '#34d399', '#f59e0b', '#a78bfa'];
+
+function formatMtLabel(mt: 'embarrassingly_parallel' | 'stage_parallel' | 'mostly_serial'): string {
+  if (mt === 'embarrassingly_parallel') return '全核无锁并行';
+  if (mt === 'stage_parallel') return '分阶段并行';
+  return '偏串行';
+}
+
+function CpuBenchmarkComparisonPanel({
+  benchedTechs,
+  onInspectSingle,
+}: {
+  benchedTechs: CatalogTechnique[];
+  onInspectSingle: (id: string) => void;
+}) {
+  const [metricMode, setMetricMode] = React.useState<'avg_ms' | 'p95_ms'>('avg_ms');
+
+  const firstBench = benchedTechs[0]?.static_analysis?.cpu_benchmark;
+  if (!firstBench || benchedTechs.length === 0) return null;
+
+  const tiers = firstBench.tiers.map((t) => t.agent_count);
+  const maxVal = Math.max(
+    2.5,
+    ...benchedTechs.flatMap((tech) =>
+      (tech.static_analysis?.cpu_benchmark?.tiers ?? []).map((p) => (metricMode === 'avg_ms' ? p.avg_ms : p.p95_ms))
+    )
+  );
+  const yCeiling = Math.ceil(maxVal * 1.12);
+
+  // SVG chart coordinates
+  const svgW = 520;
+  const svgH = 235;
+  const padL = 44;
+  const padR = 18;
+  const padT = 18;
+  const padB = 34;
+  const plotW = svgW - padL - padR;
+  const plotH = svgH - padT - padB;
+
+  const xForIdx = (idx: number) => padL + (idx / Math.max(1, tiers.length - 1)) * plotW;
+  const yForMs = (ms: number) => padT + plotH - (Math.min(ms, yCeiling) / yCeiling) * plotH;
+  const budgetY = yForMs(2.0);
+  const yTicks = [0, yCeiling * 0.25, yCeiling * 0.5, yCeiling * 0.75, yCeiling];
+
+  return (
+    <section className="rounded-xl border border-emerald-500/25 bg-gradient-to-br from-[#0f1722] via-[#0e141f] to-[#0b1019] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+        <div>
+          <div className="flex items-center gap-2 text-xs font-semibold text-emerald-300">
+            <Activity className="h-4 w-4" />
+            <span>CPU 规模扩展性基准测试与横向对比（50 → 1,000 智能体）</span>
+          </div>
+          <p className="mt-0.5 font-mono text-[11px] text-slate-400">
+            基准环境：{firstBench.runner} · {firstBench.cpu_model} · {firstBench.iterations_per_tier} ticks/档（热路径 0 B GC）
+          </p>
+        </div>
+
+        <div className="inline-flex rounded-lg border border-slate-800 bg-[#0b0e14] p-0.5 text-[11px]">
+          <button
+            onClick={() => setMetricMode('avg_ms')}
+            className={`rounded-md px-2.5 py-1 font-medium transition ${
+              metricMode === 'avg_ms' ? 'bg-emerald-500 text-slate-950 font-semibold' : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            均值 (avg ms)
+          </button>
+          <button
+            onClick={() => setMetricMode('p95_ms')}
+            className={`rounded-md px-2.5 py-1 font-medium transition ${
+              metricMode === 'p95_ms' ? 'bg-emerald-500 text-slate-950 font-semibold' : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            长尾抖动 (P95 ms)
+          </button>
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[520px_1fr]">
+        {/* Left: SVG Scaling Curve Chart */}
+        <div className="rounded-lg border border-slate-800/90 bg-[#0a0e15] p-3">
+          <svg viewBox={`0 0 ${svgW} ${svgH}`} className="h-auto w-full overflow-visible">
+            {/* Horizontal grid lines */}
+            {yTicks.map((tick, i) => {
+              const y = yForMs(tick);
+              return (
+                <g key={i}>
+                  <line x1={padL} y1={y} x2={svgW - padR} y2={y} stroke="#1e293b" strokeWidth={1} />
+                  <text x={padL - 6} y={y + 3.5} textAnchor="end" className="fill-slate-500 font-mono text-[10px]">
+                    {tick.toFixed(1)}
+                  </text>
+                </g>
+              );
+            })}
+
+            {/* 2.0 ms Mobile AI Frame Budget Line */}
+            <line
+              x1={padL}
+              y1={budgetY}
+              x2={svgW - padR}
+              y2={budgetY}
+              stroke="#fb7185"
+              strokeWidth={1.3}
+              strokeDasharray="5 4"
+            />
+            <text x={svgW - padR - 4} y={budgetY - 5} textAnchor="end" className="fill-rose-400 font-mono text-[9.5px]">
+              2.0 ms 移动端 AI 预算红线
+            </text>
+
+            {/* X-axis Tier Labels */}
+            {tiers.map((cnt, idx) => {
+              const x = xForIdx(idx);
+              return (
+                <g key={cnt}>
+                  <line x1={x} y1={padT} x2={x} y2={padT + plotH} stroke="#172033" strokeWidth={1} />
+                  <text x={x} y={svgH - 10} textAnchor="middle" className="fill-slate-400 font-mono text-[10px]">
+                    {cnt} 人
+                  </text>
+                </g>
+              );
+            })}
+
+            {/* Algorithm Scaling Curves */}
+            {benchedTechs.map((tech, sIdx) => {
+              const pts = tech.static_analysis?.cpu_benchmark?.tiers ?? [];
+              const color = CPU_SERIES_COLORS[sIdx % CPU_SERIES_COLORS.length];
+              const poly = pts
+                .map((p, idx) => `${xForIdx(idx).toFixed(1)},${yForMs(metricMode === 'avg_ms' ? p.avg_ms : p.p95_ms).toFixed(1)}`)
+                .join(' ');
+              return (
+                <g key={tech.id}>
+                  <polyline fill="none" stroke={color} strokeWidth={2.2} points={poly} />
+                  {pts.map((p, idx) => {
+                    const val = metricMode === 'avg_ms' ? p.avg_ms : p.p95_ms;
+                    return (
+                      <circle
+                        key={p.agent_count}
+                        cx={xForIdx(idx)}
+                        cy={yForMs(val)}
+                        r={3.5}
+                        fill={color}
+                        stroke="#0a0e15"
+                        strokeWidth={1.2}
+                      >
+                        <title>{`${tech.title} @ ${p.agent_count}人: ${val.toFixed(3)} ms`}</title>
+                      </circle>
+                    );
+                  })}
+                </g>
+              );
+            })}
+          </svg>
+
+          {/* Compact Series Legend */}
+          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px]">
+            {benchedTechs.map((tech, sIdx) => (
+              <button
+                key={tech.id}
+                onClick={() => onInspectSingle(tech.id)}
+                className="inline-flex items-center gap-1.5 text-slate-300 transition hover:text-cyan-300"
+              >
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: CPU_SERIES_COLORS[sIdx % CPU_SERIES_COLORS.length] }}
+                />
+                <span className="truncate max-w-[140px]">{tech.title.split(' (')[0]}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Right: Structured CPU Benchmark Scaling Matrix */}
+        <div className="flex flex-col justify-between gap-2 overflow-x-auto rounded-lg border border-slate-800/90 bg-[#0a0e15] p-3">
+          <table className="w-full border-collapse text-left font-mono text-[11px]">
+            <thead>
+              <tr className="border-b border-slate-800 text-[10px] text-slate-400">
+                <th className="py-1.5 pr-2 font-sans">算法方案</th>
+                {tiers.map((cnt) => (
+                  <th key={cnt} className="px-2 py-1.5 text-right">
+                    {cnt}人
+                  </th>
+                ))}
+                <th className="px-2 py-1.5 text-right">μs/人@500</th>
+                <th className="px-2 py-1.5 text-center font-sans">GC / 并行度</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800/70">
+              {benchedTechs.map((tech, sIdx) => {
+                const pts = tech.static_analysis?.cpu_benchmark?.tiers ?? [];
+                const cpuProf = tech.cost_profile.cpu_profile;
+                const p500 = pts.find((p) => p.agent_count === 500) ?? pts[pts.length - 1];
+                const color = CPU_SERIES_COLORS[sIdx % CPU_SERIES_COLORS.length];
+
+                return (
+                  <tr
+                    key={tech.id}
+                    onClick={() => onInspectSingle(tech.id)}
+                    className="cursor-pointer transition hover:bg-slate-800/40"
+                  >
+                    <td className="py-2 pr-2 font-sans text-xs font-medium text-slate-100">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+                        <span>{tech.title.split(' (')[0]}</span>
+                      </span>
+                    </td>
+                    {pts.map((p) => {
+                      const val = metricMode === 'avg_ms' ? p.avg_ms : p.p95_ms;
+                      const cls =
+                        val <= 0.6
+                          ? 'text-emerald-300'
+                          : val <= 2.0
+                            ? 'text-cyan-300'
+                            : val <= 5.0
+                              ? 'text-amber-300'
+                              : 'text-rose-400 font-semibold';
+                      return (
+                        <td key={p.agent_count} className={`px-2 py-2 text-right ${cls}`}>
+                          {val.toFixed(2)}ms
+                        </td>
+                      );
+                    })}
+                    <td className="px-2 py-2 text-right text-slate-300">{p500?.us_per_agent.toFixed(2)}</td>
+                    <td className="px-2 py-2 text-center font-sans text-[10px]">
+                      <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-emerald-300">
+                        {cpuProf?.gc_alloc_per_frame_bytes ?? 0}B
+                      </span>
+                      {cpuProf && (
+                        <span className="ml-1 text-slate-400">{formatMtLabel(cpuProf.multithreading_friendly)}</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+
+          <div className="rounded-md border border-slate-800/80 bg-[#0d131f] px-2.5 py-1.5 text-[11px] leading-relaxed text-slate-400">
+            <strong className="text-emerald-300">实测结论：</strong>
+            {firstBench.mobile_budget_note} 同等 10% 分帧重规划下，<strong>NavMesh+漏斗</strong> 比 64² 网格 A* 快约 <strong>35×</strong>；全员每帧更新下，<strong>Flow Field</strong> 500 人仅 <strong>0.23 ms</strong>，而 <strong>Context Steering / ORCA</strong> 500 人约 <strong>1.0–1.1 ms</strong>（且可无锁并入多核 Burst）。
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({
   categories,
@@ -95,6 +352,10 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({
 
   const activeCategory = categories.find((c) => c.id === (categoryFilter === 'all' ? categories[0]?.id : categoryFilter));
   const quickCompares = activeCategory ? (CATEGORY_QUICK_COMPARES[activeCategory.id] ?? []) : [];
+  const cpuBenchedTechs = React.useMemo(
+    () => filtered.filter((t) => Boolean(t.static_analysis?.cpu_benchmark)),
+    [filtered]
+  );
 
   return (
     <div className="mx-auto max-w-[1480px] space-y-5 px-5 py-6">
@@ -166,7 +427,7 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({
           </div>
 
           {/* Decision Guide Cards */}
-          <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+          <div className={`mt-4 grid gap-2.5 sm:grid-cols-2 ${activeCategory.decision_guide.length >= 6 ? 'lg:grid-cols-3' : 'lg:grid-cols-5'}`}>
             {activeCategory.decision_guide.map((item) => {
               const target = techniques.find((t) => t.id === item.recommended_id);
               return (
@@ -262,6 +523,11 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({
         </div>
       </section>
 
+      {/* CPU Scaling Benchmark Comparison Panel (auto-shown for CPU-heavy domains like Navigation) */}
+      {cpuBenchedTechs.length > 0 && (
+        <CpuBenchmarkComparisonPanel benchedTechs={cpuBenchedTechs} onInspectSingle={onInspectSingle} />
+      )}
+
       {/* Auto-generated Comparison Matrix Table */}
       <section className="overflow-hidden rounded-xl border border-slate-800 bg-[#0f131d]">
         <div className="overflow-x-auto">
@@ -271,7 +537,7 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({
                 <th className="w-10 px-3 py-3 text-center">对比</th>
                 <th className="w-56 px-3 py-3">技巧方案 / 运行形态</th>
                 <th className="w-40 px-3 py-3">后端门槛 & 移动端</th>
-                <th className="w-52 px-3 py-3">成本账本 & Mali-G78</th>
+                <th className="w-56 px-3 py-3">成本账本 & GPU/CPU 基准</th>
                 <th className="px-3 py-3">获得了什么 (Gains)</th>
                 <th className="px-3 py-3">牺牲了什么 (Sacrifices)</th>
                 <th className="w-28 px-3 py-3 text-right">操作</th>
@@ -283,6 +549,9 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({
                 const apiClass = getApiBadgeClass(tech.backend.min_api as MinApi);
                 const checked = selectedCompareIds.includes(tech.id);
                 const mali = tech.static_analysis?.malioc;
+                const cpuProf = tech.cost_profile.cpu_profile;
+                const cpuBench = tech.static_analysis?.cpu_benchmark;
+                const cpu500 = cpuBench?.tiers.find((p) => p.agent_count === 500);
 
                 return (
                   <tr
@@ -331,31 +600,69 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({
                     </td>
 
                     <td className="space-y-1.5 px-3 py-3.5 align-top">
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-slate-400">额外 Pass / RT：</span>
-                        <span className="font-mono text-slate-200">
-                          +{tech.cost_profile.extra_passes} Pass · {tech.cost_profile.render_targets.length} RT
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-slate-400">ALU：</span>
-                        <CostBars level={tech.cost_profile.alu_level} />
-                      </div>
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-slate-400">带宽：</span>
-                        <CostBars level={tech.cost_profile.bandwidth_level} />
-                      </div>
-                      <div className="text-[11px] text-slate-500">
-                        采样：{tech.cost_profile.texture_taps_per_pixel}
-                      </div>
-                      {mali && (
-                        <div className={`mt-1 inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10px] ${mali.stack_spilling ? 'bg-rose-500/15 text-rose-300 ring-1 ring-rose-500/35' : 'bg-slate-800/80 text-cyan-300'}`}>
-                          <Cpu className="h-3 w-3 shrink-0" />
-                          <span>
-                            {mali.gpu}: ALU {mali.longest_path_cycles.arithmetic}c · Tex {mali.longest_path_cycles.texture}c · {mali.work_registers}r
-                            {mali.stack_spilling ? ` · SPILL (${mali.longest_path_cycles.load_store}c LS)` : ''}
-                          </span>
-                        </div>
+                      {cpuProf ? (
+                        <>
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="text-slate-400">CPU 开销：</span>
+                            <CostBars level={cpuProf.cpu_level} />
+                          </div>
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="text-slate-400">复杂度：</span>
+                            <span className="font-mono text-[10px] text-cyan-200">{cpuProf.complexity_big_o}</span>
+                          </div>
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="text-slate-400">热路径 GC / 内存：</span>
+                            <span className="font-mono text-[10px] text-emerald-300">
+                              {cpuProf.gc_alloc_per_frame_bytes}B · {cpuProf.memory_footprint_kb_at_500}KB
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            并行度：{formatMtLabel(cpuProf.multithreading_friendly)}
+                          </div>
+                          {cpu500 && (
+                            <div
+                              className={`mt-1 inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10px] ${
+                                cpu500.avg_ms > 2.0
+                                  ? 'bg-rose-500/15 text-rose-300 ring-1 ring-rose-500/35'
+                                  : 'bg-emerald-500/12 text-emerald-300 ring-1 ring-emerald-500/30'
+                              }`}
+                            >
+                              <Activity className="h-3 w-3 shrink-0" />
+                              <span>
+                                500人: {cpu500.avg_ms.toFixed(2)}ms · P95 {cpu500.p95_ms.toFixed(2)}ms ({cpu500.us_per_agent.toFixed(2)}μs/人)
+                              </span>
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="text-slate-400">额外 Pass / RT：</span>
+                            <span className="font-mono text-slate-200">
+                              +{tech.cost_profile.extra_passes} Pass · {tech.cost_profile.render_targets.length} RT
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="text-slate-400">ALU：</span>
+                            <CostBars level={tech.cost_profile.alu_level} />
+                          </div>
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="text-slate-400">带宽：</span>
+                            <CostBars level={tech.cost_profile.bandwidth_level} />
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            采样：{tech.cost_profile.texture_taps_per_pixel}
+                          </div>
+                          {mali && (
+                            <div className={`mt-1 inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10px] ${mali.stack_spilling ? 'bg-rose-500/15 text-rose-300 ring-1 ring-rose-500/35' : 'bg-slate-800/80 text-cyan-300'}`}>
+                              <Cpu className="h-3 w-3 shrink-0" />
+                              <span>
+                                {mali.gpu}: ALU {mali.longest_path_cycles.arithmetic}c · Tex {mali.longest_path_cycles.texture}c · {mali.work_registers}r
+                                {mali.stack_spilling ? ` · SPILL (${mali.longest_path_cycles.load_store}c LS)` : ''}
+                              </span>
+                            </div>
+                          )}
+                        </>
                       )}
                     </td>
 

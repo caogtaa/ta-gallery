@@ -34,6 +34,36 @@ export interface MaliocMetrics {
   longest_path_cycles: MaliocPathCycles;
 }
 
+export interface CpuProfile {
+  complexity_big_o: string;
+  cpu_level: CostLevel;
+  memory_footprint_kb_at_500: number;
+  gc_alloc_per_frame_bytes: number;
+  multithreading_friendly: 'embarrassingly_parallel' | 'stage_parallel' | 'mostly_serial';
+  determinism: 'deterministic' | 'float_order_sensitive' | 'nondeterministic';
+  cache_locality: 'soa_contiguous' | 'grid_contiguous' | 'pointer_chasing';
+  unity_burst_speedup_est?: string;
+}
+
+export interface CpuBenchPoint {
+  agent_count: number;
+  avg_ms: number;
+  p95_ms: number;
+  us_per_agent: number;
+  ops_per_tick: number;
+  heap_delta_bytes: number;
+}
+
+export interface CpuBenchmarkMetrics {
+  runner: string;
+  cpu_model: string;
+  scenario: string;
+  iterations_per_tier: number;
+  algorithm_file: string;
+  mobile_budget_note: string;
+  tiers: CpuBenchPoint[];
+}
+
 export interface ExternalRepoRef {
   engine: string;
   title: string;
@@ -69,9 +99,11 @@ export interface TechniqueMeta {
     alu_level: CostLevel;
     bandwidth_level: CostLevel;
     memory_notes?: string;
+    cpu_profile?: CpuProfile;
   };
   static_analysis?: {
     malioc?: MaliocMetrics | null;
+    cpu_benchmark?: CpuBenchmarkMetrics | null;
   };
   tradeoffs: {
     gains: string;
@@ -111,7 +143,7 @@ export interface CategoryMeta {
 
 export interface CoreShaderFile {
   filename: string;
-  language: 'glsl' | 'wgsl' | 'hlsl' | 'txt';
+  language: 'glsl' | 'wgsl' | 'hlsl' | 'ts' | 'cs' | 'txt';
   content: string;
 }
 
@@ -141,6 +173,8 @@ export type NprCharacterId = 'xbot' | 'michelle' | 'soldier';
 export type NprCharacterSelection = 'auto' | NprCharacterId;
 export type NprLocomotionMode = 'patrol' | 'manual';
 export type NprGaitMode = 'walk' | 'run' | 'idle';
+export type NavScenarioId = 'chokepoint-clash' | 'circle-swap' | 'swarm-goal';
+export type NavAgentCountOption = 40 | 100 | 200 | 400;
 
 export interface GlobalConstraints {
   shadowMapSize: 256 | 512 | 1024 | 2048;
@@ -152,6 +186,9 @@ export interface GlobalConstraints {
   nprCharacter: NprCharacterSelection;
   nprLocomotion: NprLocomotionMode;
   nprGait: NprGaitMode;
+  navScenario: NavScenarioId;
+  navAgentCount: NavAgentCountOption;
+  navDynamicObstacle: boolean;
 }
 
 export interface TechniqueControlDef {
@@ -172,6 +209,10 @@ export interface RuntimeStats {
   activeRtCount: number;
   estimatedRtBandwidthMb: number;
   shadowMapRes: number | null;
+  cpuStepMs?: number;
+  cpuP95Ms?: number;
+  activeAgents?: number;
+  cpuOpsLabel?: string;
   note?: string;
 }
 
