@@ -57,14 +57,14 @@ static_analysis:
     stack_spilling: false
     has_late_zs_update: false
     shortest_path_cycles:
-      arithmetic: 0.97
-      load_store: 0
+      arithmetic: 1.17
+      load_store: 1
       texture: 0
       varying: 0.75
       bound: arith_fma
     longest_path_cycles:
-      arithmetic: 14.38
-      load_store: 1
+      arithmetic: 18.31
+      load_store: 2
       texture: 14
       varying: 0.75
       bound: arith_fma

@@ -2,7 +2,7 @@ id: npr/stylized-multibuffer-pipeline
 title: 次世代多缓冲与光流笔触管线 (Stylized Multi-Buffer & Optical Flow)
 title_en: Next-Gen Multi-GBuffer & Temporally Coherent Brush-Stroke Pipeline
 category: npr
-order: 8
+order: 9
 tags: [stylized-deferred, material-id, optical-flow, temporal-coherence, brush-splatting, next-gen, engine-only]
 summary: 基于多 G-Buffer Material ID 差异化风格化路由、运动矢量/光流时域笔触重投影与 GPU 3D 笔触粒子泼洒，彻底解决油画/水彩风的帧间闪烁与人脸细节糊平问题。
 

@@ -1,7 +1,7 @@
 id: npr
 title: 风格化渲染 (NPR)
 title_en: Non-Photorealistic Rendering
-description: 覆盖从极低端 GLES 2.0 MatCap 与赛璐璐卡通色阶、背面外扩平滑法线描边、手绘排线与半调网点、二次元深度偏移等宽边缘光、屏幕空间折痕描边到高成本各向异性 Kuwahara 油画笔触与次世代光流风格化管线的全栈实用 NPR 选型。
+description: 覆盖从极低端 GLES 2.0 MatCap 与赛璐璐卡通色阶、背面外扩平滑法线描边、手绘排线与半调网点、二次元深度偏移等宽边缘光、屏幕空间折痕描边、表面稳定 3D 分形抖动（Obra Dinn 进阶 1-bit / CMYK 印刷半调）到高成本各向异性 Kuwahara 油画笔触与次世代光流风格化管线的全栈实用 NPR 选型。
 default_scene: npr-stage
 comparison_axes:
   - key: silhouette_and_crease
@@ -29,6 +29,9 @@ decision_guide:
   - scenario: 漫画/版画/蜘蛛宇宙风格化表现（暗部排线或 Ben-Day 网点）
     recommended_id: npr/hatching-halftone
     reason: 极强印刷/手绘辨识度且零额外 RT，需在世界三平面映射与屏幕空间纱窗效应间取舍
+  - scenario: 《Return of the Obra Dinn》式 1-bit 复古抖动 / 镜头缩放恒定点径的 CMYK 印刷半调
+    recommended_id: npr/surface-stable-fractal-dither
+    reason: 零离屏 RT + 64 KB 3D 拜耳分形纹理 + 2×2 UV 雅可比 SVD，彻底同时消除屏幕空间抖动“纱窗滑移”与普通 UV 贴图“近处马赛克/远处摩尔纹”
   - scenario: 现代二次元精细角色（等宽锐利边缘光 + 头发天使环 + 柔和面部光影）
     recommended_id: npr/anime-character-npr
     reason: 用屏幕深度偏移解决传统 Fresnel 边缘光在平坦表面糊成一片的痛点

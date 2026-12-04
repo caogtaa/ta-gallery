@@ -1,0 +1,112 @@
+id: npr/surface-stable-fractal-dither
+title: 表面稳定分形抖动 (Surface-Stable Fractal Dithering)
+title_en: Surface-Stable 3D Fractal Bayer Dithering (Obra Dinn Evolution)
+category: npr
+order: 8
+tags:
+  [
+    dithering,
+    fractal-dithering,
+    bayer,
+    obra-dinn,
+    runevision,
+    dither3d,
+    halftone,
+    3d-texture,
+    1-bit,
+    retro,
+    cmyk,
+    npr
+  ]
+summary: 复刻 Rune Skovbo Johansen (runevision/Dither3D) 的表面稳定 3D 分形抖动技术：在《Return
+  of the Obra Dinn》1-bit 复古点阵美学基础上，用 2×2 UV 雅可比 SVD 奇异值计算屏幕频率、64×64×16 拜耳分形 3D
+  纹理栈与亮度-点距数学抵消公式，让抖动圆点牢牢贴合运动角色与 3D 表面，同时在镜头拉近拉远时通过分形裂变/合并维持恒定的屏幕点大小。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - texture_3d
+    - screen_space_derivatives
+  precision:
+    uv_jacobian_svd: highp
+    dither_threshold: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "主流移动端（GLES 3.0+）全分辨率 60fps 流畅运行：零离屏 RT 带宽，仅需 64 KB 的 64×64×16 R8
+    3D 纹理与 256 B 的 1D 亮度校准 Ramp（单色/Obra Dinn 模式每像素仅 2 次纹理采样；CMYK 模式采样 4
+    次，中低端机建议优先用单色或 RGB 模式）"
+  tbdr_notes: "完全在前向单 Pass 内完成，零全屏抓屏或后处理 RT 往返；64 KB 3D 纹理完全常驻移动 GPU L2 缓存；`AltUV`
+    导数接缝保护与 2×2 SVD 均保持在 `highp` 以避免移动端 `mediump` 导数精度退化"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "3-9 (含 BaseMap; 单色: 1 BaseMap + 1 Ramp + 1 3D; RGB: 7; CMYK: 9)"
+  alu_level: medium
+  bandwidth_level: very_low
+  memory_notes: "64×64×16 R8 3D 拜耳分形纹理仅占 64 KB，64×1 逆累积分布亮度校准 Ramp 仅 64–256
+    B，总显存几乎为零（启动程序化生成，0 KB 仓库二进制资源）。"
+
+tradeoffs:
+  gains: "彻底终结传统抖动的世纪两难——既消除了屏幕空间有序抖动在镜头旋转与角色移动时的“纱窗滑动闪烁”，又消除了普通 UV
+    贴图抖动在远近缩放时的“近处马赛克 / 远处摩尔纹”；同时通过 `sizeVariability` 连续统合了恒定点大小的 Bayer
+    抖动与可变点大小的半调网点"
+  sacrifices: "强依赖物体连续展开的 UV（UV 接缝处必须使用 `AltUV`
+    双导数择小法防接缝锯齿）；极度倾斜的掠射角下仍需各向异性对比度衰减向灰阶退化以防闪烁；CMYK 4 通道模式下 3D 采样量翻 4 倍"
+  best_for: "《Return of the Obra Dinn》式 1-bit 复古黑白/双色解谜游戏、印刷版画/CMYK 复古杂志风、风格化低多边形
+    3D 独立游戏"
+  avoid_when: "物体完全没有规范 UV 且无法三平面化，或必须兼容无 `sampler3D` 的远古 GLES 2.0 设备（需降级为 2D 图集手动插值 Z 层）"
+  fallback_to: npr/hatching-halftone
+  upgrade_to: null
+
+porting_hazards:
+  - npr_dither3d_svd_jacobian_highp
+  - npr_dither3d_uv_seam_alt_deriv
+  - npr_dither3d_texture_z_slice_order
+  - npr_dither3d_srgb_perceptual_ramp
+  - sky_reversed_z_far_plane_depth
+  - sky_early_z_render_after_opaque
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: npr-stage
+  entry: ./demo.ts
+  external_repos:
+    - engine: Unity (Built-in / URP)
+      title: runevision/Dither3D — Surface-Stable Fractal Dithering (Official MPL-2.0
+        Repo)
+      url: https://github.com/runevision/Dither3D
+      notes: "Rune Skovbo Johansen 官方开源实现：包含
+        Dither3DInclude.cginc、Dither3DTextureMaker.cs、Obra Dinn 风格单色/RGB/CMYK
+        与球面天空盒示例。"
+    - engine: Devlog (Lucas Pope)
+      title: Return of the Obra Dinn — Sphere-Mapped 1-Bit Dithering Devlog
+        (TIGSource)
+      url: https://forums.tigsource.com/index.php?topic=40832.msg1363742#msg1363742
+      notes: "《奥伯拉丁的回归》作者 Lucas Pope 详述屏幕空间抖动闪烁痛点与球面映射稳定化方案的原始开发日志。"
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/fractal-dither.frag.glsl
+    work_registers: 32
+    uniform_registers: 112
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 1.56
+      load_store: 0
+      texture: 0.75
+      varying: 1
+      bound: arith_fma/arith_sfu
+    longest_path_cycles:
+      arithmetic: 5.22
+      load_store: 0
+      texture: 2.25
+      varying: 1.5
+      bound: arith_fma

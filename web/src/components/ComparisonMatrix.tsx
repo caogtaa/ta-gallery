@@ -40,8 +40,9 @@ const CATEGORY_QUICK_COMPARES: Record<string, Array<{ label: string; leftId: str
   ],
   npr: [
     { label: '描边对比：Inverted Hull vs 屏幕空间', leftId: 'npr/inverted-hull-outline', rightId: 'npr/screen-space-outline', accent: 'cyan' },
-    { label: '角色与油画：Anime NPR vs Kuwahara', leftId: 'npr/anime-character-npr', rightId: 'npr/kuwahara-painterly', accent: 'indigo' },
-    { label: '光照对比：MatCap vs Cel Ramp', leftId: 'npr/matcap-stylized', rightId: 'npr/cel-toon-ramp', accent: 'cyan' },
+    { label: '抖动与网点：手绘排线网点 vs 表面稳定分形抖动', leftId: 'npr/hatching-halftone', rightId: 'npr/surface-stable-fractal-dither', accent: 'indigo' },
+    { label: '角色与油画：Anime NPR vs Kuwahara', leftId: 'npr/anime-character-npr', rightId: 'npr/kuwahara-painterly', accent: 'cyan' },
+    { label: '光照对比：MatCap vs Cel Ramp', leftId: 'npr/matcap-stylized', rightId: 'npr/cel-toon-ramp', accent: 'indigo' },
   ],
   'post-processing': [
     { label: 'HDR 与辉光：Tonemap vs Dual Kawase Bloom', leftId: 'post-processing/tonemapping-lut', rightId: 'post-processing/dual-kawase-bloom', accent: 'cyan' },

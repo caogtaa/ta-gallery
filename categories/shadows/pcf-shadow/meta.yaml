@@ -45,18 +45,18 @@ static_analysis:
     gpu: Mali-G78
     compiler_version: v7.6.0
     shader_file: core/pcf-receive.frag.glsl
-    work_registers: 26
-    uniform_registers: 104
+    work_registers: 31
+    uniform_registers: 108
     stack_spilling: false
     has_late_zs_update: false
     shortest_path_cycles:
-      arithmetic: 0.97
+      arithmetic: 1.17
       load_store: 0
       texture: 0
       varying: 0.75
       bound: arith_fma
     longest_path_cycles:
-      arithmetic: 5.13
+      arithmetic: 6.5
       load_store: 1
       texture: 4
       varying: 0.75

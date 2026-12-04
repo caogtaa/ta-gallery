@@ -141,6 +141,7 @@ function pickPrimaryFragmentShader(coreDir: string): string | null {
       f.includes('kuwahara') ||
       f.includes('screen-outline') ||
       f.includes('anime-npr') ||
+      f.includes('fractal-dither') ||
       f.includes('tonemapping-lut') ||
       f.includes('bloom-upsample') ||
       f.includes('ssao-gtao') ||

@@ -238,6 +238,20 @@ float  viewZ    = LinearEyeDepth(rawDepth, _ZBufferParams);
 - 使用 Unity 6 RenderGraph 两个 `AddRasterRenderPass`（Pass 1 `StructureTensor` 输出 `R8G8B8A8_UNorm` 临时纹理 → Pass 2 `AnisotropicKuwahara`）；
 - HLSL 中必须显式标注 **`[loop]`** 阻止编译器展开大半径双循环导致编译崩溃与寄存器溢出；面向移动平台请降半分辨率或缩减为 4 扇区。
 
+#### D5. 表面稳定 3D 分形抖动（`npr/surface-stable-fractal-dither`，Runevision `Dither3D`）
+- **3D 纹理 Z 切片顺序与生成契约（切忌误用 Unity 2D Flipbook 导入！）**：
+  - 核心是一张 **`64×64×16` 单通道 `GraphicsFormat.R8_UNorm` `Texture3D`**（**`z = 0` 含 1 点、`z = 3` 含 4 点（2×2 网格）、`z = 15` 含 16 点（4×4 网格）**，相邻 Z 层按递归 Bayer $4\times 4$ 次序逐层递增 1 个点；Shader 仅在 `subLayer ∈ [4, 16]` 即 `z = 3..15` 区间连续插值，跨过整整 $4\times$ 点数 / $2\times$ 边长周期实现自相似分形裂变）与一张 **`64×1` `R8_UNorm` 逆 CDF 亮度校正斜坡 `Texture2D`**。
+  - 若使用 Unity Texture Importer 将 2D 条带按 Flipbook 自动切分为 `Texture3D`，Unity 会把 Z 切片按**自底向上**顺序翻转，彻底破坏分形裂变方向！务必用 C# `Dither3DTextureMaker`（完整算法契约见本技巧 `spec.md` 第 2.5 节）调用 `tex3D.SetPixels32(...)`（线性索引 `x + y*64 + z*64*64`）生成 `.asset` 资产，设置 `wrapModeU/V = Repeat`、`wrapModeW = Clamp`、`sRGB = false`、`mipChain = false`、`filterMode = FilterMode.Bilinear`（无 MipMap 时硬件已执行 XYZ 三线性插值），并在 Shader 中用 **`SAMPLE_TEXTURE3D_LOD(_DitherTex, sampler_DitherTex, float3(uv, z), 0)`** 采样。
+- **2×2 Jacobian SVD（免抵消 + 外提复用）、`AltUV` 接缝保护与正交相机防护**：
+  - 网格 UV 在 $1.0 \to 0.0$ 回绕接缝处用 `altUv = frac(uv + 0.5)` 双导数择小；球面经度 `lonNorm = atan2(dir.x, dir.z) / (2*PI)` 接缝在 `±0.5`，其互补接缝须取 **`frac(lonNorm)`**（严禁再加 `+ 0.5`，否则两套导数在同一经线同时跳变！）。
+  - 径向透视补偿对 `UNITY_MATRIX_P[0][0]` 与 `UNITY_MATRIX_P[1][1]` **均取 `abs`** 兼容 Y 翻转/镜像投影，并按 `unity_OrthoParams.w` 对正交相机禁用补偿（`float radial = lerp(dot(viewDirProj, viewDirProj) + 1.0, 1.0, unity_OrthoParams.w);`）；2×2 SVD 改用 `freqMax = sqrt(max(0.5*(Q + disc), 1e-10)); freqMin = max(abs(R) / max(freqMax, 1e-5), 1e-5);` 避免掠射角 `Q - disc` 灾难性抵消，且将 SVD **外提至 RGB/CMYK 通道外仅算一次**（CMYK 旋转正交不改变奇异值）；上述导数与 SVD 全程保持 **`float`**，光照/混合与输出降为 `half`（`contrast` 钳位 `<= 256.0` 防 FP16 溢出）。
+- **URP 线性 HDR 色彩空间与双 Gamma 防呆**：
+  - 1-bit 抖动须在 **sRGB 感知空间** 评估：`half3 perceptual = LinearToSRGB(saturate(litLinear));`（单色灰阶取 `dot(perceptual, half3(0.299, 0.587, 0.114))`）。
+  - **防双 Gamma 陷阱**：Unity Linear 项目中材质面板配置的 `_InkColor` / `_PaperColor`（`Color` 属性）传入 Shader 时**已是 Linear 空间**！单色 1-bit 应直接 `lerp(_InkColor.rgb, _PaperColor.rgb, dither.x)` 输出，**切勿**再对其调用 `SRGBToLinear`（仅 RGB/CMYK 抖动输出或 Skybox 手写 sRGB 梯度才需要 `SRGBToLinear` 写回 Linear HDR 缓冲）；同时纯 1-bit 复古项目建议关闭 ACES Tonemapping 或选用 Neutral。
+- **URP 管线 Pass、天空盒与 SRP Batcher**：
+  - 删除原型 `fractal-dither.vert.glsl` 中的 Three.js `boneTexture` 手动蒙皮（交由 Unity `SkinnedMeshRenderer` 自动蒙皮），补全标准 `ShadowCaster`、`DepthOnly`、`DepthNormals` Pass 及 URP 主光阴影宏；将模式切换拆为 `#pragma shader_feature_local` 并将参数全部收敛入 `CBUFFER_START(UnityPerMaterial)`。
+  - **球面天空盒（`dither-sky`）**：优先写成标准 URP Skybox Shader（`Queue="Background"`, `ZWrite Off`, `ZTest LEqual`），按 `#if UNITY_REVERSED_Z posCS.z = 0.0; #else posCS.z = posCS.w; #endif` 钉死远平面（切勿照抄 WebGL2 `gl_Position.z = 0.9998`，否则 Reversed-Z 平台全屏盖黑场景），天空输出须经 `SRGBToLinear`；若需消除天顶/天底极点奇异收缩，生产环境可将经纬 UV 替换为 Cubemap 六面 UV。
+
 ---
 
 ### 模式 E：后处理栈专项移植模板（Tonemap/LUT · Bloom · SSAO/GTAO · DoF · FXAA）

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-04T12:45:23.215Z",
+  "generated_at": "2026-12-04T19:28:22.440Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -181,6 +181,11 @@
           "scenario": "漫画/版画/蜘蛛宇宙风格化表现（暗部排线或 Ben-Day 网点）",
           "recommended_id": "npr/hatching-halftone",
           "reason": "极强印刷/手绘辨识度且零额外 RT，需在世界三平面映射与屏幕空间纱窗效应间取舍"
+        },
+        {
+          "scenario": "《Return of the Obra Dinn》式 1-bit 复古抖动 / 镜头缩放恒定点径的 CMYK 印刷半调",
+          "recommended_id": "npr/surface-stable-fractal-dither",
+          "reason": "零离屏 RT + 64 KB 3D 拜耳分形纹理 + 2×2 UV 雅可比 SVD，彻底同时消除屏幕空间抖动“纱窗滑移”与普通 UV 贴图“近处马赛克/远处摩尔纹”"
         },
         {
           "scenario": "现代二次元精细角色（等宽锐利边缘光 + 头发天使环 + 柔和面部光影）",
@@ -2021,6 +2026,68 @@
           "categories/npr/kuwahara-painterly/core/anisotropic-kuwahara.frag.glsl",
           "categories/npr/kuwahara-painterly/core/fullscreen.vert.glsl",
           "categories/npr/kuwahara-painterly/core/structure-tensor.frag.glsl"
+        ]
+      }
+    },
+    {
+      "id": "npr/surface-stable-fractal-dither",
+      "title": "表面稳定分形抖动 (Surface-Stable Fractal Dithering)",
+      "title_en": "Surface-Stable 3D Fractal Bayer Dithering (Obra Dinn Evolution)",
+      "category": "npr",
+      "tags": [
+        "dithering",
+        "fractal-dithering",
+        "bayer",
+        "obra-dinn",
+        "runevision",
+        "dither3d",
+        "halftone",
+        "3d-texture",
+        "1-bit",
+        "retro",
+        "cmyk",
+        "npr"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "texture_3d",
+        "screen_space_derivatives"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 0,
+      "texture_taps": "3-9 (含 BaseMap; 单色: 1 BaseMap + 1 Ramp + 1 3D; RGB: 7; CMYK: 9)",
+      "alu_level": "medium",
+      "bandwidth_level": "very_low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "彻底终结传统抖动的世纪两难——既消除了屏幕空间有序抖动在镜头旋转与角色移动时的“纱窗滑动闪烁”，又消除了普通 UV 贴图抖动在远近缩放时的“近处马赛克 / 远处摩尔纹”；同时通过 `sizeVariability` 连续统合了恒定点大小的 Bayer 抖动与可变点大小的半调网点",
+      "sacrifices": "强依赖物体连续展开的 UV（UV 接缝处必须使用 `AltUV` 双导数择小法防接缝锯齿）；极度倾斜的掠射角下仍需各向异性对比度衰减向灰阶退化以防闪烁；CMYK 4 通道模式下 3D 采样量翻 4 倍",
+      "fallback_to": "npr/hatching-halftone",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "npr_dither3d_svd_jacobian_highp",
+        "npr_dither3d_uv_seam_alt_deriv",
+        "npr_dither3d_texture_z_slice_order",
+        "npr_dither3d_srgb_perceptual_ramp",
+        "sky_reversed_z_far_plane_depth",
+        "sky_early_z_render_after_opaque",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/npr/surface-stable-fractal-dither/meta.yaml",
+        "spec": "categories/npr/surface-stable-fractal-dither/spec.md",
+        "core_files": [
+          "categories/npr/surface-stable-fractal-dither/core/dither-sky.frag.glsl",
+          "categories/npr/surface-stable-fractal-dither/core/dither-sky.vert.glsl",
+          "categories/npr/surface-stable-fractal-dither/core/fractal-dither.frag.glsl",
+          "categories/npr/surface-stable-fractal-dither/core/fractal-dither.vert.glsl"
         ]
       }
     },

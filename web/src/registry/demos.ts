@@ -66,6 +66,10 @@ const DEMO_LOADERS: Record<string, () => Promise<TechniqueFactory>> = {
     const mod = await import('@categories/npr/kuwahara-painterly/demo');
     return mod.createKuwaharaPainterlyRuntime;
   },
+  'npr/surface-stable-fractal-dither': async () => {
+    const mod = await import('@categories/npr/surface-stable-fractal-dither/demo');
+    return mod.createSurfaceStableFractalDitherRuntime;
+  },
 
   // Post-Processing
   'post-processing/tonemapping-lut': async () => {
