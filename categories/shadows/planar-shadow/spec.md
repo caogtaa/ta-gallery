@@ -23,7 +23,7 @@ Planar Shadow 不渲染深度图，而是把需要投射阴影的网格再画一
 
 ```glsl
 float heightAbove = max(P.y - h, 0.0);
-float rayT = heightAbove / max(L.y, 0.08);   // 防止低仰角除零导致无穷远拉伸
+float rayT = heightAbove / max(L.y, 0.12);   // 防止低仰角除零导致无穷远拉伸
 
 vec3 P_proj;
 P_proj.x = P.x - L.x * rayT;
@@ -61,4 +61,4 @@ float distFade = clamp(1.0 - rayT / uFadeDistance, 0.0, 1.0);
 | :--- | :--- | :--- |
 | 阴影重叠处明显更黑 | Stencil 未生效或 Framebuffer 未分配 Stencil 通道 | 检查 Canvas/URP DepthStencil 格式是否为 `D24S8` 及 Stencil `Comp NotEqual / Pass Replace` |
 | 阴影与斜坡/台阶相交处被切掉或穿模 | 算法本质局限（仅投射至单一 `y = h` 平面） | 起伏地形请升级至 `shadows/pcf-shadow` |
-| 低仰角太阳下阴影拉得过长且僵硬 | `L.y` 过小导致 `rayT` 巨大 | 调小 `uFadeDistance` 或对 `L.y` 做下限夹取（`max(L.y, 0.25)`） |
+| 低仰角太阳下阴影拉得过长且僵硬 | `L.y` 过小导致 `rayT` 巨大 | 调小 `uFadeDistance`；`L.y` 下限统一为 `0.12`（Demo 的太阳仰角被钳制在 `>= 8°`，即 `L.y >= 0.139`，该下限仅作除零保险） |

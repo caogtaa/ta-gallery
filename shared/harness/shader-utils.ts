@@ -56,13 +56,18 @@ const _lightPos = new THREE.Vector3();
 const _origin = new THREE.Vector3(0, 0, 0);
 
 /**
- * Updates orthographic shadow camera with world-space texel snapping to minimize
- * shadow-edge crawling during subtle light/camera adjustments.
+ * Places the orthographic shadow camera along `lightDir`, looking at the world origin.
+ *
+ * The frustum is scene-anchored (fixed half extent, fixed target), so nothing in the
+ * light basis moves while the camera orbits and no texel snapping is required. Texel
+ * snapping only pays off when the shadow frustum follows the main camera; note that it
+ * cannot stabilize edges while the *light direction* itself changes, because that
+ * rotates the whole light basis.
  */
 export function updateOrthoShadowFrustum(
   frustum: OrthoShadowFrustum,
   lightDir: THREE.Vector3,
-  shadowMapSize: number
+  _shadowMapSize: number
 ): void {
   const dist = 16.0;
   _lightPos.copy(lightDir).multiplyScalar(dist);
@@ -71,17 +76,11 @@ export function updateOrthoShadowFrustum(
   frustum.camera.lookAt(_origin);
   frustum.camera.updateMatrixWorld(true);
 
-  // World-space texel snapping in light view space to stabilize shadow edges
-  const texelSize = frustum.worldFrustumSize / Math.max(1, shadowMapSize);
-  const originInLight = _origin.clone().applyMatrix4(frustum.camera.matrixWorldInverse);
-  const snapX = Math.floor(originInLight.x / texelSize) * texelSize - originInLight.x;
-  const snapY = Math.floor(originInLight.y / texelSize) * texelSize - originInLight.y;
-
   const half = frustum.worldFrustumSize * 0.5;
-  frustum.camera.left = -half - snapX;
-  frustum.camera.right = half - snapX;
-  frustum.camera.top = half - snapY;
-  frustum.camera.bottom = -half - snapY;
+  frustum.camera.left = -half;
+  frustum.camera.right = half;
+  frustum.camera.top = half;
+  frustum.camera.bottom = -half;
   frustum.camera.updateProjectionMatrix();
 
   frustum.viewProjMatrix.multiplyMatrices(frustum.camera.projectionMatrix, frustum.camera.matrixWorldInverse);

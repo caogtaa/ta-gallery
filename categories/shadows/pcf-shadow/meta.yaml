@@ -17,7 +17,7 @@ backend:
     world_pos: highp
     shadow_coord: highp
     shadow_depth: highp
-    pcf_accum: mediump
+    pcf_accum: highp
 
 mobile:
   suitability: recommended
@@ -32,7 +32,7 @@ cost_profile:
   extra_passes: 1
   render_targets:
     - name: shadow_depth_map
-      scale: fixed_1024
+      scale: 256~2048 (全局约束可调)
       format: D24
       bytes_per_pixel: 4
   texture_taps_per_pixel: "4 / 9 / 16 (可按画质档位配置)"
@@ -74,6 +74,7 @@ tradeoffs:
 porting_hazards:
   - reversed_z_depth_comparison
   - shadow_bias_handedness
+  - receiver_plane_depth_bias
   - shadow_texel_snapping
   - half_precision_depth_acne
   - srp_batcher_cbuffer

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-02T07:29:12.710Z",
+  "generated_at": "2026-12-04T12:45:23.215Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -2547,6 +2547,7 @@
       "porting_hazards": [
         "reversed_z_depth_comparison",
         "shadow_bias_handedness",
+        "receiver_plane_depth_bias",
         "shadow_texel_snapping",
         "half_precision_depth_acne",
         "srp_batcher_cbuffer",
@@ -2604,6 +2605,7 @@
         "shadow_depth_raw_vs_compare_sampler",
         "reversed_z_depth_comparison",
         "shadow_bias_handedness",
+        "receiver_plane_depth_bias",
         "half_precision_depth_acne",
         "screen_space_dither_banding",
         "srp_batcher_cbuffer",

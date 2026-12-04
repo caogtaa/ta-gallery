@@ -20,6 +20,13 @@ import depthFragRaw from './core/depth-pass.frag.glsl?raw';
 import receiveVertRaw from './core/pcss-receive.vert.glsl?raw';
 import receiveFragRaw from './core/pcss-receive.frag.glsl?raw';
 
+/**
+ * Largest receiver -> blocker distance along the light ray in the shadow-gym scene
+ * (tallest caster is the 3.8-unit obelisk: 3.8 / sin(44 deg) ~= 5.5). Drives the
+ * Blocker Search radius and the maximum penumbra the shader is allowed to resolve.
+ */
+const MAX_BLOCKER_DISTANCE = 6.0;
+
 function createShadowTarget(size: number): THREE.WebGLRenderTarget {
   const depthTexture = new THREE.DepthTexture(size, size);
   depthTexture.format = THREE.DepthFormat;
@@ -84,6 +91,7 @@ export function createPcssShadowRuntime(): TechniqueRuntime {
         uFrustumWorldSize: { value: frustum.worldFrustumSize },
         uFrustumDepthSpan: { value: frustum.far - frustum.near },
         uLightSize: { value: 0.2 },
+        uMaxBlockerDistance: { value: MAX_BLOCKER_DISTANCE },
         uNormalBias: { value: 1.5 },
         uDepthBias: { value: 0.0022 },
         uBlockerSamples: { value: 16 },
@@ -109,6 +117,8 @@ export function createPcssShadowRuntime(): TechniqueRuntime {
       fragmentShader: depthFrag,
       depthWrite: true,
       depthTest: true,
+      // Shadow pass is depth-only: no color bandwidth is spent on the RGBA8 attachment.
+      colorWrite: false,
       side: THREE.FrontSide,
       polygonOffset: true,
       polygonOffsetFactor: 1.5,
@@ -180,6 +190,7 @@ export function createPcssShadowRuntime(): TechniqueRuntime {
         m.uniforms.uLightDir.value.copy(lightDir);
         m.uniforms.uShadowTexelSize.value = 1.0 / currentShadowSize;
         m.uniforms.uLightSize.value = lightSize;
+        m.uniforms.uMaxBlockerDistance.value = MAX_BLOCKER_DISTANCE;
         m.uniforms.uNormalBias.value = normalBias;
         m.uniforms.uDepthBias.value = depthBias;
         m.uniforms.uBlockerSamples.value = activeTaps.blocker;
@@ -190,7 +201,10 @@ export function createPcssShadowRuntime(): TechniqueRuntime {
     },
     prepareFrame: (renderer) => {
       renderer.setRenderTarget(shadowTarget);
-      renderer.setViewport(0, 0, currentShadowSize, currentShadowSize);
+      // NOTE: do NOT call renderer.setViewport() here. setRenderTarget() already applies
+      // shadowTarget.viewport; setViewport() is the *canvas* viewport API, multiplies by
+      // pixelRatio and would immediately resize the depth pass viewport (breaking every
+      // HiDPI display).
       renderer.clear(true, true, false);
       renderer.render(depthScene, frustum.camera);
       renderer.setRenderTarget(null);

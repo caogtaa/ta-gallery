@@ -1,12 +1,12 @@
 #version 300 es
 /*
  * Technique: PCF ShadowMap - Shadow Depth Pass Fragment Shader
- * Contract:
  *   Outputs:
  *     - Hardware depth buffer (gl_FragCoord.z) is written automatically.
- *     - fragColor outputs depth only to satisfy WebGL2 draw buffer completeness when color attachment exists.
+ *     - fragColor is a no-op placeholder for targets that still own a color attachment.
  * Note:
- *   - In Unity URP / native Vulkan/Metal, disable color writes (ColorMask 0) so zero color bandwidth is spent.
+ *   - The demo binds this material with colorWrite: false, so no color bandwidth is spent.
+ *   - In Unity URP / native Vulkan/Metal, use ColorMask 0 (or a depth-only RT) as well.
  */
 precision highp float;
 

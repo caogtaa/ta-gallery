@@ -32,9 +32,16 @@ float strength = uMaxOpacity * (1.0 - heightT) * (1.0 - heightT);
 
 // 片元径向衰减（r in [0, 1]）
 float r = length(vLocalUV * 2.0 - 1.0);
-float mask = smoothstep(1.0, uCoreSoftness, r);
+// 注意：smoothstep 的 edge0 必须 < edge1（GLSL 规范中 edge0 > edge1 属未定义行为），
+// 因此写成「1 - smoothstep(内缘, 外缘, r)」而不是 smoothstep(1.0, uCoreSoftness, r)
+float mask = 1.0 - smoothstep(uCoreSoftness, 1.0, r);
 float alpha = clamp(mask * mask * strength, 0.0, 1.0);
 ```
+
+> **关于「按光向微移中心」**：Demo 中该偏移只取真实投影位移的 **35%**
+> （`min(centerY / L.y, 2.2) * 0.35`），是一种「圆斑既不脱离物体、又不完全无视光向」的折中，
+> 并非物理正确的投影位置。因此与 PCF / PCSS 做卷帘对比时，圆斑位置会与真实阴影有偏差——
+> 这是 Blob Shadow 的固有取舍，不是 bug。
 
 ---
 

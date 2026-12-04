@@ -82,6 +82,7 @@ export function createPcfShadowRuntime(): TechniqueRuntime {
         uLightDir: { value: lightDir.clone() },
         uShadowTexelSize: { value: 1.0 / currentShadowSize },
         uFrustumWorldSize: { value: frustum.worldFrustumSize },
+        uFrustumDepthSpan: { value: frustum.far - frustum.near },
         uNormalBias: { value: 1.35 },
         uDepthBias: { value: 0.0018 },
         uFilterRadius: { value: 2.2 },
@@ -108,6 +109,8 @@ export function createPcfShadowRuntime(): TechniqueRuntime {
       fragmentShader: depthFrag,
       depthWrite: true,
       depthTest: true,
+      // Shadow pass is depth-only: no color bandwidth is spent on the RGBA8 attachment.
+      colorWrite: false,
       side: THREE.FrontSide,
       polygonOffset: true,
       polygonOffsetFactor: 1.5,
@@ -178,6 +181,7 @@ export function createPcfShadowRuntime(): TechniqueRuntime {
         m.uniforms.uLightViewProj.value.copy(frustum.viewProjMatrix);
         m.uniforms.uLightDir.value.copy(lightDir);
         m.uniforms.uShadowTexelSize.value = 1.0 / currentShadowSize;
+        m.uniforms.uFrustumDepthSpan.value = frustum.far - frustum.near;
         m.uniforms.uNormalBias.value = normalBias;
         m.uniforms.uDepthBias.value = depthBias;
         m.uniforms.uFilterRadius.value = filterRadius;
@@ -188,7 +192,10 @@ export function createPcfShadowRuntime(): TechniqueRuntime {
     },
     prepareFrame: (renderer) => {
       renderer.setRenderTarget(shadowTarget);
-      renderer.setViewport(0, 0, currentShadowSize, currentShadowSize);
+      // NOTE: do NOT call renderer.setViewport() here. setRenderTarget() already applies
+      // shadowTarget.viewport; setViewport() is the *canvas* viewport API, multiplies by
+      // pixelRatio and would immediately resize the depth pass viewport (breaking every
+      // HiDPI display).
       renderer.clear(true, true, false);
       renderer.render(depthScene, frustum.camera);
       renderer.setRenderTarget(null);

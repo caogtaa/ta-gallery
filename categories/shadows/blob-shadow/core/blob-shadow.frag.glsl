@@ -28,8 +28,11 @@ void main() {
     float distSq = dot(centered, centered);
     float dist = sqrt(distSq);
 
-    // Smooth radial falloff that reaches exact zero at unit circle boundary
-    float falloff = smoothstep(1.0, clamp(uSoftness, 0.0, 0.92), dist);
+    // Smooth radial falloff that reaches exact zero at unit circle boundary.
+    // NOTE: keep smoothstep edges ascending — smoothstep(1.0, softness, dist) has
+    // edge0 > edge1, which is undefined behaviour in the GLSL spec (works on most
+    // desktop drivers, but is a real portability risk on Mali / Adreno).
+    float falloff = 1.0 - smoothstep(clamp(uSoftness, 0.0, 0.92), 1.0, dist);
     float alpha = falloff * falloff * uOpacity;
 
     fragColor = vec4(uShadowColor, alpha);

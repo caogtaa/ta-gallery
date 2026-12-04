@@ -22,6 +22,7 @@
 | `reversed_z_depth_comparison` | Reversed-Z 平台把近远深度完全颠倒 | 用 `#if defined(UNITY_REVERSED_Z)` 分支翻转 `<` / `>` 与 Bias 加减号 |
 | `shadow_depth_raw_vs_compare_sampler` | 硬件 PCF 比较采样器只返回 `0/1` 而非原始深度 | PCSS Blocker Search 必须声明普通 `SAMPLER(sampler_PointClamp)` 采样原始深度 |
 | `shadow_bias_handedness` | 法线偏移方向或深度偏移符号写反 | 法线偏移始终沿世界空间外法线 (`+N`)；深度 Bias 需区分阶段：在 Reversed-Z 下（1 近 0 远），**接收端**推向更近光源为 `receiverDepth + bias`，**投射端（ShadowCaster Pass）**推向远离光源为 `clipPos.z - bias` |
+| `receiver_plane_depth_bias` | 静态 Bias 只能覆盖固定数量的阴影纹素，滤波半径一旦超出该范围（PCF 大核、PCSS 数十纹素的 Blocker Search / 变半径 PCF），斜坡接收面会把自身上坡侧误判为遮挡物，产生自阴影黑斑与噪点 | 用 `dFdx/dFdy(shadowCoord)` 解出接收平面 `dz/duv`，每个采样点用 `receiverDepth + dot(offsetUv, dzduv)` 比较；导数必须在任何 Early-Out 分支**之前**求值（非均匀控制流内导数未定义），并对梯度做物理上限钳制防轮廓像素爆炸 |
 | `urp_main_light_shadow_cascade_api` | 未复用 URP 主光阴影级联或误把 Screen-Space Shadow UV 当 ShadowMap 采样 | 用 `#if defined(_MAIN_LIGHT_SHADOWS_SCREEN)` 分支保底；从 `_MainLightWorldToShadow[cascadeIndex]` 推导每级联世界-纹素比例并防范 CSM 2×2 Atlas 跨象限采越界 |
 | `half_precision_depth_acne` | 移动端将深度/阴影坐标错写成 `half` (FP16) | 世界坐标、阴影坐标、深度差与 Blocker 累加强制 `float` |
 | `stencil_op_mapping` | 全局 Stencil 冲突导致 UI/描边/阴影互相破坏 | 使用 `ReadMask` / `WriteMask` 隔离单个独立 bit |

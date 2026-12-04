@@ -147,7 +147,7 @@ export function createBlobShadowRuntime(): TechniqueRuntime {
     { key: 'coreSoftness', label: '核心硬边比例', type: 'number', min: 0.0, max: 0.75, step: 0.05, defaultValue: 0.12 },
     { key: 'radiusScale', label: '圆斑半径倍率', type: 'number', min: 0.6, max: 2.0, step: 0.05, defaultValue: 1.15 },
     { key: 'maxFadeHeight', label: '离地消失高度', type: 'number', min: 1.5, max: 8.0, step: 0.25, defaultValue: 4.5 },
-    { key: 'followLightOffset', label: '按光向微移中心', type: 'boolean', defaultValue: true },
+    { key: 'followLightOffset', label: '按光向微移中心 (35% 投影量)', type: 'boolean', defaultValue: true },
   ];
 
   return {
