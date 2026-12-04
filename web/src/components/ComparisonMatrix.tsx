@@ -77,6 +77,12 @@ const CATEGORY_QUICK_COMPARES: Record<string, Array<{ label: string; leftId: str
     { label: '间接漫反射：L2 球谐探针 vs 半分辨率 SSGI 溢色', leftId: 'gi-reflections/spherical-harmonics-gi', rightId: 'gi-reflections/screen-space-gi', accent: 'cyan' },
     { label: '屏幕空间双雄：Hi-Z SSR vs Half-Res SSGI', leftId: 'gi-reflections/screen-space-reflections', rightId: 'gi-reflections/screen-space-gi', accent: 'indigo' },
   ],
+  'sky-clouds': [
+    { label: '大气跃升：艺术梯度天空 vs 物理 Rayleigh/Mie 散射', leftId: 'sky-clouds/procedural-gradient-sky', rightId: 'sky-clouds/rayleigh-mie-sky', accent: 'cyan' },
+    { label: '多散射对决：单散射 Rayleigh/Mie vs Hillaire 2020 LUT', leftId: 'sky-clouds/rayleigh-mie-sky', rightId: 'sky-clouds/hillaire-atmosphere-lut', accent: 'indigo' },
+    { label: '云海对决：移动端曲壳视差云 vs 3D 体积云光线步进', leftId: 'sky-clouds/billboard-parallax-clouds', rightId: 'sky-clouds/volumetric-raymarched-clouds', accent: 'cyan' },
+    { label: '大气与云海：Hillaire 物理大气 vs 3D 体积云光线步进', leftId: 'sky-clouds/hillaire-atmosphere-lut', rightId: 'sky-clouds/volumetric-raymarched-clouds', accent: 'indigo' },
+  ],
 };
 
 const CPU_SERIES_COLORS = ['#f43f5e', '#22d3ee', '#34d399', '#f59e0b', '#a78bfa'];

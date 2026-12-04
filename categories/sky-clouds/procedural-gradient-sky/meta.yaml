@@ -1,0 +1,74 @@
+id: sky-clouds/procedural-gradient-sky
+title: 程序化梯度天空与圆盘太阳 (Analytical Gradient Sky)
+title_en: Zero-Texture Analytical Gradient Sky Dome with Sun Disk & Night Stars
+category: sky-clouds
+order: 1
+tags: [ sky, gradient-sky, procedural, stylized, time-of-day, mobile, gles2 ]
+summary: 零额外 Pass、零纹理采样的纯解析三段式天顶-地平线梯度天空盒：随太阳仰角无缝过渡正午、黄金时刻、日落晚霞与蓝调星空，在地形后绘并利用硬件
+  Early-Z 自动剔除山体遮挡像素，是移动端与风格化项目的 60fps 黄金基线。
+
+backend:
+  min_api: GLES2
+  webgl_support: webgl2
+  required_features: []
+  precision:
+    ray_dir: highp
+    sky_gradient: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "中低端手游与二次元/风格化大世界的首选天空基线（如《原神》等风格化项目常用的多层美术调色天空球 + LUT 曲线驱动）：零离屏
+    RT、零纹理采样、可在 100% 地形不透明物体之后绘制吃满 Early-Z 剔除"
+  tbdr_notes: "零外部带宽与零额外 Pass；将天空渲染顺序放在 Opaque 之后（ZTest LEqual, ZWrite Off）可让移动
+    TBDR GPU 直接丢弃被山体/建筑遮挡的所有天空片元"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "0 (纯 ALU 解析梯度与 3D 哈希星空)"
+  alu_level: very_low
+  bandwidth_level: very_low
+  memory_notes: "0 KB 显存占用，彻底免去 4K HDRI 天空盒贴图（6~12 MB）的内存开销，并天然支持平滑昼夜时间轴。"
+
+tradeoffs:
+  gains: "极致省电、零显存、美术可控性极强（天顶/地平线/日落色调完全可配），支持无缝过渡到夜间星空且吃满 Early-Z"
+  sacrifices: "缺乏真实球形大气的光学深度积分与物理多散射（地平线红移、臭氧暮光带、高空飞行视角过渡均为艺术近似），远山缺乏物理一致的空气透视衰减"
+  best_for: "中低端手游、二次元/卡通风格化大世界、以及不需要高空穿云/太空视角的常规陆地关卡"
+  avoid_when: "追求写实摄影级昼夜物理散射、长视距远山空气透视，或需要低空/高空无缝穿梭大气层的开放世界（请升级至 Hillaire 大气 LUT）"
+  fallback_to: null
+  upgrade_to: sky-clouds/rayleigh-mie-sky
+
+porting_hazards:
+  - sky_early_z_render_after_opaque
+  - sky_reversed_z_far_plane_depth
+  - double_gamma_encoding_in_urp
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: sky-vista
+  entry: ./demo.ts
+  external_repos: []
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/gradient-sky.frag.glsl
+    work_registers: 32
+    uniform_registers: 90
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 1.44
+      load_store: 0
+      texture: 0
+      varying: 0.38
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 3.05
+      load_store: 0
+      texture: 0
+      varying: 0.38
+      bound: arith_fma

@@ -1,0 +1,76 @@
+id: sky-clouds/billboard-parallax-clouds
+title: 移动端多层曲壳视差云穹 (Multi-Layer Parallax Cloud Dome)
+title_en: Mobile Multi-Layer Curved-Shell Parallax Cloud Dome with Directional
+  Self-Shadowing
+category: sky-clouds
+order: 4
+tags: [ clouds, sky, parallax-clouds, cloud-dome, silver-lining, mobile, gles3 ]
+summary: 面向移动手游 60fps 的零离屏 RT 多层曲壳云海方案：将视线投射至 3 层球形大气云壳（高空卷云 7.8 km + 双层视差积云
+  2.4/3.15 km），仅凭 1–3 次向日偏移采样模拟云体自阴影与双瓣银边散射，以不足体积云 1/6 的开销输出极具层次感的流动云海。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: []
+  precision:
+    shell_intersect: highp
+    cloud_shading: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "中高端商业手游（如开放世界 RPG、赛车、战术竞技）的动态云海绝对主力：0 额外 Pass、0 离屏 RT，仅依赖 2 张
+    256²/128² 2D 噪声贴图并吃满 Early-Z 地形剔除，全分辨率稳定 60fps"
+  tbdr_notes: "无离屏半分辨率 RT 写回与双边上采样带宽开销，全部在主场景末尾作为天空盒 Pass 执行；使用球壳求交替代平面投影可彻底避免地平线处
+    UV 无限拉伸引发的纹理采样 Cache Thrash"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "8-14 (卷云 2 次 + 双层积云 6 次 + 1-3 步向日偏移自阴影)"
+  alu_level: low
+  bandwidth_level: low
+  memory_notes: "仅需 256² RGBA8 2D 云噪声（64 KB）与 128² 天气覆盖图（16 KB），总计不足 100 KB 显存。"
+
+tradeoffs:
+  gains: "零额外 Pass 与极低移动端成本即可拥有动态风速飘移、高空卷云、双层视差厚度与强烈的逆光银边散射，彻底告别死板的静态天空盒"
+  sacrifices: "无法真正驾驶飞行器穿过云体内部（缺乏 3D 体积采样与精确山体穿云深度遮挡）；近地平线云朵的 3D 垂直翻滚立体感弱于真实 3D 光线步进体积云"
+  best_for: "绝大多数 3D 手游与中配 PC 项目的地面/低空视角动态云海"
+  avoid_when: "支持自由飞行穿云、需要山峰伸入云海的深度交互，或追求电影级 3D 积雨云自阴影的主机/PC 3A（请升级至光线步进体积云）"
+  fallback_to: sky-clouds/procedural-gradient-sky
+  upgrade_to: sky-clouds/volumetric-raymarched-clouds
+
+porting_hazards:
+  - sky_cloud_flat_plane_horizon_aliasing
+  - sky_early_z_render_after_opaque
+  - sky_reversed_z_far_plane_depth
+  - double_gamma_encoding_in_urp
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: sky-vista
+  entry: ./demo.ts
+  external_repos: []
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/parallax-clouds.frag.glsl
+    work_registers: 32
+    uniform_registers: 128
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 1.11
+      load_store: 0
+      texture: 0
+      varying: 0.38
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 3.86
+      load_store: 0
+      texture: 4.25
+      varying: 0.38
+      bound: texture

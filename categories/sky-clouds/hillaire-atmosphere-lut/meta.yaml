@@ -1,0 +1,106 @@
+id: sky-clouds/hillaire-atmosphere-lut
+title: 多散射物理大气 LUT 与空气透视 (Hillaire 2020 SkyAtmosphere)
+title_en: Hillaire (EGSR 2020) Multi-Scattering Sky Atmosphere LUTs & Aerial Perspective
+category: sky-clouds
+order: 3
+tags:
+  [
+    sky,
+    atmosphere,
+    hillaire,
+    lut,
+    multi-scattering,
+    aerial-perspective,
+    ue5-skyatmosphere,
+    mobile
+  ]
+summary: UE5 SkyAtmosphere 同源的 Hillaire (EGSR 2020) 生产级物理大气管线：用 3 张超轻量半浮点
+  LUT（256×64 透射率 + 32×32 无限阶多散射 + 192×108 非线性地平线加密 Sky-View）将全屏物理天空降为 O(1)
+  单次采样，彻底根治日落地平线黑带并赋予远山真实空气透视。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - color_buffer_half_float
+  precision:
+    planet_ray_sphere: highp
+    lut_lookup: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "现代商业手游、开放世界与主机写实天空的工业级标准（UE5
+    SkyAtmosphere、Frostbite、高画质移动端大世界）：仅 0.3 MB 超小 LUT 显存，透射率与多散射 LUT
+    仅在参数变动时烘焙，每帧仅更新 192×108 的 Sky-View LUT（像素数仅为 1080p 的 1%！），屏幕端天空着色降为 O(1)
+    单次纹理查表，性能远超逐像素单散射"
+  tbdr_notes: "3 张微型 FP16 LUT 总大小不足 300 KB，完全常驻 GPU L2 缓存；全屏天空渲染仅消耗 1 次 Sky-View
+    LUT 采样 + Early-Z 剔除，几乎零带宽冲击"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 1
+  render_targets:
+    - name: Transmittance_LUT_Cached
+      format: RGBA16F
+      scale: 256x64 (cached)
+      bytes_per_pixel: 8
+    - name: MultiScattering_LUT_Cached
+      format: RGBA16F
+      scale: 32x32 (cached)
+      bytes_per_pixel: 8
+    - name: SkyView_LUT_PerFrame
+      format: RGBA16F
+      scale: 192x108
+      bytes_per_pixel: 8
+  texture_taps_per_pixel: "1-2 (全屏天空 1 次 Sky-View LUT + 1 次太阳盘透射率 LUT)"
+  alu_level: very_low
+  bandwidth_level: very_low
+  memory_notes: "三张 LUT 总计仅约 0.30 MB（远小于单张 2K 静态天空盒贴图），且支持任意昼夜太阳角度、星球海拔与臭氧/雾霾参数实时动态演化。"
+
+tradeoffs:
+  gains: "把物理大气从高昂的 O(W×H×40) 降维到 O(1)
+    屏幕采样，同时获得几何级数求和的无限阶多散射（消除日落黑带）、非线性加密地平线精度与物理一致的远山空气透视及湖面精准天空反射"
+  sacrifices: "需要 3 张微型离屏 FP16 LUT 与对应 RenderGraph / ScriptableRenderPass
+    调度；太阳圆盘必须与低分辨率 Sky-View LUT 分离在全分辨率叠加，否则会出现模糊马赛克太阳；地平线附近若用线性纬度映射会产生色带，必须严格实现
+    Hillaire 非线性纬度映射"
+  best_for: "所有追求写实昼夜循环与大视距远山层次的开放世界 PC/主机/中高端手游"
+  avoid_when: "极简低端 GLES2 无浮点 RT 设备或不需要物理散射的纯二次元手绘天空（请回退至程序化梯度天空）"
+  fallback_to: sky-clouds/procedural-gradient-sky
+  upgrade_to: sky-clouds/volumetric-raymarched-clouds
+
+porting_hazards:
+  - sky_hillaire_nonlinear_horizon_lat_mapping
+  - sky_hillaire_sun_disk_separate_from_lut
+  - sky_planet_radius_fp16_overflow
+  - sky_early_z_render_after_opaque
+  - sky_reversed_z_far_plane_depth
+  - double_gamma_encoding_in_urp
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: sky-vista
+  entry: ./demo.ts
+  external_repos: []
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/sky-apply.frag.glsl
+    work_registers: 32
+    uniform_registers: 48
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 1.25
+      load_store: 0
+      texture: 0.25
+      varying: 0.38
+      bound: arith_sfu
+    longest_path_cycles:
+      arithmetic: 1.91
+      load_store: 0
+      texture: 0.5
+      varying: 0.38
+      bound: arith_fma

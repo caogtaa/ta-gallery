@@ -60,6 +60,11 @@ export const SCENE_DEFAULT_LIGHTING: Record<string, Pick<GlobalConstraints, 'lig
     lightAzimuthDeg: 48,
     lightElevationDeg: 46,
   },
+  'sky-vista': {
+    // Golden-hour sun ahead right-of-center above the distant alpine saddle for Rayleigh/Mie sunset & silver-lining clouds
+    lightAzimuthDeg: 162,
+    lightElevationDeg: 11,
+  },
 };
 
 export interface ConstraintPreset {

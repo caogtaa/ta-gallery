@@ -1,0 +1,88 @@
+id: sky-clouds/realtime-volumetric-sky-pipeline
+title: 次世代全天候体积云与云影管线 (4×4 Checkerboard Reprojection / UE5 / HDRP)
+title_en: Production Temporal Reprojected Volumetric Clouds & Cloud Shadow Map Pipeline
+category: sky-clouds
+order: 6
+tags:
+  [
+    clouds,
+    volumetric-clouds,
+    checkerboard-reprojection,
+    cloud-shadows,
+    compute-shader,
+    ue5-volumetric-cloud,
+    hdrp,
+    pc-console
+  ]
+summary: 次世代 4K/60fps 开放世界全天候天空管线架构参考：整合 Hillaire 多散射大气、4×4 Bayer Checkerboard 16 帧时域重投影、3×3 邻域方差防拖影、地表/体积雾同步动态云影图（256² Cloud Shadow Map）与 Compute 128³ 3D 噪声烘焙，附完整生产级 HLSL Compute 源码。
+
+backend:
+  min_api: WebGPU_Vulkan_Metal
+  webgl_support: none
+  required_features:
+    - compute_shader
+    - texture_3d
+    - storage_texture_rw
+  precision:
+    reprojection_and_world_pos: highp
+    history_clamp: mediump
+
+mobile:
+  suitability: conditional
+  tier_guidance: "在支持 Compute Shader（GLES 3.1+ / Vulkan / Metal）的旗舰移动芯片上，引入 4×4 Checkerboard 16 帧重投影反而是让体积云跑进 2ms 预算的唯一钥匙（每帧仅追踪 1/16 像素！）；中低端机型仍建议回退至多层曲壳视差云穹"
+  tbdr_notes: "将半分辨率体积云拆分为 1/16 子像素追踪 + 轻量 Compute 重投影，总纹理带宽与 ALU 较单帧全追踪下降 85%+；注意历史 Ping-Pong 必须采用双缓冲 SRV→UAV 分离以避免 DX11/Metal/Vulkan 原地 Typed UAV Load 报错"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 4
+  render_targets:
+    - name: Cloud_SubRes_1_16th
+      format: RGBA16F + R16F Dist
+      scale: 0.125x (1/4 of 0.5x per axis)
+      bytes_per_pixel: 10
+    - name: Cloud_History_PingPong_x2
+      format: 2x RGBA16F
+      scale: 0.5x
+      bytes_per_pixel: 16
+    - name: Cloud_ShadowMap_2D
+      format: R16_SFloat
+      scale: 256x256
+      bytes_per_pixel: 2
+  texture_taps_per_pixel: "4-12 (均摊至每帧 1/16 步进像素 + 3×3 邻域方差钳位)"
+  alu_level: medium
+  bandwidth_level: medium
+  memory_notes: "128³ R8/RGBA8 形状噪声 + 32³ 侵蚀噪声约 4–8 MB；两张半分辨率历史云 RT 与 256² 动态云影图约 8.2 MB @ 1080p。"
+
+tradeoffs:
+  gains: "每帧仅追踪 1/16 像素即可收敛出电影级无噪 3D 体积云，同时免费产出 256² 动态云影图投影至地形、植被草海与 Froxel 体积雾，实现天空-大气-云海-地表光影闭环"
+  sacrifices: "需要 Compute Shader、上一帧深度缓冲与跨帧持久化 Ping-Pong RTHandle；相机极速甩头或瞬间传送时需准确处理历史去遮挡（Disocclusion）与 `_IsFirstFrame` 冷启动清零，否则会出现云层重影拖尾"
+  best_for: "PC / 主机 3A 开放世界（Horizon / RDR2 / UE5 / Unity HDRP）、飞行模拟及旗舰手机高画质档位"
+  avoid_when: "不支持 Compute Shader 的 WebGL2 或对显存/开发复杂度极度敏感的中低端手游"
+  fallback_to: sky-clouds/volumetric-raymarched-clouds
+  upgrade_to: null
+
+porting_hazards:
+  - sky_cloud_reproject_ghosting_and_disocclusion
+  - sky_cloud_3d_sampler_precision_and_wrap
+  - sky_cloud_halfres_silhouette_halo
+  - reversed_z_depth_reconstruction
+
+demo:
+  mode: external-only
+  scene: sky-vista
+  entry: null
+  preview_note: "完整 4×4 Checkerboard 时域重投影、Compute 128³ 3D 噪声烘焙与跨帧动态云影图耦合需要 Compute Shader 与持久化跨帧读写存储纹理；本目录提供生产级 Unity URP/HDRP HLSL Compute 源码（volumetric-cloud-reproject.compute.hlsl.txt）及与大气/体积雾的架构耦合方案。"
+  external_repos:
+    - engine: Unreal Engine 5
+      title: Unreal Engine 5 Volumetric Cloud & Sky Atmosphere Coupling Docs
+      url: https://dev.epicgames.com/documentation/en-us/unreal-engine/volumetric-cloud-component-in-unreal-engine
+      notes: "UE5 官方生产级天空体系：Hillaire SkyAtmosphere + Volumetric Cloud + Cloud Shadow Map + 3D Aerial Perspective Froxel 无缝耦合。"
+    - engine: Unity 6 (HDRP / URP)
+      title: Unity Volumetric Clouds (HDRP) & Compute Reprojection Reference
+      url: https://docs.unity3d.com/Packages/com.unity.render-pipelines.high-definition@17.0/manual/Override-Volumetric-Clouds.html
+      notes: "Unity 官方体积云文档：支持低/中/高质量分帧重投影、本地/全局云影投影以及 3D 形状/侵蚀噪声自定义。"
+    - engine: SIGGRAPH Course (Guerrilla Games)
+      title: Andrew Schneider — Nubis / Real-Time Volumetric Cloudscapes of Horizon Zero Dawn
+      url: https://www.guerrilla-games.com/read/the-real-time-volumetric-cloudscapes-of-horizon-zero-dawn
+      notes: "现代实时体积云奠基论文与 PPT：Perlin-Worley 3D 建模、Beer-Powder 糖霜效应、多散射近似与 16 帧 Checkerboard 重投影全解。"

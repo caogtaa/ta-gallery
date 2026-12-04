@@ -1,0 +1,39 @@
+id: sky-clouds
+title: 天空与大气散射 / 体积云
+title_en: Sky, Atmospheric Scattering & Volumetric Clouds
+description: 覆盖移动手游与次世代开放世界的全链路天空与云海方案：从零 Pass 艺术梯度天空、物理单次 Rayleigh/Mie 散射、UE5 同源 Hillaire 2020 多散射大气 LUT 与空气透视，到移动端多层曲壳视差云穹、Schneider (Horizon Zero Dawn) 半分辨率光线步进体积云及 4×4 Checkerboard 时域重投影架构参考。
+default_scene: sky-vista
+
+comparison_axes:
+  - key: scattering_fidelity
+    label: 大气散射与日落物理度
+    description: 从三段艺术梯度 → 物理 Rayleigh/Mie 单散射 → 含臭氧带与多次散射的 Hillaire 2020 LUT + 远山空气透视
+  - key: cloud_volumetricity
+    label: 云层立体感与自阴影
+    description: 2D 曲壳视差云方向性自阴影 vs 3D Perlin-Worley 体积云光线步进、双瓣银边散射与多八度云底提亮
+  - key: mobile_cost
+    label: 移动端带宽与算力开销
+    description: 0 额外 Pass 极速梯度/云穹 vs 轻量小尺寸大气 LUT（256×64 + 192×108）vs 半分辨率体积云步进
+  - key: dynamic_tod
+    label: 全天候昼夜动态能力
+    description: 支持太阳仰角从正午（48°）→ 黄金时刻（11°）→ 地平线日落（1°）→ 蓝调星空（-6°）实时无缝演化
+
+decision_guide:
+  - scenario: 低端手游 / 二次元风格化天空（全天候 60fps 极速基线）
+    recommended_id: sky-clouds/procedural-gradient-sky
+    reason: 零额外 Pass、零纹理采样，吃满地形后绘 Early-Z 剔除即可驱动昼夜天顶-地平线三段渐变、太阳光晕与夜间繁星。
+  - scenario: 写实昼夜天空（追求真实物理蓝天与晚霞，免建 LUT 管线）
+    recommended_id: sky-clouds/rayleigh-mie-sky
+    reason: 单 Pass 实时积分 Rayleigh 蓝天散射、Henyey-Greenstein Mie 日晕与臭氧暮光带，直观理解物理大气公式。
+  - scenario: 商业 3A / 高端手游写实昼夜循环 + 远山空气透视（UE5 SkyAtmosphere 路线）
+    recommended_id: sky-clouds/hillaire-atmosphere-lut
+    reason: 3 张超小尺寸 LUT（总计仅 0.3 MB）把多散射大气彻底降为屏幕 O(1) 单次采样，消除地平线黑带并赋予远山真实空气透视。
+  - scenario: 中高端手游动态流动云海（兼顾 60fps 与太阳银边高光）
+    recommended_id: sky-clouds/billboard-parallax-clouds
+    reason: 曲壳多层视差云 + 1–3 步向日偏移自阴影与银边散射，避免高昂 3D 光线步进即可获得丰富积云与高空卷云层次。
+  - scenario: PC / 主机及旗舰机电影级 3D 体积云与穿云光影
+    recommended_id: sky-clouds/volumetric-raymarched-clouds
+    reason: 3D Perlin-Worley 形状与侵蚀体积步进 + 4 步向日阴影锥 + Oz 4-八度多散射云底提亮 + 天空双边上采样。
+  - scenario: 次世代 4K/60fps 开放世界全天候云海与地表动态云影耦合
+    recommended_id: sky-clouds/realtime-volumetric-sky-pipeline
+    reason: 引入 4×4 Checkerboard 16 帧时域重投影、3×3 邻域方差钳位与 256² 动态云影图投影至地形/植被/Froxel 体积雾。

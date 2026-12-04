@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-02T05:47:15.024Z",
+  "generated_at": "2026-12-02T07:29:12.710Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -270,6 +270,43 @@
           "scenario": "次世代开放世界 / 大量动态光源与超高精细几何（UE5 等现代管线）",
           "recommended_id": "shadows/virtual-shadow-maps",
           "reason": "按需分页提供等效 16K 精度并消除 CSM 级联接缝，但强依赖现代 GPU Compute/虚拟纹理管线"
+        }
+      ]
+    },
+    {
+      "id": "sky-clouds",
+      "title": "天空与大气散射 / 体积云",
+      "title_en": "Sky, Atmospheric Scattering & Volumetric Clouds",
+      "decision_guide": [
+        {
+          "scenario": "低端手游 / 二次元风格化天空（全天候 60fps 极速基线）",
+          "recommended_id": "sky-clouds/procedural-gradient-sky",
+          "reason": "零额外 Pass、零纹理采样，吃满地形后绘 Early-Z 剔除即可驱动昼夜天顶-地平线三段渐变、太阳光晕与夜间繁星。"
+        },
+        {
+          "scenario": "写实昼夜天空（追求真实物理蓝天与晚霞，免建 LUT 管线）",
+          "recommended_id": "sky-clouds/rayleigh-mie-sky",
+          "reason": "单 Pass 实时积分 Rayleigh 蓝天散射、Henyey-Greenstein Mie 日晕与臭氧暮光带，直观理解物理大气公式。"
+        },
+        {
+          "scenario": "商业 3A / 高端手游写实昼夜循环 + 远山空气透视（UE5 SkyAtmosphere 路线）",
+          "recommended_id": "sky-clouds/hillaire-atmosphere-lut",
+          "reason": "3 张超小尺寸 LUT（总计仅 0.3 MB）把多散射大气彻底降为屏幕 O(1) 单次采样，消除地平线黑带并赋予远山真实空气透视。"
+        },
+        {
+          "scenario": "中高端手游动态流动云海（兼顾 60fps 与太阳银边高光）",
+          "recommended_id": "sky-clouds/billboard-parallax-clouds",
+          "reason": "曲壳多层视差云 + 1–3 步向日偏移自阴影与银边散射，避免高昂 3D 光线步进即可获得丰富积云与高空卷云层次。"
+        },
+        {
+          "scenario": "PC / 主机及旗舰机电影级 3D 体积云与穿云光影",
+          "recommended_id": "sky-clouds/volumetric-raymarched-clouds",
+          "reason": "3D Perlin-Worley 形状与侵蚀体积步进 + 4 步向日阴影锥 + Oz 4-八度多散射云底提亮 + 天空双边上采样。"
+        },
+        {
+          "scenario": "次世代 4K/60fps 开放世界全天候云海与地表动态云影耦合",
+          "recommended_id": "sky-clouds/realtime-volumetric-sky-pipeline",
+          "reason": "引入 4×4 Checkerboard 16 帧时域重投影、3×3 邻域方差钳位与 256² 动态云影图投影至地形/植被/Froxel 体积雾。"
         }
       ]
     },
@@ -2635,6 +2672,337 @@
         "spec": "categories/shadows/virtual-shadow-maps/spec.md",
         "core_files": [
           "categories/shadows/virtual-shadow-maps/core/vsm-page-lookup.hlsl.txt"
+        ]
+      }
+    },
+    {
+      "id": "sky-clouds/procedural-gradient-sky",
+      "title": "程序化梯度天空与圆盘太阳 (Analytical Gradient Sky)",
+      "title_en": "Zero-Texture Analytical Gradient Sky Dome with Sun Disk & Night Stars",
+      "category": "sky-clouds",
+      "tags": [
+        "sky",
+        "gradient-sky",
+        "procedural",
+        "stylized",
+        "time-of-day",
+        "mobile",
+        "gles2"
+      ],
+      "min_api": "GLES2",
+      "webgl_support": "webgl2",
+      "required_features": [],
+      "mobile_suitability": "recommended",
+      "extra_passes": 0,
+      "texture_taps": "0 (纯 ALU 解析梯度与 3D 哈希星空)",
+      "alu_level": "very_low",
+      "bandwidth_level": "very_low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "极致省电、零显存、美术可控性极强（天顶/地平线/日落色调完全可配），支持无缝过渡到夜间星空且吃满 Early-Z",
+      "sacrifices": "缺乏真实球形大气的光学深度积分与物理多散射（地平线红移、臭氧暮光带、高空飞行视角过渡均为艺术近似），远山缺乏物理一致的空气透视衰减",
+      "fallback_to": null,
+      "upgrade_to": "sky-clouds/rayleigh-mie-sky",
+      "porting_hazards": [
+        "sky_early_z_render_after_opaque",
+        "sky_reversed_z_far_plane_depth",
+        "double_gamma_encoding_in_urp",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/sky-clouds/procedural-gradient-sky/meta.yaml",
+        "spec": "categories/sky-clouds/procedural-gradient-sky/spec.md",
+        "core_files": [
+          "categories/sky-clouds/procedural-gradient-sky/core/gradient-sky.frag.glsl",
+          "categories/sky-clouds/procedural-gradient-sky/core/sky-quad.vert.glsl",
+          "categories/sky-clouds/procedural-gradient-sky/core/vista-terrain.frag.glsl",
+          "categories/sky-clouds/procedural-gradient-sky/core/vista-terrain.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "sky-clouds/rayleigh-mie-sky",
+      "title": "物理单次大气散射 (Single-Scattering Rayleigh + Mie Sky)",
+      "title_en": "Single-Scattering Physical Rayleigh, Mie & Ozone Atmospheric Sky",
+      "category": "sky-clouds",
+      "tags": [
+        "sky",
+        "atmosphere",
+        "rayleigh",
+        "mie",
+        "ozone",
+        "physical-sky",
+        "scattering",
+        "nishita"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [],
+      "mobile_suitability": "conditional",
+      "extra_passes": 0,
+      "texture_taps": "0 (纯 ALU 嵌套光线步进: 10×4 光学深度积分)",
+      "alu_level": "high",
+      "bandwidth_level": "very_low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma (dynamic-loop/iter)",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "零额外 Pass、零 RT/LUT 管线复杂度即可拥有基于真实物理波长的蓝天、金黄落日与臭氧深蓝暮光；改参数即时生效无需重烘",
+      "sacrifices": "缺少二次及以上多次散射导致日落时背阳面地平线与低空严重发黑（与 Hillaire LUT 卷帘对比一目了然）；高分辨率屏幕每像素嵌套循环 ALU 代价高；无法直接给出远山空气透视查找表",
+      "fallback_to": "sky-clouds/procedural-gradient-sky",
+      "upgrade_to": "sky-clouds/hillaire-atmosphere-lut",
+      "porting_hazards": [
+        "sky_planet_radius_fp16_overflow",
+        "sky_single_scatter_dark_horizon_twilight",
+        "sky_early_z_render_after_opaque",
+        "sky_reversed_z_far_plane_depth",
+        "double_gamma_encoding_in_urp",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/sky-clouds/rayleigh-mie-sky/meta.yaml",
+        "spec": "categories/sky-clouds/rayleigh-mie-sky/spec.md",
+        "core_files": [
+          "categories/sky-clouds/rayleigh-mie-sky/core/rayleigh-mie.frag.glsl",
+          "categories/sky-clouds/rayleigh-mie-sky/core/sky-quad.vert.glsl",
+          "categories/sky-clouds/rayleigh-mie-sky/core/vista-terrain.frag.glsl",
+          "categories/sky-clouds/rayleigh-mie-sky/core/vista-terrain.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "sky-clouds/hillaire-atmosphere-lut",
+      "title": "多散射物理大气 LUT 与空气透视 (Hillaire 2020 SkyAtmosphere)",
+      "title_en": "Hillaire (EGSR 2020) Multi-Scattering Sky Atmosphere LUTs & Aerial Perspective",
+      "category": "sky-clouds",
+      "tags": [
+        "sky",
+        "atmosphere",
+        "hillaire",
+        "lut",
+        "multi-scattering",
+        "aerial-perspective",
+        "ue5-skyatmosphere",
+        "mobile"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "color_buffer_half_float"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 1,
+      "texture_taps": "1-2 (全屏天空 1 次 Sky-View LUT + 1 次太阳盘透射率 LUT)",
+      "alu_level": "very_low",
+      "bandwidth_level": "very_low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "把物理大气从高昂的 O(W×H×40) 降维到 O(1) 屏幕采样，同时获得几何级数求和的无限阶多散射（消除日落黑带）、非线性加密地平线精度与物理一致的远山空气透视及湖面精准天空反射",
+      "sacrifices": "需要 3 张微型离屏 FP16 LUT 与对应 RenderGraph / ScriptableRenderPass 调度；太阳圆盘必须与低分辨率 Sky-View LUT 分离在全分辨率叠加，否则会出现模糊马赛克太阳；地平线附近若用线性纬度映射会产生色带，必须严格实现 Hillaire 非线性纬度映射",
+      "fallback_to": "sky-clouds/procedural-gradient-sky",
+      "upgrade_to": "sky-clouds/volumetric-raymarched-clouds",
+      "porting_hazards": [
+        "sky_hillaire_nonlinear_horizon_lat_mapping",
+        "sky_hillaire_sun_disk_separate_from_lut",
+        "sky_planet_radius_fp16_overflow",
+        "sky_early_z_render_after_opaque",
+        "sky_reversed_z_far_plane_depth",
+        "double_gamma_encoding_in_urp",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/sky-clouds/hillaire-atmosphere-lut/meta.yaml",
+        "spec": "categories/sky-clouds/hillaire-atmosphere-lut/spec.md",
+        "core_files": [
+          "categories/sky-clouds/hillaire-atmosphere-lut/core/aerial-terrain.frag.glsl",
+          "categories/sky-clouds/hillaire-atmosphere-lut/core/aerial-terrain.vert.glsl",
+          "categories/sky-clouds/hillaire-atmosphere-lut/core/fullscreen.vert.glsl",
+          "categories/sky-clouds/hillaire-atmosphere-lut/core/multiscatter-lut.frag.glsl",
+          "categories/sky-clouds/hillaire-atmosphere-lut/core/sky-apply.frag.glsl",
+          "categories/sky-clouds/hillaire-atmosphere-lut/core/sky-quad.vert.glsl",
+          "categories/sky-clouds/hillaire-atmosphere-lut/core/skyview-lut.frag.glsl",
+          "categories/sky-clouds/hillaire-atmosphere-lut/core/transmittance-lut.frag.glsl"
+        ]
+      }
+    },
+    {
+      "id": "sky-clouds/billboard-parallax-clouds",
+      "title": "移动端多层曲壳视差云穹 (Multi-Layer Parallax Cloud Dome)",
+      "title_en": "Mobile Multi-Layer Curved-Shell Parallax Cloud Dome with Directional Self-Shadowing",
+      "category": "sky-clouds",
+      "tags": [
+        "clouds",
+        "sky",
+        "parallax-clouds",
+        "cloud-dome",
+        "silver-lining",
+        "mobile",
+        "gles3"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [],
+      "mobile_suitability": "recommended",
+      "extra_passes": 0,
+      "texture_taps": "8-14 (卷云 2 次 + 双层积云 6 次 + 1-3 步向日偏移自阴影)",
+      "alu_level": "low",
+      "bandwidth_level": "low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "texture",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "零额外 Pass 与极低移动端成本即可拥有动态风速飘移、高空卷云、双层视差厚度与强烈的逆光银边散射，彻底告别死板的静态天空盒",
+      "sacrifices": "无法真正驾驶飞行器穿过云体内部（缺乏 3D 体积采样与精确山体穿云深度遮挡）；近地平线云朵的 3D 垂直翻滚立体感弱于真实 3D 光线步进体积云",
+      "fallback_to": "sky-clouds/procedural-gradient-sky",
+      "upgrade_to": "sky-clouds/volumetric-raymarched-clouds",
+      "porting_hazards": [
+        "sky_cloud_flat_plane_horizon_aliasing",
+        "sky_early_z_render_after_opaque",
+        "sky_reversed_z_far_plane_depth",
+        "double_gamma_encoding_in_urp",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/sky-clouds/billboard-parallax-clouds/meta.yaml",
+        "spec": "categories/sky-clouds/billboard-parallax-clouds/spec.md",
+        "core_files": [
+          "categories/sky-clouds/billboard-parallax-clouds/core/parallax-clouds.frag.glsl",
+          "categories/sky-clouds/billboard-parallax-clouds/core/sky-quad.vert.glsl",
+          "categories/sky-clouds/billboard-parallax-clouds/core/vista-terrain.frag.glsl",
+          "categories/sky-clouds/billboard-parallax-clouds/core/vista-terrain.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "sky-clouds/volumetric-raymarched-clouds",
+      "title": "体积云光线步进与银边散射 (Schneider / Nubis Volumetric Clouds)",
+      "title_en": "Half-Resolution 3D Perlin-Worley Raymarched Volumetric Clouds with Multi-Scattering",
+      "category": "sky-clouds",
+      "tags": [
+        "clouds",
+        "volumetric-clouds",
+        "raymarching",
+        "perlin-worley",
+        "sampler3d",
+        "nubis",
+        "silver-lining",
+        "multi-scattering"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "texture_3d",
+        "depth_texture",
+        "color_buffer_half_float"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 2,
+      "texture_taps": "30-90 (半分辨率自适应步进 + 4 步向日阴影锥 3D 采样，空域粗步快退)",
+      "alu_level": "high",
+      "bandwidth_level": "medium",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma (dynamic-loop/iter)",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "真正的 3D 立体翻滚云海、向阳厚实自阴影、耀眼金白银边与多散射柔和蓝灰云底；支持精确山体深度遮挡、任意穿云视角与动态天气覆盖演变",
+      "sacrifices": "半分辨率原生 3D 步进+向日阴影锥开销远高于 2D 视差云穹；单帧低步数需要 IGN 抖动与时域 TAA/重投影抹平噪点；半分辨率上采样若无深度边缘保护会在山脊剪影处出现锯齿光晕",
+      "fallback_to": "sky-clouds/billboard-parallax-clouds",
+      "upgrade_to": "sky-clouds/realtime-volumetric-sky-pipeline",
+      "porting_hazards": [
+        "sky_cloud_3d_sampler_precision_and_wrap",
+        "sky_cloud_single_scatter_dark_underside",
+        "sky_cloud_halfres_silhouette_halo",
+        "sky_cloud_ign_temporal_flicker",
+        "reversed_z_depth_reconstruction",
+        "double_gamma_encoding_in_urp",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/sky-clouds/volumetric-raymarched-clouds/meta.yaml",
+        "spec": "categories/sky-clouds/volumetric-raymarched-clouds/spec.md",
+        "core_files": [
+          "categories/sky-clouds/volumetric-raymarched-clouds/core/cloud-composite.frag.glsl",
+          "categories/sky-clouds/volumetric-raymarched-clouds/core/cloud-raymarch.frag.glsl",
+          "categories/sky-clouds/volumetric-raymarched-clouds/core/fullscreen.vert.glsl",
+          "categories/sky-clouds/volumetric-raymarched-clouds/core/scene-prepass.frag.glsl",
+          "categories/sky-clouds/volumetric-raymarched-clouds/core/scene-prepass.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "sky-clouds/realtime-volumetric-sky-pipeline",
+      "title": "次世代全天候体积云与云影管线 (4×4 Checkerboard Reprojection / UE5 / HDRP)",
+      "title_en": "Production Temporal Reprojected Volumetric Clouds & Cloud Shadow Map Pipeline",
+      "category": "sky-clouds",
+      "tags": [
+        "clouds",
+        "volumetric-clouds",
+        "checkerboard-reprojection",
+        "cloud-shadows",
+        "compute-shader",
+        "ue5-volumetric-cloud",
+        "hdrp",
+        "pc-console"
+      ],
+      "min_api": "WebGPU_Vulkan_Metal",
+      "webgl_support": "none",
+      "required_features": [
+        "compute_shader",
+        "texture_3d",
+        "storage_texture_rw"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 4,
+      "texture_taps": "4-12 (均摊至每帧 1/16 步进像素 + 3×3 邻域方差钳位)",
+      "alu_level": "medium",
+      "bandwidth_level": "medium",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "每帧仅追踪 1/16 像素即可收敛出电影级无噪 3D 体积云，同时免费产出 256² 动态云影图投影至地形、植被草海与 Froxel 体积雾，实现天空-大气-云海-地表光影闭环",
+      "sacrifices": "需要 Compute Shader、上一帧深度缓冲与跨帧持久化 Ping-Pong RTHandle；相机极速甩头或瞬间传送时需准确处理历史去遮挡（Disocclusion）与 `_IsFirstFrame` 冷启动清零，否则会出现云层重影拖尾",
+      "fallback_to": "sky-clouds/volumetric-raymarched-clouds",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "sky_cloud_reproject_ghosting_and_disocclusion",
+        "sky_cloud_3d_sampler_precision_and_wrap",
+        "sky_cloud_halfres_silhouette_halo",
+        "reversed_z_depth_reconstruction"
+      ],
+      "demo_mode": "external-only",
+      "paths": {
+        "meta": "categories/sky-clouds/realtime-volumetric-sky-pipeline/meta.yaml",
+        "spec": "categories/sky-clouds/realtime-volumetric-sky-pipeline/spec.md",
+        "core_files": [
+          "categories/sky-clouds/realtime-volumetric-sky-pipeline/core/volumetric-cloud-reproject.compute.hlsl.txt"
         ]
       }
     },

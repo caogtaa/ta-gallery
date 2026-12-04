@@ -166,3 +166,15 @@
 | `gi_ddgi_chebyshev_variance_bias` | DDGI 切比雪夫方差用 `abs()` 放大负舍入误差引发漏光，或在三线性权重之后应用 `crushThreshold` 导致单元中心有效探针全被压碎 | 方差用 `max(m2 - m1*m1, 1e-4)`（严禁 `abs`），`crushThreshold` 必须在乘以三线性权重**之前**仅作用于可见性权重 |
 | `gi_ddgi_octahedral_border_texel_copy` | 更新完 DDGI 八面体图集后未执行 1px 镜像边框拷贝，导致硬件双线性采样串色读取隔壁探针 | 每帧更新完辐照度（`8×8→10×10`）与距离（`16×16→18×18`）后必须调度 Border Copy Compute Kernel |
 | `gi_ddgi_normal_view_bias_self_shadow` | 仅沿法线偏置 DDGI 采样点在掠射角下仍会因低分辨率距离图触发错误自遮挡黑斑 | 采用法线 + 视线方向联合偏置 `worldPos + N * normalBias + V * viewBias` |
+| `sky_early_z_render_after_opaque` | 在 Opaque 地形前绘制天空导致被山体遮挡的像素白白跑完整套大气散射或云层着色 | 将天空盒/云穹放在 Opaque 之后渲染，设 `ZTest LEqual`、`ZWrite Off` 吃满硬件 Early-Z |
+| `sky_reversed_z_far_plane_depth` | 移植 WebGL2 `gl_Position.z = 0.99999` 到 Unity Reversed-Z 平台导致天空画在相机最近平面全屏盖住所有场景物体 | 使用 `#if defined(UNITY_REVERSED_Z) posCS.z = 0.0; #else posCS.z = posCS.w; #endif`（或 `UNITY_RAW_FAR_CLIP_VALUE * posCS.w`） |
+| `sky_planet_radius_fp16_overflow` | 在移动端把星球半径 `R_EARTH = 6360 km` 及球面求交平方项 `R_EARTH² ≈ 4×10⁷` 放进 `half` (`FP16`, 上限 65504) 导致瞬间溢出 `Inf/NaN` 全黑 | 星球半径、射线-球壳求交、海拔与光学深度累加必须全程保持 `float` (`highp`) |
+| `sky_single_scatter_dark_horizon_twilight` | 仅计算单次大气散射导致日落与蓝调时刻背阳面地平线陷入死黑，远山缺乏环境漫反射通透感 | 升级至 Hillaire (2020) `32×32` 无限阶多散射 LUT（`Psi_ms = L2 / (1 - f_ms)`）补全高阶散射与地表反弹 |
+| `sky_hillaire_nonlinear_horizon_lat_mapping` | 在 `192×108` 低分辨率 Sky-View LUT 中采用线性纬度映射导致日落地平线晚霞出现严重阶梯色带 | 严格使用 Hillaire 非线性加密映射 `v = 0.5 + 0.5 * sign(lat) * sqrt(|lat| / (PI/2))` 且设 `WrapS = Repeat` 消经度接缝 |
+| `sky_hillaire_sun_disk_separate_from_lut` | 把仅 0.53° 视角的太阳圆盘直接烘焙进 192×108 低分辨率 Sky-View LUT 导致太阳变成锯齿糊块 | Sky-View LUT 仅存柔和散射背景；全分辨率天空 Pass 再用解析太阳圆盘乘 `TransmittanceLUT` 独立叠加 |
+| `sky_cloud_flat_plane_horizon_aliasing` | 将 2D 云层直接投影到无限水平平面（`rd.xz / rd.y`）导致地平线处 UV 无限压缩闪烁与纹理缓存崩溃 | 使用同心地球云壳射线-球面求交（`R_EARTH + altKm`）并叠加地平线大气距离淡出 |
+| `sky_cloud_3d_sampler_precision_and_wrap` | GLSL ES 3.00 未显式声明 `precision highp sampler3D` 导致编译失败，或 Unity `Texture3D` 误设 `Clamp` / `sRGB` 导致云层接缝撕裂 | GLSL 顶部显式声明 `precision highp sampler3D;`；Unity `Texture3D` 设 `TextureWrapMode.Repeat` 且 `sRGB = false` |
+| `sky_cloud_single_scatter_dark_underside` | 体积云仅用单次 Beer's Law `exp(-tau)` 导致厚重积云底部漆黑生硬，缺乏真实水滴多次散射柔和感 | 使用 Wrenninge/Oz 4-八度衰减多散射近似并叠加 Schneider Beer-Powder 糖霜效应 |
+| `sky_cloud_halfres_silhouette_halo` | 半分辨率体积云直接双线性上采样叠加到全分辨率屏幕，在山峰与建筑剪影边缘出现半像素发光白边或锯齿 | 半分辨率追踪用保守 2×2 深度早退，全分辨率合成用对齐纹素中心的 4-tap 天空感知双边上采样 |
+| `sky_cloud_ign_temporal_flicker` | 低步数体积云静态 IGN 抖动在镜头移动时呈现屏幕锁死网格，或无 TAA 时逐帧旋转噪点引发颗粒闪烁 | 商业项目结合 4×4 Checkerboard 时域重投影或 TAA 随帧偏移蓝噪声相位，无 TAA 时保持屏幕稳定抖动+适度步数 |
+| `sky_cloud_reproject_ghosting_and_disocclusion` | 4×4 Checkerboard 云层按无限远重投影或缺乏邻域钳位，导致平移视差重影与高速风速拖尾 | 用透射率加权平均云距构造真实世界点再乘 `_PrevViewProj`（注意 `_ProjectionParams.x` Y 翻转），配合 3×3 方差钳位、上一帧深度去遮挡检测与首帧清零 |

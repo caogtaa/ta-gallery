@@ -307,7 +307,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
           <span className="text-[10px] text-slate-500">同步作用于对比双侧</span>
         </div>
 
-        {activeScene !== 'npr-stage' && activeScene !== 'post-stage' && activeScene !== 'terrain-ridge' && activeScene !== 'foliage-meadow' && activeScene !== 'nav-arena' && activeScene !== 'water-cove' && activeScene !== 'gi-gallery' && (
+        {activeScene !== 'npr-stage' && activeScene !== 'post-stage' && activeScene !== 'terrain-ridge' && activeScene !== 'foliage-meadow' && activeScene !== 'nav-arena' && activeScene !== 'water-cove' && activeScene !== 'gi-gallery' && activeScene !== 'sky-vista' && (
           <>
             <div className="grid grid-cols-2 gap-1.5">
               {CONSTRAINT_PRESETS.map((preset) => (
@@ -392,6 +392,29 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
           />
         </div>
 
+        {activeScene === 'sky-vista' && (
+          <div className="grid grid-cols-4 gap-1">
+            {[
+              { label: '正午', az: 148, el: 48 },
+              { label: '黄金时刻', az: 162, el: 11 },
+              { label: '日落暮光', az: 164, el: 1 },
+              { label: '蓝调星空', az: 168, el: -6 },
+            ].map((tod) => (
+              <button
+                key={tod.label}
+                onClick={() => update({ lightAzimuthDeg: tod.az, lightElevationDeg: tod.el })}
+                className={`rounded-md py-1 text-[10px] font-medium transition ${
+                  Math.abs(constraints.lightElevationDeg - tod.el) <= 1
+                    ? 'bg-amber-500 font-semibold text-slate-950'
+                    : 'bg-[#0b0e14] text-slate-400 hover:bg-slate-800 hover:text-amber-200'
+                }`}
+              >
+                {tod.label}
+              </button>
+            ))}
+          </div>
+        )}
+
         <div className="space-y-1">
           <div className="flex items-center justify-between text-[11px]">
             <span className="text-slate-400">主光仰角 (Elevation)</span>
@@ -399,7 +422,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
           </div>
           <input
             type="range"
-            min={14}
+            min={activeScene === 'sky-vista' ? -10 : 14}
             max={82}
             step={1}
             value={constraints.lightElevationDeg}

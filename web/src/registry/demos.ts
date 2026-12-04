@@ -198,6 +198,28 @@ const DEMO_LOADERS: Record<string, () => Promise<TechniqueFactory>> = {
     const mod = await import('@categories/gi-reflections/screen-space-gi/demo');
     return mod.createScreenSpaceGiRuntime;
   },
+
+  // Sky, Atmosphere & Volumetric Clouds
+  'sky-clouds/procedural-gradient-sky': async () => {
+    const mod = await import('@categories/sky-clouds/procedural-gradient-sky/demo');
+    return mod.createProceduralGradientSkyRuntime;
+  },
+  'sky-clouds/rayleigh-mie-sky': async () => {
+    const mod = await import('@categories/sky-clouds/rayleigh-mie-sky/demo');
+    return mod.createRayleighMieSkyRuntime;
+  },
+  'sky-clouds/hillaire-atmosphere-lut': async () => {
+    const mod = await import('@categories/sky-clouds/hillaire-atmosphere-lut/demo');
+    return mod.createHillaireAtmosphereLutRuntime;
+  },
+  'sky-clouds/billboard-parallax-clouds': async () => {
+    const mod = await import('@categories/sky-clouds/billboard-parallax-clouds/demo');
+    return mod.createBillboardParallaxCloudsRuntime;
+  },
+  'sky-clouds/volumetric-raymarched-clouds': async () => {
+    const mod = await import('@categories/sky-clouds/volumetric-raymarched-clouds/demo');
+    return mod.createVolumetricRaymarchedCloudsRuntime;
+  },
 };
 
 export function hasWebDemo(id: string): boolean {

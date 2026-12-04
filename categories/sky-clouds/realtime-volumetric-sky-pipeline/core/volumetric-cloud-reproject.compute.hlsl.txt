@@ -1,0 +1,276 @@
+// ============================================================================
+// Realtime Volumetric Cloud 4x4 Checkerboard Temporal Reprojection & Cloud Shadow Map
+// Production Reference HLSL Compute Shader (Unity URP/HDRP DX11/DX12 / Vulkan / Metal)
+//
+// Pipeline Architecture (16x raymarch speedup -> 4K / 60fps or Flagship Mobile 60fps):
+//   Pass 0 (CSDownsampleHalfResDepth): Conservative 2x2 downsample of full-res `_CameraDepthTexture`
+//           into half-res `_CurrSceneDepth` (Reversed-Z uses `min` so any sky subpixel stays 0.0;
+//           GLES3 uses `max` so any sky subpixel stays 1.0!). Ping-pong with `_PrevSceneDepth`.
+//   Pass 1 (CSRaymarchQuarterRes): Sizing `_SubResCloudSize = (_FullCloudSize + 3) >> 2`.
+//           Traces ONLY 1/16th of half-res pixels: `fullPx = min((subCoord << 2) + kBayer4x4[_FrameIndex & 15], _FullCloudSize - 1)`.
+//           Outputs `_CurrSubResCloud` (rgb = linear HDR inscatter, a = transmittance),
+//           `_CurrSubResCloudDist` (weighted average cloud distance in METERS = avgDistKm * 1000.0; 0 if non-sky),
+//           and `_CurrSubResSkyMask` (1.0 if sky, 0.0 if occluded by opaque terrain).
+//   Pass 2 (CSReprojectVolumetricClouds): Reconstructs full half-res cloud history via
+//           previous-frame GPU ViewProj reprojection, sky-masked 3x3 AABB variance clamping, and
+//           point-sampled depth disocclusion rejection (separate SRV prev -> UAV curr ping-pong!).
+//   Pass 3 (CSBakeVolumetricCloudShadowMap): Projects Beer's Law cloud optical depth (in cloud-bottom
+//           space with exact 1/sin(el) oblique slant path!) into a 256x256 top-down shadow map
+//           sampled by Terrain, Foliage, and Froxel Volumetric Fog!
+//
+// IMPORTANT UNITY RENDERGRAPH RULES:
+// - Includes `Common.hlsl` so `UNITY_REVERSED_Z` and `UNITY_UV_STARTS_AT_TOP` are strictly defined!
+// - Parameters live in default $Globals (NO named `cbuffer`) for direct `cmd.SetCompute*Param`.
+// - Pass BOTH `_InvGpuViewProj` and `_PrevGpuViewProj` constructed via `GL.GetGPUProjectionMatrix(proj, true)`.
+// - Separate SRV (`_PrevCloudHistory`) & UAV (`_CurrCloudHistory`) avoid Typed UAV Load issues.
+// - Schedule Pass 0..3 as SEPARATE `AddComputePass` calls (automatic RenderGraph UAV->SRV barriers).
+// - Persistent history RTHandles (`R16G16B16A16_SFloat` & half-res depth) must use `renderGraph.ImportTexture`
+//   and `builder.AllowPassCulling(false)`; pass `_IsFirstFrame = 1` on startup / camera cut!
+// - Note: Inline `SamplerState sampler_LinearClamp/PointClamp` targets DX11/DX12/Vulkan/Metal (for GLES 3.1
+//   use texture-paired samplers `SAMPLER(sampler_PrevCloudHistory)`).
+// ============================================================================
+
+#include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
+
+#pragma kernel CSReprojectVolumetricClouds
+#pragma kernel CSBakeVolumetricCloudShadowMap
+
+// Default $Globals parameters (bind via CommandBuffer.SetCompute*Param)
+int2     _FullCloudSize;       // Target half-res cloud buffer size (e.g. 960x540 for 1080p)
+int2     _SubResCloudSize;     // (_FullCloudSize + 3) >> 2 (e.g. 240x135 -> 1/16 pixels!)
+int      _FrameIndex;          // Monotonic frame counter mod 16
+int      _IsFirstFrame;        // 1 on Frame 0 or camera teleport/cut -> disables stale history blend
+float    _ActiveBlendWeight;   // Low history blend on freshly traced Bayer pixel (e.g. 0.12 -> crisp convergence!)
+
+float4x4 _InvGpuViewProj;      // Inverse of (GL.GetGPUProjectionMatrix(currProj, true) * currView)
+float4x4 _PrevGpuViewProj;     // Previous frame (GL.GetGPUProjectionMatrix(prevProj, true) * prevView)
+float3   _CameraWorldPos;
+float3   _SunDir;              // Normalized direction toward sun
+
+// Cloud Shadow Map parameters (all distances in METERS)
+int2     _ShadowMapSize;       // e.g. 256x256
+float3   _ShadowCenterWorld;   // Snapped camera/world XZ anchor in meters
+float    _ShadowExtentMeters;  // e.g. 4000m x 4000m orthographic footprint
+float    _CloudBottomMeters;   // e.g. 1800m
+float    _CloudTopMeters;      // e.g. 4800m
+float    _CloudCoverage;
+float    _CloudDensity;
+float2   _WindOffsetMeters;
+
+// Pass 2 Resources (Ping-Pong SRV -> UAV, zero in-place Typed UAV Load!)
+Texture2D<float4>   _CurrSubResCloud;    // 1/16th newly traced clouds (rgb=inscatter, a=transmittance)
+Texture2D<float>    _CurrSubResCloudDist;// Weighted average cloud hit distance in METERS (<= 0 if non-sky)
+Texture2D<float4>   _PrevCloudHistory;   // Previous frame converged half-res clouds
+Texture2D<float>    _CurrSceneDepth;     // Current HALF-RES conservative scene depth (matches _FullCloudSize!)
+Texture2D<float>    _PrevSceneDepth;     // Previous HALF-RES conservative scene depth (point-sampled!)
+RWTexture2D<float4> _CurrCloudHistory;   // Output converged half-res clouds (R16G16B16A16_SFloat)
+
+// Pass 3 Resources (Volumetric Cloud Shadow Map)
+Texture3D<float4>   _CloudNoise3D;       // Seamless 3D Perlin-Worley shape volume
+Texture2D<float4>   _WeatherMap;         // 2D macro coverage & cloud type
+RWTexture2D<float>  _CloudShadowMap;     // R16_SFloat transmittance in [0..1]
+
+SamplerState sampler_PointClamp;
+SamplerState sampler_LinearClamp;
+SamplerState sampler_LinearRepeat;
+
+// 4x4 Bayer pattern spreads the 16 sub-pixel updates evenly across each 4x4 block (no scanline crawling!)
+static const int2 kBayer4x4[16] =
+{
+    int2(0, 0), int2(2, 2), int2(2, 0), int2(0, 2),
+    int2(1, 1), int2(3, 3), int2(3, 1), int2(1, 3),
+    int2(1, 0), int2(3, 2), int2(3, 0), int2(1, 2),
+    int2(0, 1), int2(2, 3), int2(2, 1), int2(0, 3)
+};
+
+bool IsSkyDepth(float rawDepth)
+{
+    #if UNITY_REVERSED_Z
+        return rawDepth <= 1e-5;
+    #else
+        return rawDepth >= 0.99995;
+    #endif
+}
+
+// Reconstruct world-space ray direction using finite mid-depth (0.5) so infinite-far cameras never divide by 0!
+float3 ReconstructWorldRayDir(float2 uv)
+{
+    float2 ndc = uv * 2.0 - 1.0;
+    #if UNITY_UV_STARTS_AT_TOP
+        ndc.y = -ndc.y; // Matches GL.GetGPUProjectionMatrix(proj, true) Y-flipped clip space
+    #endif
+    float4 midClip = float4(ndc, 0.5, 1.0);
+    float4 worldPos = mul(_InvGpuViewProj, midClip);
+    float3 dir = (worldPos.xyz / max(abs(worldPos.w), 1e-6)) - _CameraWorldPos;
+    return dir * rsqrt(max(dot(dir, dir), 1e-8));
+}
+
+// ----------------------------------------------------------------------------
+// Kernel 1: 4x4 Checkerboard Temporal Reprojection + Sky-Masked 3x3 Variance Clamping
+// Dispatch: (ceil(_FullCloudSize.x / 8), ceil(_FullCloudSize.y / 8), 1)
+// ----------------------------------------------------------------------------
+[numthreads(8, 8, 1)]
+void CSReprojectVolumetricClouds(uint3 tid : SV_DispatchThreadID)
+{
+    int2 px = int2(tid.xy);
+    if (px.x >= _FullCloudSize.x || px.y >= _FullCloudSize.y) return;
+
+    float2 invSize = 1.0 / float2(_FullCloudSize);
+    float2 uv = (float2(px) + 0.5) * invSize;
+
+    // Skip occluded opaque terrain pixels cleanly (reads HALF-RES conservative depth matching px!)
+    float currRawZ = _CurrSceneDepth.Load(int3(px, 0)).r;
+    if (!IsSkyDepth(currRawZ))
+    {
+        _CurrCloudHistory[px] = float4(0.0, 0.0, 0.0, 1.0);
+        return;
+    }
+
+    int2 subCoord = clamp(px >> 2, int2(0, 0), _SubResCloudSize - 1);
+    int2 activeOffset = kBayer4x4[_FrameIndex & 15];
+    bool isUpdatedThisFrame = all((px & 3) == activeOffset);
+
+    float4 currSample = _CurrSubResCloud.Load(int3(subCoord, 0));
+
+    // On first frame / camera cut, seed directly from sub-res sample (zero ghosting!)
+    if (_IsFirstFrame != 0)
+    {
+        _CurrCloudHistory[px] = min(max(currSample, 0.0), 65000.0);
+        return;
+    }
+
+    // Reproject physical cloud hit point (METERS; fallback 15000m if clear sky / <= 1m) into previous frame UV
+    float rawCloudDist = _CurrSubResCloudDist.Load(int3(subCoord, 0)).r;
+    float cloudDistMeters = (rawCloudDist > 1.0) ? max(rawCloudDist, 50.0) : 15000.0;
+    float3 rd = ReconstructWorldRayDir(uv);
+    float3 cloudWorldPos = _CameraWorldPos + rd * cloudDistMeters;
+
+    float4 prevClip = mul(_PrevGpuViewProj, float4(cloudWorldPos, 1.0));
+    bool validHistory = (prevClip.w > 1e-4);
+    float2 prevNdc = prevClip.xy / max(prevClip.w, 1e-4);
+    #if UNITY_UV_STARTS_AT_TOP
+        prevNdc.y = -prevNdc.y;
+    #endif
+    float2 prevUv = prevNdc * 0.5 + 0.5;
+
+    if (any(prevUv < 0.002) || any(prevUv > 0.998))
+    {
+        validHistory = false;
+    }
+
+    // Point-sampled disocclusion check (NEVER bilinear-filter hardware depth!)
+    if (validHistory)
+    {
+        float prevRawZ = _PrevSceneDepth.SampleLevel(sampler_PointClamp, prevUv, 0).r;
+        if (!IsSkyDepth(prevRawZ))
+        {
+            validHistory = false;
+        }
+    }
+
+    if (!validHistory)
+    {
+        _CurrCloudHistory[px] = min(max(currSample, 0.0), 65000.0);
+        return;
+    }
+
+    // Sky-masked 3x3 Sub-Res Neighborhood Moment AABB (excludes opaque mountain neighbors from variance box!)
+    float4 m1 = 0.0;
+    float4 m2 = 0.0;
+    float validCount = 0.0;
+    [unroll]
+    for (int dy = -1; dy <= 1; ++dy)
+    {
+        [unroll]
+        for (int dx = -1; dx <= 1; ++dx)
+        {
+            int2 nCoord = clamp(subCoord + int2(dx, dy), int2(0, 0), _SubResCloudSize - 1);
+            float nDist = _CurrSubResCloudDist.Load(int3(nCoord, 0)).r;
+            if (nDist > 0.0)
+            {
+                float4 s = _CurrSubResCloud.Load(int3(nCoord, 0));
+                m1 += s;
+                m2 += s * s;
+                validCount += 1.0;
+            }
+        }
+    }
+
+    if (validCount < 1.0)
+    {
+        _CurrCloudHistory[px] = min(max(currSample, 0.0), 65000.0);
+        return;
+    }
+
+    m1 /= validCount;
+    float4 variance = max(m2 / validCount - m1 * m1, 0.0);
+    float4 sigma = sqrt(variance);
+    float4 boxMin = max(m1 - sigma * 1.35, 0.0);
+    float4 boxMax = m1 + sigma * 1.35;
+
+    float4 prevHistory = _PrevCloudHistory.SampleLevel(sampler_LinearClamp, prevUv, 0);
+    float4 clampedHistory = clamp(prevHistory, boxMin, boxMax);
+
+    // Newly traced active Bayer pixel uses low history weight (~0.12) for fast 16-frame convergence without lag!
+    float4 output = isUpdatedThisFrame
+        ? lerp(currSample, clampedHistory, saturate(_ActiveBlendWeight))
+        : clampedHistory;
+
+    output.a = saturate(output.a);
+    _CurrCloudHistory[px] = min(max(output, 0.0), 65000.0);
+}
+
+// ----------------------------------------------------------------------------
+// Kernel 2: Top-Down Volumetric Cloud Shadow Map (256x256 R16_SFloat)
+// Baked in CLOUD-BOTTOM space (no double-projection!). Receivers (Terrain / Foliage / Froxel Fog)
+// sample at: `receiverXz = worldPos.xz + (_SunDir.xz / max(_SunDir.y, 0.12)) * max(_CloudBottomMeters - worldPos.y, 0.0)`
+// Dispatch: (ceil(_ShadowMapSize.x / 8), ceil(_ShadowMapSize.y / 8), 1)
+// ----------------------------------------------------------------------------
+[numthreads(8, 8, 1)]
+void CSBakeVolumetricCloudShadowMap(uint3 tid : SV_DispatchThreadID)
+{
+    int2 px = int2(tid.xy);
+    if (px.x >= _ShadowMapSize.x || px.y >= _ShadowMapSize.y) return;
+
+    float2 uv = (float2(px) + 0.5) / float2(_ShadowMapSize);
+    // World XZ coordinate directly on the cloud base plane (y = _CloudBottomMeters)
+    float2 cloudBaseXz = _ShadowCenterWorld.xz + (uv - 0.5) * _ShadowExtentMeters;
+
+    float sunY = max(_SunDir.y, 0.12);
+    float2 sunSlope = _SunDir.xz / sunY;
+
+    const int SHADOW_STEPS = 6;
+    float layerThickness = max(_CloudTopMeters - _CloudBottomMeters, 100.0);
+    float dh = layerThickness / float(SHADOW_STEPS);
+    // Exact oblique ray path length ds = dh / sin(elevation) in km (preserves rich sunset cloud shadows!)
+    float dsKm = (dh / sunY) * 0.001;
+    float opticalDepth = 0.0;
+
+    for (int i = 0; i < SHADOW_STEPS; ++i)
+    {
+        float hFrac = (float(i) + 0.5) / float(SHADOW_STEPS);
+        float relAlt = hFrac * layerThickness; // Relative altitude inside cloud deck [0..layerThickness]
+
+        // Match cloud-raymarch.frag.glsl wind shear (+550m, +220m), weather mask & cumulus threshold!
+        float2 shearedXz = cloudBaseXz + sunSlope * relAlt + _WindOffsetMeters + float2(hFrac * 550.0, hFrac * 220.0);
+        float2 weatherUv = shearedXz * 0.000048 + _WindOffsetMeters * 0.000080;
+        float2 weather = _WeatherMap.SampleLevel(sampler_LinearRepeat, weatherUv, 0).rg;
+
+        // Strictly ordered smoothstep (edge0 < edge1) for Metal / Vulkan SPIR-V safety
+        float topRound = lerp(0.56, 0.96, weather.y);
+        float hGrad = smoothstep(0.0, 0.16, hFrac) * (1.0 - smoothstep(topRound * 0.58, topRound, hFrac));
+
+        float3 uvw = float3(shearedXz * 0.000165, hFrac * 0.88);
+        float2 shape = _CloudNoise3D.SampleLevel(sampler_LinearRepeat, uvw, 0).rg;
+        float baseShape = shape.x * 0.65 + shape.y * 0.35;
+        float weatherMask = smoothstep(0.14, 0.86, weather.x);
+        float threshold = lerp(0.76, 0.26, saturate(_CloudCoverage));
+        float dens = saturate((baseShape * hGrad * (0.28 + 0.72 * weatherMask) - threshold) / max(0.88 - threshold, 1e-4)) * _CloudDensity;
+
+        opticalDepth += dens * dsKm;
+    }
+
+    // Output shadow transmittance in [0.18..1.0] (never pitch black due to ambient skylight!)
+    float shadowTrans = lerp(0.18, 1.0, exp(-opticalDepth * 1.45));
+    _CloudShadowMap[px] = shadowTrans;
+}

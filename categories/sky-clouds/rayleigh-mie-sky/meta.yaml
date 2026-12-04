@@ -1,0 +1,89 @@
+id: sky-clouds/rayleigh-mie-sky
+title: 物理单次大气散射 (Single-Scattering Rayleigh + Mie Sky)
+title_en: Single-Scattering Physical Rayleigh, Mie & Ozone Atmospheric Sky
+category: sky-clouds
+order: 2
+tags:
+  [
+    sky,
+    atmosphere,
+    rayleigh,
+    mie,
+    ozone,
+    physical-sky,
+    scattering,
+    nishita
+  ]
+summary: 基于地球球壳光学深度积分的经典物理单次大气散射（Nishita / O'Neil / Bruneton 路线）：实时计算 Rayleigh
+  蓝天瑞利散射、Henyey-Greenstein Mie 前向日晕与 25 km 平流层臭氧吸收带，零离屏 LUT 即可自动涌现真实日落晚霞与地影。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: []
+  precision:
+    planet_ray_sphere: highp
+    scattering_accum: highp
+
+mobile:
+  suitability: conditional
+  tier_guidance: "中高端移动机型在天空像素占比低时可直接使用（无 LUT 管线维护成本）；但高分辨率全屏（2K/1440p）下每像素执行
+    `10×4 = 40` 次嵌套步进 ALU 开销沉重，且单次散射在日落/暮光地平线会发黑失真——正式商业项目强烈建议升级至 Hillaire 2020
+    LUT 把天空降为 O(1) 单次采样"
+  tbdr_notes: "零离屏 RT 与零外部内存带宽，完全运行在 ALU 管线内；务必开启 Early-Z 后绘天空（ZTest
+    LEqual）避免被地形遮挡的像素白白执行 40 次散射步进；`R_EARTH = 6360 km` 球面求交务必保持
+    `highp`/`float`，FP16 下直接溢出 NaN"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "0 (纯 ALU 嵌套光线步进: 10×4 光学深度积分)"
+  alu_level: high
+  bandwidth_level: very_low
+  memory_notes: "0 KB 显存开销，但全屏计算复杂度与屏幕像素数成线性正比（O(W×H×steps)）。"
+
+tradeoffs:
+  gains: "零额外 Pass、零 RT/LUT 管线复杂度即可拥有基于真实物理波长的蓝天、金黄落日与臭氧深蓝暮光；改参数即时生效无需重烘"
+  sacrifices: "缺少二次及以上多次散射导致日落时背阳面地平线与低空严重发黑（与 Hillaire LUT
+    卷帘对比一目了然）；高分辨率屏幕每像素嵌套循环 ALU 代价高；无法直接给出远山空气透视查找表"
+  best_for: "中小型写实项目、独立游戏或快速原型验证物理大气参数"
+  avoid_when: "高分屏移动手游（ALU 瓶颈）或追求照片级柔和暮光与远山空气透视的大世界（请升级至 Hillaire 多散射大气 LUT）"
+  fallback_to: sky-clouds/procedural-gradient-sky
+  upgrade_to: sky-clouds/hillaire-atmosphere-lut
+
+porting_hazards:
+  - sky_planet_radius_fp16_overflow
+  - sky_single_scatter_dark_horizon_twilight
+  - sky_early_z_render_after_opaque
+  - sky_reversed_z_far_plane_depth
+  - double_gamma_encoding_in_urp
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: sky-vista
+  entry: ./demo.ts
+  external_repos: []
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/rayleigh-mie.frag.glsl
+    work_registers: 64
+    uniform_registers: 68
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.88
+      load_store: 0
+      texture: 0
+      varying: 0.38
+      bound: arith_sfu
+    longest_path_cycles:
+      arithmetic: 3.86
+      load_store: 0
+      texture: 0
+      varying: 0.38
+      bound: arith_fma (dynamic-loop/iter)

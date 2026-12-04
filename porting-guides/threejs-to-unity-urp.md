@@ -508,6 +508,65 @@ float  viewZ    = LinearEyeDepth(rawDepth, _ZBufferParams);
 
 ---
 
+### 模式 K：天空、物理大气散射与体积云移植指南（URP 14 & Unity 6 RenderGraph）
+
+天空与体积云在 Unity URP 中涵盖 **Skybox 后绘 Early-Z 着色器（梯度天空 / 单次散射 / 多层视差云穹）**、**三级微型大气 LUT 管线（Hillaire 2020）**、**半分辨率 3D 体积云光线步进与天空双边上采样** 以及 **4×4 Checkerboard 时域重投影 + 256² 动态云影 Compute 管线** 四类形态：
+
+> **全篇通用红线（精度与色彩空间）**：
+> 1. 星球球壳求交（`R_EARTH = 6360 km`，`R_EARTH² ≈ 4×10⁷`）与光学深度步进必须全程用 **`float`**，严禁 `half`（FP16 上限 65504 直接溢出 `NaN`！）；
+> 2. 移植至 Unity URP Linear HDR 管线时，**务必移除**本仓 WebGL2 Shader 末尾的 `acesLite()` 与 `pow(..., 1/2.2)`，将物理辐射度直接输出至 HDR 帧缓冲交由 URP Post-Processing ACES Tonemapping 统一处理；
+> 3. 原型中 `uniform int` 开关与步数移入 `UnityPerMaterial` 时，数值步数改声明 `float`（`(int)round(...)` + `[loop]`），诊断/功能开关改为 `#pragma shader_feature_local`。
+
+#### K1. Skybox 后绘 Early-Z 与 Reversed-Z 远平面铁律（`procedural-gradient-sky` / `rayleigh-mie-sky` / `billboard-parallax-clouds`）
+- **Unity Skybox 标准写法（推荐）**：创建自定义 Skybox Shader（`Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Background" "RenderType"="Background" "PreviewType"="Skybox" }`、`Cull Off`、`ZWrite Off`、`ZTest LEqual`），URP 内置 `DrawSkyboxPass` 会自动在全部 Opaque 物体之后绘制立方体天空盒并吃满硬件 Early-Z（同时无缝支持 Reflection Probe 自动烘焙！）；顶点直接把 `IN.positionOS.xyz` 传给片元作为 `rayDir` 即可，免去求逆矩阵！
+- **若改用全屏三角形渲染天空（RenderGraph `AddRasterRenderPass`）**：
+  1. 远平面裁剪深度**绝不可**照抄 WebGL2 的 `0.99999`！必须写：
+     ```hlsl
+     #if defined(UNITY_REVERSED_Z)
+         OUT.positionCS = float4(posNDC.xy, 0.0, 1.0); // Reversed-Z 远平面 = 0.0!
+     #else
+         OUT.positionCS = float4(posNDC.xy, 1.0, 1.0); // Android GLES3 远平面 = 1.0!
+     #endif
+     ```
+     搭配 `ZTest LEqual`、`ZWrite Off`，确保山脉与前景物体 100% 硬件 Early-Z 剔除天空片元；
+  2. 全屏光栅还原 `rayDir` 时**切勿**直接调用 `ComputeWorldSpacePosition(uv, UNITY_RAW_FAR_CLIP_VALUE, UNITY_MATRIX_I_VP)`（直接渲染到 Backbuffer 时 `UNITY_MATRIX_I_VP` 未翻转会导致天空倒挂，且无限远平面相机触发除以 0 `NaN`！）；正确做法是由 C# 传入显式 `_InvGpuVP = (GL.GetGPUProjectionMatrix(cameraData.GetProjectionMatrix(), true) * cameraData.GetViewMatrix()).inverse`，片元用 `GetFullScreenTriangleTexCoord` + 有限中间深度 `0.5` 重建：`ComputeWorldSpacePosition(uv, 0.5, _InvGpuVP) - _WorldSpaceCameraPos`。
+
+#### K2. Hillaire (EGSR 2020) 三级大气 LUT 管线编排（`hillaire-atmosphere-lut`）
+- **缓存与脏标记策略（严禁每帧重烘 Transmittance 与 Multi-Scattering！）**：
+  - `TransmittanceLUT`（`256×64 R16G16B16A16_SFloat`）与 `MultiScatteringLUT`（`32×32 R16G16B16A16_SFloat`）仅依赖大气成分（Rayleigh/Mie/Ozone 缩放与星球半径），与相机及太阳位置无关！用外部持久化 `RTHandle` 持有并在 `Dispose()` 释放，**仅在参数变更或首帧时**调度 `AddRasterRenderPass`（设 `builder.AllowPassCulling(false)`）重烘一次；
+  - `SkyViewLUT`（`192×108 R16G16B16A16_SFloat`）每帧调度 1 个极轻量 `AddRasterRenderPass` 更新（`< 0.1 ms`），`TextureDesc` 设 `wrapMode = TextureWrapMode.Repeat`、`useMipMap = false`（注意 Unity 6 `TextureDesc` 仅有单一 `wrapMode`，无 `wrapModeU/V`！代码已将 `v` 钳制在 `[0.5/108, 1-0.5/108]` 安全规避垂直渗色，亦可用外部 `RenderTexture` 设 `wrapModeU=Repeat, wrapModeV=Clamp`），经 `builder.SetGlobalTextureAfterPass(skyViewHandle, _SkyViewLutId)` 暴露给 Skybox、地形、水体与体积云，并始终用 **`SAMPLE_TEXTURE2D_LOD(..., 0)`** 消除经度 `0/2π` 接缝导数尖峰；
+  - **三张 LUT 全屏 Pass 必须使用 `GetFullScreenTriangleTexCoord` (`Blit.hlsl`)** 规避 `UNITY_UV_STARTS_AT_TOP` 上下倒挂！
+- **非线性映射、极点防护与高空飞行扩展**：严格保留 Hillaire 非线性地平线加密纬度映射（高空飞行项目应将 `v = 0.5` 对齐至星球真实地平俯角 $-\arccos(R_e / r_0)$ 并传入动态海拔 `uCameraAltKm`），`atan2(dir.x, dir.z)` 须防正午天顶 `(0, 0)` `NaN`，且**严禁**将太阳圆盘画进 `192×108` LUT——务必在全分辨率 Skybox Pass 用解析圆盘乘 `TransmittanceLUT` 独立叠加；
+- **大世界空气透视扩展**：商业开放世界可额外追加一张 `32×32×32` 视锥空间 `AerialPerspectiveLUT`（`Texture3D` / `2D Array`）每帧由 Compute 填充，供全部 Opaque/Transparent 物体仅以 1 次三线性采样获取远山空气透视（替代本 Demo 地形中的 4 步解析积分）。
+
+#### K3. 多层曲壳视差云穹（`billboard-parallax-clouds`）
+- **移动端 60fps 落地要点**：
+  - 使用球壳求交（`R_EARTH + altKm`，差平方写成 `(r0 - rShell)*(r0 + rShell)` 防 FP32 有效位抵消）而非 `rd.xz / rd.y` 平面投影，彻底规避地平线无限拉伸与 Mipmap Cache Thrash；
+  - 256² 云噪声与 128² 天气图导入设 `sRGB = false`、`WrapMode = Repeat`、`MipMaps = true`；在动态循环/分支内改用 `SAMPLE_TEXTURE2D_LOD(..., 0)` 避免 HLSL `X4014` 隐式梯度编译报错；
+  - 若与 Hillaire LUT（模式 K2）组合使用，直接将 `evalBackdropSky()` 替换为 `_SkyViewLut` 单次采样，即可用 **0 额外云端 RT** 实现 60fps 物理多散射天空 + 流动积云/卷云双层云海！
+
+#### K4. 半分辨率 3D 体积云与 4×4 Checkerboard 时域重投影（`volumetric-raymarched-clouds` & `realtime-volumetric-sky-pipeline`）
+- **3D 纹理、零 CopyColor 合成与 Reversed-Z 保守早退（`volumetric-raymarched-clouds`）**：
+  - `Texture3D`（32³ 或 128³ Perlin-Worley）设 `wrapMode = TextureWrapMode.Repeat`、`filterMode = FilterMode.Bilinear`、`sRGB = false`；动态步进循环内必须用 **`SAMPLE_TEXTURE3D_LOD(..., 0)`** 与 **`SAMPLE_TEXTURE2D_LOD(..., 0)`**，射线重建同 K1 用 `_InvGpuVP` + 深度 `0.5`；
+  - **零 CopyColor 预乘透明合成（MSAA & `OpaqueDownsampling` 友好！）**：在 `RenderPassEvent.AfterRenderingSkybox` 仅声明 `ConfigureInput(ScriptableRenderPassInput.Depth)`（**切勿**开启 `ScriptableRenderPassInput.Color` / `cameraOpaqueTexture`，避免触发 15~25 MB/帧抓屏及 `2x Bilinear` 模糊整屏不透明物体！），半分辨率追踪后直接在全分辨率对 `resourceData.activeColorTexture` 开启硬件预乘混合 **`Blend One SrcAlpha, Zero One`**（`ZWrite Off`）：不透明地形输出 `(0,0,0,1)`（保留原像素），天空像素输出 `(cloudInscatter, cloudTrans)` 自动与真实 URP/Hillaire Skybox 无缝混合！
+  - **跨平台保守 2×2 深度早退（翻转比较 + 翻转 `max/min`！）**：
+    ```hlsl
+    // 用 GATHER_RED_TEXTURE2D 读取对应 4 个全分辨率子像素深度
+    #if UNITY_REVERSED_Z
+        bool allOpaque = (min(min(d.x, d.y), min(d.z, d.w)) > 1e-5); // 天空=0.0，须用 min!
+    #else
+        bool allOpaque = (max(max(d.x, d.y), max(d.z, d.w)) < 0.99995); // 天空=1.0，须用 max!
+    #endif
+    ```
+    若山峰需穿过低云层，改用 `LinearEyeDepth(rawDepth, _ZBufferParams)` 截断光线步进终点 `tMax = min(tEnd, sceneEyeMeters * 0.001)`；
+- **4×4 Checkerboard 时域重投影与云影耦合（对接 `core/volumetric-cloud-reproject.compute.hlsl.txt`）**：
+  - 在 Unity 6 RenderGraph 中拆分为 **4 个独立 `AddComputePass`**（自动插入 UAV→SRV 屏障）：`CSDownsampleHalfResDepth (保守半分辨率深度)` → `CSRaymarchQuarterRes (1/16 像素)` → `CSReprojectVolumetricClouds` → `CSBakeVolumetricCloudShadowMap (256² R16_SFloat)`；
+  - Compute 顶部必须 `#include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"` 确保 `UNITY_REVERSED_Z` / `UNITY_UV_STARTS_AT_TOP` 生效；`_PrevSceneDepth` 必须用 **`sampler_PointClamp`**（绝不可双线性过滤硬件深度！）；
+  - 历史云缓冲与半分辨率深度均采用**两张外部持久化 `RTHandle` 每帧 Ping-Pong（SRV 读旧帧 → UAV 写新帧）**，经 `renderGraph.ImportTexture` 导入且标记 `builder.AllowPassCulling(false)`；首帧或切镜传 `_IsFirstFrame = 1`；
+  - `_InvGpuViewProj` 与 `_PrevGpuViewProj` 统一由 `GL.GetGPUProjectionMatrix(proj, true)` 构建；将云底空间烘焙的 `_CloudShadowMap` 经 `SetGlobalTextureAfterPass` 注入地形、草海与 Froxel 体积雾，形成完整全天候光影闭环。
+
+---
+
 ## 5. Agent 输出前必检 Checklist（8 项硬验收）
 
 每次完成向 Unity URP 的代码翻译后，必须逐项自查并在回复中简要确认：

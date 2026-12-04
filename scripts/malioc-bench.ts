@@ -165,7 +165,12 @@ function pickPrimaryFragmentShader(coreDir: string): string | null {
       f.includes('sh-gi') ||
       f.includes('splitsum-ibl') ||
       f.includes('ssr-trace') ||
-      f.includes('ssgi-trace')
+      f.includes('ssgi-trace') ||
+      f.includes('gradient-sky') ||
+      f.includes('rayleigh-mie') ||
+      f.includes('sky-apply') ||
+      f.includes('parallax-clouds') ||
+      f.includes('cloud-raymarch')
   );
   if (priority) return priority;
   const nonHelper = frags.find(
