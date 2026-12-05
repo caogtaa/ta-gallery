@@ -2,8 +2,7 @@ import * as THREE from 'three';
 import {
   createTerrainMeshGeometry,
   createTerrainSkyBackdrop,
-  getSharedTerrainAssets,
-} from '@shared/scenes/terrain-ridge';
+  getSharedTerrainAssets, createTerrainProps } from '@shared/scenes/terrain-ridge';
 import { computeLightDirection, countGeometryTriangles, stripGlslVersion } from '@shared/harness/shader-utils';
 import type {
   GlobalConstraints,
@@ -28,6 +27,9 @@ export function createTriplanarCliffTerrainRuntime(): TechniqueRuntime {
 
   const assets = getSharedTerrainAssets();
   const lightDir = new THREE.Vector3(-0.6, 0.56, 0.55).normalize();
+  // Forma-authored hard-surface props (watchtower / cabin / signpost / fences / boulders)
+  const props = createTerrainProps(lightDir);
+  scene.add(props.group);
 
   const material = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
@@ -138,6 +140,7 @@ export function createTriplanarCliffTerrainRuntime(): TechniqueRuntime {
       };
     },
     dispose: () => {
+      props.dispose();
       terrainGeo.dispose();
       material.dispose();
       sky.dispose();

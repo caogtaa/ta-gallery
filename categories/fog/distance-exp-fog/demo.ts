@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createFogValley, VALLEY_COLORS } from '@shared/scenes/fog-valley';
+import { createFogValley, getValleyWhiteTexture, VALLEY_COLORS } from '@shared/scenes/fog-valley';
 import { createProceduralSkyBackdrop } from '@shared/scenes/fog-sky';
 import { computeLightDirection, countGeometryTriangles, stripGlslVersion } from '@shared/harness/shader-utils';
 import type {
@@ -31,7 +31,7 @@ export function createDistanceExpFogRuntime(): TechniqueRuntime {
   const vertSrc = stripGlslVersion(fogVertRaw);
   const fragSrc = stripGlslVersion(fogFragRaw);
 
-  const valley = createFogValley(({ color, isTerrain }) => {
+  const valley = createFogValley(({ color, isTerrain, map }) => {
     const mat = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3,
       vertexShader: vertSrc,
@@ -48,6 +48,8 @@ export function createDistanceExpFogRuntime(): TechniqueRuntime {
         uSunScatterColor: { value: VALLEY_COLORS.sunScatterColor.clone() },
         uSunInscatter: { value: 0.45 },
         uAlbedo: { value: color.clone() },
+        uMap: { value: map ?? getValleyWhiteTexture() },
+        uUseMap: { value: map ? 1.0 : 0.0 },
         uSunLightColor: { value: VALLEY_COLORS.sunLightColor.clone() },
         uSkyZenith: { value: VALLEY_COLORS.skyZenith.clone() },
         uSkyHorizon: { value: VALLEY_COLORS.skyHorizon.clone() },

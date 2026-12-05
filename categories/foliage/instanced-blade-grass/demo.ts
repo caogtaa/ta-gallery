@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import {
   createMeadowGroundMesh,
+  createMeadowProps,
   createMeadowSkyBackdrop,
-  MEADOW_HALF,
+  MEADOW_GRASS_HALF,
   sampleMeadowHeight,
   sampleMeadowPathMask,
 } from '@shared/scenes/foliage-meadow';
@@ -67,8 +68,8 @@ export function buildInstancedBladeGeometry(bladeCount: number): {
     // Stratified jittered scatter biased slightly denser in foreground/midground meadow
     const u = hash1(attempt, 1.7);
     const v = hash1(attempt, 3.1);
-    const rx = (u * 2.0 - 1.0) * (MEADOW_HALF - 1.2);
-    const rz = (v * 2.0 - 1.0) * (MEADOW_HALF - 1.2);
+    const rx = (u * 2.0 - 1.0) * (MEADOW_GRASS_HALF - 1.2);
+    const rz = (v * 2.0 - 1.0) * (MEADOW_GRASS_HALF - 1.2);
     attempt++;
 
     const pathMask = sampleMeadowPathMask(rx, rz);
@@ -92,7 +93,7 @@ export function buildInstancedBladeGeometry(bladeCount: number): {
   geo.setAttribute('aInstancePosYaw', new THREE.InstancedBufferAttribute(posYaw, 4));
   geo.setAttribute('aInstanceParams', new THREE.InstancedBufferAttribute(params, 4));
   geo.instanceCount = placed;
-  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 3, 0), MEADOW_HALF * 1.6);
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 3, 0), MEADOW_GRASS_HALF * 1.6);
 
   return { geo, trisPerBlade: 5 };
 }
@@ -102,10 +103,13 @@ export function createInstancedBladeGrassRuntime(): TechniqueRuntime {
   const sky = createMeadowSkyBackdrop();
   scene.add(sky.mesh);
 
-  const ground = createMeadowGroundMesh(96);
+  const ground = createMeadowGroundMesh(160);
   scene.add(ground.mesh);
 
   const lightDir = new THREE.Vector3(-0.59, 0.47, -0.66).normalize();
+  // Blender-authored hard-surface props (windmill / barn / well / fences / hay / boulders)
+  const props = createMeadowProps(lightDir);
+  scene.add(props.group);
 
   const material = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
@@ -231,6 +235,7 @@ export function createInstancedBladeGrassRuntime(): TechniqueRuntime {
       note: `单 DrawCall 渲染 ${(bladePack.geo.instanceCount ?? activeCount).toLocaleString()} 根零 discard 贝塞尔草叶（完美保留 Early-Z！）`,
     }),
     dispose: () => {
+      props.dispose();
       bladePack.geo.dispose();
       material.dispose();
       ground.dispose();

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {
   createMeadowGroundMesh,
+  createMeadowProps,
   createMeadowSkyBackdrop,
   createProceduralTreeGeometry,
   getSharedFoliageTextures,
@@ -74,11 +75,14 @@ export function createStylizedTreeFoliageRuntime(): TechniqueRuntime {
   const sky = createMeadowSkyBackdrop();
   scene.add(sky.mesh);
 
-  const ground = createMeadowGroundMesh(96);
+  const ground = createMeadowGroundMesh(160);
   scene.add(ground.mesh);
 
   const { leafClusterTex } = getSharedFoliageTextures();
   const lightDir = new THREE.Vector3(-0.59, 0.47, -0.66).normalize();
+  // Blender-authored hard-surface props (windmill / barn / well / fences / hay / boulders)
+  const props = createMeadowProps(lightDir);
+  scene.add(props.group);
 
   // Plant a lush under-story meadow grass bed beneath the hero trees
   const grassPack = buildInstancedBladeGeometry(12000);
@@ -239,6 +243,7 @@ export function createStylizedTreeFoliageRuntime(): TechniqueRuntime {
       note: '把“球形法线迁移”从 0 拉到 1，瞬间见证杂乱碎纸片黑斑化作吉卜力蓬松体积云！',
     }),
     dispose: () => {
+      props.dispose();
       treeParts.trunkGeo.dispose();
       treeParts.canopyGeo.dispose();
       trunkMats.forEach((m) => m.dispose());

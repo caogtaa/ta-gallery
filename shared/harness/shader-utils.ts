@@ -108,3 +108,52 @@ export function countGeometryTriangles(scene: THREE.Object3D): number {
   });
   return Math.round(tris);
 }
+
+/**
+ * Re-projects UVs with a world-scale box mapping, per triangle, so tiling textures keep a
+ * constant texel density regardless of how the source DCC unwrapped the mesh.
+ *
+ * Per-triangle (not per-vertex) projection is required: shared vertices between faces of
+ * different orientation would otherwise interpolate between two unrelated UV frames and
+ * smear the texture across the triangle. The geometry is returned non-indexed.
+ */
+export function applyBoxProjectionUv(geometry: THREE.BufferGeometry, tile: number): THREE.BufferGeometry {
+  const geo = geometry.index ? geometry.toNonIndexed() : geometry;
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const uv = new Float32Array(pos.count * 2);
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  const ab = new THREE.Vector3();
+  const ac = new THREE.Vector3();
+  const n = new THREE.Vector3();
+
+  for (let i = 0; i + 2 < pos.count; i += 3) {
+    a.fromBufferAttribute(pos, i);
+    b.fromBufferAttribute(pos, i + 1);
+    c.fromBufferAttribute(pos, i + 2);
+    n.copy(ab.copy(b).sub(a)).cross(ac.copy(c).sub(a)).normalize();
+    const ax = Math.abs(n.x);
+    const ay = Math.abs(n.y);
+    const az = Math.abs(n.z);
+    for (let k = 0; k < 3; k++) {
+      const p = k === 0 ? a : k === 1 ? b : c;
+      let u: number;
+      let v: number;
+      if (ax >= ay && ax >= az) {
+        u = p.z;
+        v = p.y;
+      } else if (ay >= ax && ay >= az) {
+        u = p.x;
+        v = p.z;
+      } else {
+        u = p.x;
+        v = p.y;
+      }
+      uv[(i + k) * 2] = u / tile;
+      uv[(i + k) * 2 + 1] = v / tile;
+    }
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return geo;
+}

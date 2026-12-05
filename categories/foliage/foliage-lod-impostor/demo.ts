@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {
   createMeadowGroundMesh,
+  createMeadowProps,
   createMeadowSkyBackdrop,
   createProceduralTreeGeometry,
   getSharedFoliageTextures,
@@ -19,6 +20,10 @@ import impFragRaw from './core/octahedral-impostor.frag.glsl?raw';
 
 const GRID_FRAMES = 8;
 const CELL_RES = 128;
+// Transparent padding (in atlas texels) around every octahedral cell. It keeps bilinear
+// filtering *and* mip levels up to log2(CELL_PAD) from bleeding neighbouring views in,
+// so the atlas can be minified with mipmaps instead of aliasing at a distance.
+const CELL_PAD = 8;
 const ATLAS_RES = GRID_FRAMES * CELL_RES; // 1024 x 1024
 
 // --- Runtime Baker Shaders (Unlit Albedo + Tree-Local Transferred Normal / Crown AO) ---
@@ -279,11 +284,14 @@ export function createFoliageLodImpostorRuntime(): TechniqueRuntime {
   const sky = createMeadowSkyBackdrop();
   scene.add(sky.mesh);
 
-  const ground = createMeadowGroundMesh(96);
+  const ground = createMeadowGroundMesh(160);
   scene.add(ground.mesh);
 
   const { leafClusterTex } = getSharedFoliageTextures();
   const lightDir = new THREE.Vector3(-0.59, 0.47, -0.66).normalize();
+  // Blender-authored hard-surface props (windmill / barn / well / fences / hay / boulders)
+  const props = createMeadowProps(lightDir);
+  scene.add(props.group);
 
   // Shared 3D tree geometries (LOD 0 High + LOD 1 Medium)
   const treeLod0 = createProceduralTreeGeometry(0);
@@ -303,6 +311,10 @@ export function createFoliageLodImpostorRuntime(): TechniqueRuntime {
   const lod1Tris =
     (treeLod1.trunkGeo.index ? treeLod1.trunkGeo.index.count / 3 : 0) +
     (treeLod1.canopyGeo.index ? treeLod1.canopyGeo.index.count / 3 : 0);
+  const triCountOf = (g: THREE.BufferGeometry): number =>
+    g.index ? g.index.count / 3 : g.attributes.position ? g.attributes.position.count / 3 : 0;
+  const groundTris = triCountOf(ground.mesh.geometry);
+  const skyTris = triCountOf(sky.mesh.geometry);
 
   // Runtime-baked 1024x1024 Hemi-Octahedral Atlas RTs (Albedo + Tree-Local Normal/AO)
   const makeAtlasRt = () =>
@@ -310,14 +322,21 @@ export function createFoliageLodImpostorRuntime(): TechniqueRuntime {
       depthBuffer: true,
       stencilBuffer: false,
       type: THREE.UnsignedByteType,
-      minFilter: THREE.LinearFilter,
+      minFilter: THREE.LinearMipmapLinearFilter,
       magFilter: THREE.LinearFilter,
+      generateMipmaps: true,
       wrapS: THREE.ClampToEdgeWrapping,
       wrapT: THREE.ClampToEdgeWrapping,
     });
   const albedoAtlas = makeAtlasRt();
   const normalAtlas = makeAtlasRt();
   let atlasBaked = false;
+  let atlasDirty = false;
+  let contextListenerTarget: HTMLElement | null = null;
+  const onContextRestored = () => {
+    // Render targets are recreated empty after a context restore -> the atlas must be re-baked.
+    atlasDirty = true;
+  };
 
   // Baker scene
   const bakeScene = new THREE.Scene();
@@ -339,7 +358,10 @@ export function createFoliageLodImpostorRuntime(): TechniqueRuntime {
 
   const bakeR = treeLod0.boundingRadius;
   const bakeCenterY = treeLod0.centerY;
-  const bakeCam = new THREE.OrthographicCamera(-bakeR, bakeR, bakeR, -bakeR, 0.1, 24.0);
+  // The tree's bounding sphere must map into the cell's *inner* region (CELL_RES - 2 * CELL_PAD),
+  // so the orthographic frustum is widened by CELL_RES / (CELL_RES - 2 * CELL_PAD).
+  const bakeFrustumR = (bakeR * CELL_RES) / (CELL_RES - 2 * CELL_PAD);
+  const bakeCam = new THREE.OrthographicCamera(-bakeFrustumR, bakeFrustumR, bakeFrustumR, -bakeFrustumR, 0.1, 24.0);
 
   // Populate 28 hillside forest trees across near (z=+6) to far ridge (z=-20)
   const forestTrees: ForestTree[] = [];
@@ -432,7 +454,6 @@ export function createFoliageLodImpostorRuntime(): TechniqueRuntime {
   impGeo.setAttribute('aInstCenterScale', instCenterAttr);
   impGeo.setAttribute('aInstYawFade', instYawFadeAttr);
   impGeo.instanceCount = forestTrees.length;
-  impGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 4, -6), 36);
 
   forestTrees.forEach((t, i) => {
     instCenterData[i * 4 + 0] = t.x;
@@ -458,6 +479,7 @@ export function createFoliageLodImpostorRuntime(): TechniqueRuntime {
       uTime: { value: 0 },
       uGridFrames: { value: GRID_FRAMES },
       uCellRes: { value: CELL_RES },
+      uCellPad: { value: CELL_PAD },
       uDitherFade: { value: 1.0 },
       uDebugLodTint: { value: 0.0 },
     },
@@ -521,13 +543,19 @@ export function createFoliageLodImpostorRuntime(): TechniqueRuntime {
     const bakeTarget = (rt: THREE.WebGLRenderTarget, mode: number) => {
       bakeTrunkMat.uniforms.uBakeMode.value = mode;
       bakeCanopyMat.uniforms.uBakeMode.value = mode;
+
+      // Full-atlas clear. NOTE: viewport / scissor must be configured on the render target
+      // itself — renderer.setViewport() / setScissor() are *canvas* APIs that multiply by
+      // pixelRatio and immediately resize the bound RT (breaks every HiDPI display).
+      rt.viewport.set(0, 0, ATLAS_RES, ATLAS_RES);
+      rt.scissor.set(0, 0, ATLAS_RES, ATLAS_RES);
+      rt.scissorTest = false;
       renderer.setRenderTarget(rt);
-      renderer.setScissorTest(false);
-      renderer.setViewport(0, 0, ATLAS_RES, ATLAS_RES);
       renderer.setClearColor(0x000000, 0.0);
       renderer.clear(true, true, false);
 
       const center = new THREE.Vector3(0, bakeCenterY, 0);
+      rt.scissorTest = true;
       for (let iy = 0; iy < GRID_FRAMES; iy++) {
         const v = iy / (GRID_FRAMES - 1);
         for (let ix = 0; ix < GRID_FRAMES; ix++) {
@@ -542,19 +570,25 @@ export function createFoliageLodImpostorRuntime(): TechniqueRuntime {
           bakeCam.lookAt(center);
           bakeCam.updateMatrixWorld(true);
 
-          renderer.setViewport(ix * CELL_RES, iy * CELL_RES, CELL_RES, CELL_RES);
-          renderer.setScissor(ix * CELL_RES, iy * CELL_RES, CELL_RES, CELL_RES);
-          renderer.setScissorTest(true);
+          rt.viewport.set(ix * CELL_RES, iy * CELL_RES, CELL_RES, CELL_RES);
+          rt.scissor.set(ix * CELL_RES, iy * CELL_RES, CELL_RES, CELL_RES);
+          renderer.setRenderTarget(rt); // re-applies rt.viewport / rt.scissor / rt.scissorTest
           renderer.clear(false, true, false);
           renderer.render(bakeScene, bakeCam);
         }
       }
+
+      // Leave the RT in a clean full-viewport state (mipmaps are generated on unbind).
+      rt.viewport.set(0, 0, ATLAS_RES, ATLAS_RES);
+      rt.scissor.set(0, 0, ATLAS_RES, ATLAS_RES);
+      rt.scissorTest = false;
+      renderer.setRenderTarget(rt);
     };
 
     bakeTarget(albedoAtlas, 0.0);
     bakeTarget(normalAtlas, 1.0);
 
-    renderer.setScissorTest(false);
+    renderer.setRenderTarget(null);
     renderer.setClearColor(prevClearCol, prevClearAlpha);
   };
 
@@ -591,8 +625,13 @@ export function createFoliageLodImpostorRuntime(): TechniqueRuntime {
     },
     prepareFrame: () => {},
     renderViewport: (renderer, camera, viewport: ViewportRect) => {
-      if (!atlasBaked) {
+      if (!contextListenerTarget) {
+        contextListenerTarget = renderer.domElement;
+        contextListenerTarget.addEventListener('webglcontextrestored', onContextRestored);
+      }
+      if (!atlasBaked || atlasDirty) {
         atlasBaked = true;
+        atlasDirty = false;
         bakeOctahedralAtlases(renderer);
       }
 
@@ -609,7 +648,11 @@ export function createFoliageLodImpostorRuntime(): TechniqueRuntime {
 
       for (let i = 0; i < forestTrees.length; i++) {
         const t = forestTrees[i];
-        const dist = Math.hypot(camera.position.x - t.x, camera.position.z - t.z);
+        // 3D distance to the tree's bounding-sphere center — the same metric the impostor
+        // shader uses for its billboard. A horizontal-only distance would keep trees at
+        // LOD0 even when the camera is high above them and they are tiny on screen.
+        const centerY = t.y + bakeCenterY * t.scale;
+        const dist = Math.hypot(camera.position.x - t.x, camera.position.y - centerY, camera.position.z - t.z);
 
         let f0 = 0;
         let f1 = 0;
@@ -672,8 +715,17 @@ export function createFoliageLodImpostorRuntime(): TechniqueRuntime {
       renderer.render(scene, camera);
     },
     getStats: (): RuntimeStats => {
-      const tris = Math.round(activeLod0Count * lod0Tris + activeLod1Count * lod1Tris + activeImpCount * 2 + 96 * 96 * 2);
-      const drawCalls = 2 + (activeLod0Count + activeLod1Count) * 2 + (activeImpCount > 0 ? 1 : 0);
+      // Submitted geometry: LOD trees + all impostor instances (zero-fade ones are moved
+      // off-clip in the vertex shader but still cost vertex work) + ground + sky.
+      const tris = Math.round(
+        activeLod0Count * lod0Tris +
+          activeLod1Count * lod1Tris +
+          forestTrees.length * 2 +
+          groundTris +
+          skyTris
+      );
+      const drawCalls =
+        1 /* sky */ + 1 /* ground */ + (activeLod0Count + activeLod1Count) * 2 + 1 /* instanced impostor */ + (pipMesh.visible ? 1 : 0);
       return {
         passes: 1,
         drawCalls,
@@ -685,6 +737,11 @@ export function createFoliageLodImpostorRuntime(): TechniqueRuntime {
       };
     },
     dispose: () => {
+      props.dispose();
+      if (contextListenerTarget) {
+        contextListenerTarget.removeEventListener('webglcontextrestored', onContextRestored);
+        contextListenerTarget = null;
+      }
       albedoAtlas.dispose();
       normalAtlas.dispose();
       treeLod0.trunkGeo.dispose();

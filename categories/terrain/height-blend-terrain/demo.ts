@@ -2,8 +2,7 @@ import * as THREE from 'three';
 import {
   createTerrainMeshGeometry,
   createTerrainSkyBackdrop,
-  getSharedTerrainAssets,
-} from '@shared/scenes/terrain-ridge';
+  getSharedTerrainAssets, createTerrainProps } from '@shared/scenes/terrain-ridge';
 import { computeLightDirection, countGeometryTriangles, stripGlslVersion } from '@shared/harness/shader-utils';
 import type {
   GlobalConstraints,
@@ -28,6 +27,9 @@ export function createHeightBlendTerrainRuntime(): TechniqueRuntime {
 
   const assets = getSharedTerrainAssets();
   const lightDir = new THREE.Vector3(-0.6, 0.56, 0.55).normalize();
+  // Forma-authored hard-surface props (watchtower / cabin / signpost / fences / boulders)
+  const props = createTerrainProps(lightDir);
+  scene.add(props.group);
 
   const material = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
@@ -137,6 +139,7 @@ export function createHeightBlendTerrainRuntime(): TechniqueRuntime {
       note: '与线性 Splatmap 同为 9 次采样（零带宽增加）：草地自然卡进鹅卵石缝隙中',
     }),
     dispose: () => {
+      props.dispose();
       terrainGeo.dispose();
       material.dispose();
       sky.dispose();

@@ -53,7 +53,7 @@ cost_profile:
       scale: grid_64x36x32
       format: RGBA16F
       bytes_per_pixel: 8
-  texture_taps_per_pixel: "2~4 (全屏合成仅 Scene Color/Depth + O(1) 体积三线性采样)"
+  texture_taps_per_pixel: "全屏合成 4 (Scene Color/Depth + 2 片双线性) 或 10 (双三次 B 样条 8 tap + 2)；注入阶段另在体素分辨率上做 4×4 足迹 PCF"
   alu_level: medium
   bandwidth_level: medium
   memory_notes: "64×36×32 双份 RGBA16F 3D 纹理总计仅约 1.1 MB；原生 Compute 实现中 Accumulate
@@ -84,7 +84,7 @@ static_analysis:
 tradeoffs:
   gains: "全屏合成阶段复杂度降至 O(1)（与分辨率和步数解耦）；天然支持半透明物体与多局部光源注入；无全屏步进颗粒噪点，画面顺滑稳定"
   sacrifices: "体素网格分辨率有限，在薄墙、细柱与锐利阴影边缘易产生“体素锯齿/漏光（Light
-    Leaking）”；管线复杂度高于屏幕步进（需指数切片映射、防跨片采样与生产环境时域重投影 TAA）"
+    Leaking）”；管线复杂度高于屏幕步进（需指数切片映射、防跨片采样与生产环境时域重投影 TAA）；默认开启的足迹 PCF + B 样条上采样把全屏合成采样数从 2 提到 8"
   best_for: "现代 PC / 主机 3A 与高端移动旗舰的全场景统一体积雾（UE5 / Frostbite / Unity HDRP 同源方案）"
   avoid_when: "极低端 GLES 2.0/3.0 手机，或仅需极薄局部光柱且完全不能接受微弱边缘体素漏光的特写镜头"
   fallback_to: fog/raymarched-volumetric-fog

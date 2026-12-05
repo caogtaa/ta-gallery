@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-04T19:28:22.440Z",
+  "generated_at": "2026-12-05T19:19:59.311Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -572,7 +572,7 @@
       ],
       "mobile_suitability": "conditional",
       "extra_passes": 4,
-      "texture_taps": "2~4 (全屏合成仅 Scene Color/Depth + O(1) 体积三线性采样)",
+      "texture_taps": "全屏合成 4 (Scene Color/Depth + 2 片双线性) 或 10 (双三次 B 样条 8 tap + 2)；注入阶段另在体素分辨率上做 4×4 足迹 PCF",
       "alu_level": "medium",
       "bandwidth_level": "medium",
       "malioc_gpu": "Mali-G78",
@@ -583,7 +583,7 @@
       "multithreading_friendly": null,
       "cpu_bench_500_ms": null,
       "gains": "全屏合成阶段复杂度降至 O(1)（与分辨率和步数解耦）；天然支持半透明物体与多局部光源注入；无全屏步进颗粒噪点，画面顺滑稳定",
-      "sacrifices": "体素网格分辨率有限，在薄墙、细柱与锐利阴影边缘易产生“体素锯齿/漏光（Light Leaking）”；管线复杂度高于屏幕步进（需指数切片映射、防跨片采样与生产环境时域重投影 TAA）",
+      "sacrifices": "体素网格分辨率有限，在薄墙、细柱与锐利阴影边缘易产生“体素锯齿/漏光（Light Leaking）”；管线复杂度高于屏幕步进（需指数切片映射、防跨片采样与生产环境时域重投影 TAA）；默认开启的足迹 PCF + B 样条上采样把全屏合成采样数从 2 提到 8",
       "fallback_to": "fog/raymarched-volumetric-fog",
       "upgrade_to": "fog/heterogeneous-volumetric-fog",
       "porting_hazards": [

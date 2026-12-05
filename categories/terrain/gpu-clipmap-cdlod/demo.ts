@@ -5,8 +5,7 @@ import {
   HEIGHTMAP_RES,
   TERRAIN_HALF_SIZE,
   TERRAIN_MAX_HEIGHT,
-  TERRAIN_SIZE,
-} from '@shared/scenes/terrain-ridge';
+  TERRAIN_SIZE, createTerrainProps } from '@shared/scenes/terrain-ridge';
 import { computeLightDirection, stripGlslVersion } from '@shared/harness/shader-utils';
 import type {
   GlobalConstraints,
@@ -121,6 +120,9 @@ export function createGpuClipmapCdlodRuntime(): TechniqueRuntime {
 
   const assets = getSharedTerrainAssets();
   const lightDir = new THREE.Vector3(-0.6, 0.56, 0.55).normalize();
+  // Forma-authored hard-surface props (watchtower / cabin / signpost / fences / boulders)
+  const props = createTerrainProps(lightDir);
+  scene.add(props.group);
   const focusPos = new THREE.Vector3(-2.0, 2.0, 9.0);
 
   let currentGridSize = 16;
@@ -278,6 +280,7 @@ export function createGpuClipmapCdlodRuntime(): TechniqueRuntime {
       };
     },
     dispose: () => {
+      props.dispose();
       patch.geo.dispose();
       material.dispose();
       sky.dispose();

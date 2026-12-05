@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import {
   createMeadowGroundMesh,
+  createMeadowProps,
   createMeadowSkyBackdrop,
   getSharedFoliageTextures,
-  MEADOW_HALF,
+  MEADOW_GRASS_HALF,
   sampleMeadowHeight,
   sampleMeadowPathMask,
 } from '@shared/scenes/foliage-meadow';
@@ -77,8 +78,8 @@ function buildCrossedCardInstancedGeometry(tuftCount: number, planesPerTuft: num
   let placed = 0;
   let attempt = 0;
   while (placed < tuftCount && attempt < tuftCount * 4) {
-    const rx = (hash1(attempt, 1.3) * 2.0 - 1.0) * (MEADOW_HALF - 1.5);
-    const rz = (hash1(attempt, 2.7) * 2.0 - 1.0) * (MEADOW_HALF - 1.5);
+    const rx = (hash1(attempt, 1.3) * 2.0 - 1.0) * (MEADOW_GRASS_HALF - 1.5);
+    const rz = (hash1(attempt, 2.7) * 2.0 - 1.0) * (MEADOW_GRASS_HALF - 1.5);
     attempt++;
     if (sampleMeadowPathMask(rx, rz) > 0.42) continue;
 
@@ -98,7 +99,7 @@ function buildCrossedCardInstancedGeometry(tuftCount: number, planesPerTuft: num
   geo.setAttribute('aInstancePosYaw', new THREE.InstancedBufferAttribute(posYaw, 4));
   geo.setAttribute('aInstanceScaleTint', new THREE.InstancedBufferAttribute(scaleTint, 4));
   geo.instanceCount = placed;
-  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 3, 0), MEADOW_HALF * 1.6);
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 3, 0), MEADOW_GRASS_HALF * 1.6);
 
   return { geo, trisPerTuft: planesPerTuft * 2 };
 }
@@ -108,11 +109,14 @@ export function createAlphaCardGrassRuntime(): TechniqueRuntime {
   const sky = createMeadowSkyBackdrop();
   scene.add(sky.mesh);
 
-  const ground = createMeadowGroundMesh(96);
+  const ground = createMeadowGroundMesh(160);
   scene.add(ground.mesh);
 
   const { grassCardTex } = getSharedFoliageTextures();
   const lightDir = new THREE.Vector3(-0.59, 0.47, -0.66).normalize();
+  // Blender-authored hard-surface props (windmill / barn / well / fences / hay / boulders)
+  const props = createMeadowProps(lightDir);
+  scene.add(props.group);
 
   const material = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
@@ -236,6 +240,7 @@ export function createAlphaCardGrassRuntime(): TechniqueRuntime {
       note: `${cardPack.geo.instanceCount} 簇交叉片；开启“Overdraw 热力图”对比 Alpha-Test 透明空白像素的巨大填充浪费`,
     }),
     dispose: () => {
+      props.dispose();
       cardPack.geo.dispose();
       material.dispose();
       ground.dispose();

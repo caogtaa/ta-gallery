@@ -2,8 +2,7 @@ import * as THREE from 'three';
 import {
   createTerrainMeshGeometry,
   createTerrainSkyBackdrop,
-  getSharedTerrainAssets,
-} from '@shared/scenes/terrain-ridge';
+  getSharedTerrainAssets, createTerrainProps } from '@shared/scenes/terrain-ridge';
 import { computeLightDirection, countGeometryTriangles, stripGlslVersion } from '@shared/harness/shader-utils';
 import type {
   GlobalConstraints,
@@ -28,6 +27,9 @@ export function createLinearSplatmapRuntime(): TechniqueRuntime {
 
   const assets = getSharedTerrainAssets();
   const lightDir = new THREE.Vector3(-0.6, 0.56, 0.55).normalize();
+  // Forma-authored hard-surface props (watchtower / cabin / signpost / fences / boulders)
+  const props = createTerrainProps(lightDir);
+  scene.add(props.group);
 
   const material = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
@@ -124,6 +126,7 @@ export function createLinearSplatmapRuntime(): TechniqueRuntime {
       note: '基线对照：观察中前景鹅卵石路边缘的“半透明糊泥感”与右侧陡崖纵向拉丝条纹',
     }),
     dispose: () => {
+      props.dispose();
       terrainGeo.dispose();
       material.dispose();
       sky.dispose();

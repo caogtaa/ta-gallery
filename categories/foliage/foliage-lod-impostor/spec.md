@@ -23,6 +23,8 @@
 | `aInstCenterScale` | VS | `vec4` | `(worldX, worldCenterY, worldZ, radiusScale)` | 每棵远景树的包围球心与缩放半径 |
 | `aInstYawFade` | VS | `vec4` | `(yawRad, fadeInAlpha, lodTintFlag, windPhase)` | 树偏航角（用于局部视线与法线旋回）、Bayer 淡入度 |
 | `uGridFrames` | FS | `float` | `8.0` (`8×8 = 64` 视角) | 八面体图集单边格数 |
+| `uCellRes` | FS | `float` | `128.0` px | 图集单格边长 |
+| `uCellPad` | FS | `float` | `8.0` px | 每格四周的**透明留白**宽度：树的包围球只映射到格内 `(uCellRes - 2·uCellPad)` 区域，留白保证双线性与 `log2(uCellPad)` 级 mip 都不会吸进相邻视角 |
 | `uDitherFade` | FS | `float` | `1.0` (`0` / `1`) | 开启 4×4 Bayer 屏幕抖动无缝淡入 |
 | `uDebugLodTint` | FS | `float` | `0.0` (`0` / `1`) | LOD 着色诊断（青=LOD0 精模 / 橙=LOD1 简模 / 紫=2-三角八面体代理） |
 
@@ -30,7 +32,9 @@
 
 1. **烘焙相机坐标系与公告牌基向量必须 100% 同源**：
    - 烘焙 `hemiOctToDir(ix/(G-1), iy/(G-1))` 时的正交相机 `up` 向量（尤其是天顶 `dir.y > 0.995` 时的极点回退 `up = (0, 0, -1)`）必须与运行时 Impostor 公告牌顶点着色器的局部基向量完全一致，否则高空俯视时树冠会突然旋转 90°！
-2. **单元格内缩半纹素防邻帧渗边**：
-   - 采样图集内某个单元格 `cellUv ∈ [0, 1]` 前必须执行 `clamp(cellUv, 0.5 / cellRes, 1.0 - 0.5 / cellRes)`（或离线烘焙时留 2px 留白），避免双线性滤波把相邻视角的树尖吸进来产生边线杂点。
+2. **单元格留白 + Mipmap 才是防邻帧渗边的完整解**：
+   - 只做半纹素内缩（`clamp(cellUv, 0.5/cellRes, 1 - 0.5/cellRes)`）**只对 mip0 有效**；一旦给图集开 mipmap，高级 mip 的纹素跨度会直接跨过内缩量吸进相邻视角。
+   - 正确做法：烘焙时把正交视锥放大 `cellRes / (cellRes - 2·pad)`，让树的包围球只占格内区域，四周留 `pad` 像素透明留白；采样时 `inner = pad/cellRes + cellUv · (1 - 2·pad/cellRes)`。这样 `log2(pad)` 级以内的 mip 都安全（`pad = 8` → mip3）。
+   - 运行时用**手动 LOD 并封顶**（`clamp(0.5·log2(max(|dUV·res|²)), 0, 3)`）：远景树在屏幕上只有 20~50 px（相对 128 px 单元格缩小 3~6 倍），不封顶会走样，封顶又保证留白仍然隔离邻格。
 3. **移动端性能优化选项（3-Frame → 1-Frame）**：
    - 60 米外的极远景树在屏幕中仅占 20~50 像素，完全可以关闭 3-Frame 混合只采 1 个最近八面体格（从 6 次纹理采样直降为 2 次！），画质几乎无损且省掉 66% 片元纹理带宽。

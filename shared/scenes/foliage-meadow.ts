@@ -1,8 +1,21 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createProceduralSkyBackdrop, type ProceduralSkyBackdrop } from './fog-sky';
+import propsGlbUrl from '../assets/meadow/props.glb?url';
+import stoneTexUrl from '../assets/meadow/stone.jpg?url';
+import woodTexUrl from '../assets/meadow/wood.jpg?url';
+import rooftileTexUrl from '../assets/meadow/rooftile.jpg?url';
+import hayTexUrl from '../assets/meadow/hay.jpg?url';
 
-export const MEADOW_SIZE = 44.0;
+export const MEADOW_SIZE = 96.0;
 export const MEADOW_HALF = MEADOW_SIZE * 0.5;
+/**
+ * Half-extent of the *grass* coverage. The terrain itself is MEADOW_SIZE wide so the
+ * meadow runs to the horizon, while blades stay inside this smaller square so grass
+ * density (and therefore fill cost) is unchanged from the original 44 m meadow.
+ */
+export const MEADOW_GRASS_HALF = 20.5;
 
 export interface SharedFoliageTextures {
   grassCardTex: THREE.DataTexture; // 256x256 RGBA8 alpha-cutout grass tuft (with RGB bleed dilation!)
@@ -63,17 +76,20 @@ export function sampleMeadowPathMask(x: number, z: number): number {
 }
 
 /**
- * Gently rolling sunlit hilltop meadow (`x, z in [-22, +22]`, `y in [0, 6.8]`).
+ * Gently rolling sunlit hilltop meadow (`x, z in [-48, +48]`, `y in [0, 12]`).
  * Slopes gently upward toward the far horizon (-Z) so the camera views an expansive
  * sea of grass blades, interactive trampling trails, and backlit hillside trees.
+ *
+ * The two extra terms only become non-zero outside the original 44 m meadow, so the
+ * near-field heights (and therefore every existing grass/tree placement) are unchanged.
  */
 export function sampleMeadowHeight(x: number, z: number): number {
-  const hillRise = smoothstep(14.0, -22.0, z) * 4.4;
+  const hillRise = smoothstep(14.0, -22.0, z) * 4.4 + smoothstep(-22.0, -48.0, z) * 5.2;
   const rolls =
     Math.sin(x * 0.16 + 0.4) * Math.cos(z * 0.13 - 0.3) * 0.85 +
     (noise2D(x * 0.09, z * 0.09, 3) - 0.5) * 1.65 +
     (noise2D(x * 0.22, z * 0.22, 19) - 0.5) * 0.42;
-  const sideFlanks = smoothstep(8.0, 22.0, Math.abs(x)) * 1.45;
+  const sideFlanks = smoothstep(8.0, 22.0, Math.abs(x)) * 1.45 + smoothstep(22.0, 48.0, Math.abs(x)) * 3.4;
   const pathDip = sampleMeadowPathMask(x, z) * 0.14;
   return Math.max(0.0, 0.65 + hillRise + rolls + sideFlanks - pathDip);
 }
@@ -229,6 +245,239 @@ export function createMeadowSkyBackdrop(): ProceduralSkyBackdrop {
   sky.material.uniforms.uHorizonColor.value.setRGB(0.76, 0.84, 0.90);
   sky.material.uniforms.uSunScatterColor.value.setRGB(1.0, 0.82, 0.46);
   return sky;
+}
+
+// ---------------------------------------------------------------------------
+// Hard-Surface Props (Blender-authored glb + generated tiling textures)
+// ---------------------------------------------------------------------------
+
+const PROP_VERT = `
+precision highp float;
+in vec3 position;
+in vec3 normal;
+in vec2 uv;
+uniform mat4 modelMatrix;
+uniform mat4 viewMatrix;
+uniform mat4 projectionMatrix;
+out vec3 vWorldPos;
+out vec3 vWorldNormal;
+out vec2 vUv;
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vWorldNormal = normalize(mat3(modelMatrix) * normal);
+  vUv = uv;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+`;
+
+// Lighting / haze / tonemap chain is byte-identical to GROUND_FRAG so the props sit in
+// the meadow without any extra lights or post-processing.
+const PROP_FRAG = `
+precision highp float;
+in vec3 vWorldPos;
+in vec3 vWorldNormal;
+in vec2 vUv;
+uniform sampler2D uMap;
+uniform vec3 uLightDir;
+uniform vec3 cameraPosition;
+out vec4 fragColor;
+void main() {
+  vec3 N = normalize(vWorldNormal);
+  vec3 L = normalize(uLightDir);
+
+  vec3 albedoSrgb = texture(uMap, vUv).rgb;
+  vec3 albedoLin = pow(max(albedoSrgb, vec3(1e-4)), vec3(2.2));
+
+  float ndotl = max(dot(N, L), 0.0);
+  vec3 sun = vec3(2.1, 1.85, 1.38) * ndotl;
+  vec3 hemi = mix(vec3(0.11, 0.12, 0.09), vec3(0.32, 0.48, 0.74), N.y * 0.5 + 0.5);
+  vec3 lit = albedoLin * (sun + hemi);
+
+  float dist = length(cameraPosition - vWorldPos);
+  float haze = 1.0 - exp(-pow(max(dist - 16.0, 0.0) * 0.017, 1.5));
+  lit = mix(lit, vec3(0.68, 0.78, 0.88), clamp(haze * 0.62, 0.0, 0.62));
+
+  vec3 mapped = lit / (lit + vec3(1.0));
+  vec3 srgb = pow(clamp(mapped * 1.32, 0.0, 1.0), vec3(1.0 / 2.2));
+  fragColor = vec4(srgb, 1.0);
+}
+`;
+
+const PROP_TEXTURE_URLS: Record<string, string> = {
+  stone: stoneTexUrl,
+  wood: woodTexUrl,
+  rooftile: rooftileTexUrl,
+  hay: hayTexUrl,
+};
+
+interface PropPlacement {
+  /** glb object names that belong to this prop (all share one transform). */
+  names: string[];
+  x: number;
+  z: number;
+  yaw: number;
+  scale?: number;
+  sink?: number;
+}
+
+/**
+ * Layout is kept outside the x/z box the individual demos use for their trees
+ * (x in [-16, 16], z in [-19, 5.5]) so props never intersect demo-specific trees.
+ */
+function buildPropPlacements(): PropPlacement[] {
+  const list: PropPlacement[] = [
+    // Landmarks on the rising far ridge, clear of the demo tree box. The windmill is
+    // scaled up to real-world proportions (~15 m) so it reads above the tree line.
+    { names: ['windmill_stone', 'windmill_wood'], x: -13.0, z: -44.0, yaw: 0.5, scale: 1.8 },
+    { names: ['barn_wood', 'barn_rooftile'], x: 13.5, z: -23.0, yaw: -0.3, scale: 1.3 },
+    { names: ['haybale_hay'], x: 11.0, z: -20.6, yaw: 0.3 },
+    { names: ['haybale_hay'], x: 12.8, z: -21.8, yaw: 1.2 },
+    { names: ['haybale_hay'], x: 10.2, z: -22.6, yaw: -0.5 },
+    // Near field, right of the path (inside the default camera frustum, clear of trees).
+    { names: ['well_stone', 'well_wood', 'well_rooftile'], x: 7.5, z: 3.0, yaw: 0.4 },
+    { names: ['boulder_a'], x: -19.5, z: 6.0, yaw: 0.0 },
+    { names: ['boulder_b'], x: 18.5, z: 2.0, yaw: 1.0 },
+    { names: ['boulder_a'], x: -21.0, z: -12.0, yaw: 2.1, scale: 1.3 },
+    { names: ['boulder_b'], x: 20.0, z: -16.0, yaw: 0.4, scale: 1.5 },
+    { names: ['boulder_a'], x: -8.0, z: -33.0, yaw: 1.7, scale: 1.6 },
+    { names: ['boulder_b'], x: 6.0, z: -35.0, yaw: 2.6, scale: 1.4 },
+    { names: ['boulder_b'], x: 17.5, z: 9.0, yaw: 0.9, scale: 1.2 },
+  ];
+
+  // Fence runs: a field boundary well left of the path (so it never blocks the path view),
+  // plus a second boundary further out on the left flank.
+  const pathFence = (z: number, offset: number) => {
+    const dxdz = 3.4 * 0.14 * Math.cos(z * 0.14 + 0.3);
+    list.push({
+      names: ['fence_wood'],
+      x: meadowPathCenterX(z) + offset,
+      z,
+      yaw: Math.atan2(-1, dxdz),
+    });
+  };
+  for (const z of [9.0, 6.2, 3.4]) pathFence(z, -4.6);
+  for (const z of [2.0, -1.0, -4.0, -7.0]) {
+    list.push({ names: ['fence_wood'], x: -19.0, z, yaw: Math.PI / 2 });
+  }
+  return list;
+}
+
+export interface MeadowPropsInstance {
+  group: THREE.Group;
+  /** Resolves once the glb + textures are in (the group is empty until then). */
+  ready: Promise<void>;
+  dispose: () => void;
+}
+
+/**
+ * Adds the Blender-authored hard-surface props (windmill, barn, well, fences, hay bales,
+ * boulders) to the meadow. `lightDir` is shared by reference, so callers only need to
+ * keep mutating their own vector (as every foliage demo already does); the camera
+ * position comes from three.js' built-in `cameraPosition` uniform.
+ */
+export function createMeadowProps(lightDir: THREE.Vector3): MeadowPropsInstance {
+  const group = new THREE.Group();
+  group.name = 'meadow-props';
+
+  const gltfLoader = new GLTFLoader();
+  const texLoader = new THREE.TextureLoader();
+  const disposables: Array<{ dispose: () => void }> = [];
+  const materials = new Map<string, THREE.RawShaderMaterial>();
+
+  const materialFor = (matName: string): THREE.RawShaderMaterial => {
+    const cached = materials.get(matName);
+    if (cached) return cached;
+    const tex = texLoader.load(PROP_TEXTURE_URLS[matName] ?? stoneTexUrl);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    disposables.push(tex);
+    const mat = new THREE.RawShaderMaterial({
+      glslVersion: THREE.GLSL3,
+      vertexShader: PROP_VERT,
+      fragmentShader: PROP_FRAG,
+      uniforms: {
+        uMap: { value: tex },
+        uLightDir: { value: lightDir },
+      },
+    });
+    disposables.push(mat);
+    materials.set(matName, mat);
+    return mat;
+  };
+
+  const ready = new Promise<void>((resolve) => {
+    gltfLoader.load(
+      propsGlbUrl,
+      (gltf) => {
+        const sourceMeshes = new Map<string, THREE.Mesh>();
+        gltf.scene.traverse((o) => {
+          const mesh = o as THREE.Mesh;
+          if (mesh.isMesh) {
+            sourceMeshes.set(mesh.name, mesh);
+            disposables.push(mesh.geometry);
+          }
+        });
+
+        for (const p of buildPropPlacements()) {
+          const holder = new THREE.Group();
+          holder.position.set(p.x, sampleMeadowHeight(p.x, p.z) - (p.sink ?? 0.06), p.z);
+          holder.rotation.y = p.yaw;
+          holder.scale.setScalar(p.scale ?? 1.0);
+          for (const name of p.names) {
+            const src = sourceMeshes.get(name);
+            if (!src) continue;
+            const matName = Array.isArray(src.material) ? src.material[0]?.name : src.material?.name;
+            const clone = new THREE.Mesh(src.geometry, materialFor(matName ?? 'stone'));
+            clone.userData.matName = matName ?? 'stone';
+            clone.name = `${name}@${p.x.toFixed(1)},${p.z.toFixed(1)}`;
+            holder.add(clone);
+          }
+          if (holder.children.length > 0) group.add(holder);
+        }
+
+        // Bake the per-prop transforms and merge by material: ~26 prop meshes collapse into
+        // one mesh per texture (4 draw calls instead of 26).
+        group.updateMatrixWorld(true);
+        const buckets = new Map<string, THREE.BufferGeometry[]>();
+        group.traverse((o) => {
+          const mesh = o as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          const key = (mesh.userData.matName as string) ?? 'stone';
+          const baked = mesh.geometry.clone();
+          baked.applyMatrix4(mesh.matrixWorld);
+          const list = buckets.get(key) ?? [];
+          list.push(baked);
+          buckets.set(key, list);
+        });
+        group.clear();
+        for (const [key, list] of buckets) {
+          const merged = mergeGeometries(list, false);
+          for (const g of list) g.dispose();
+          if (!merged) continue;
+          const mesh = new THREE.Mesh(merged, materialFor(key));
+          mesh.name = `meadow-props-${key}`;
+          group.add(mesh);
+          disposables.push(merged);
+        }
+        resolve();
+      },
+      undefined,
+      (err) => {
+        console.error('[meadow-props] failed to load props.glb:', err);
+        resolve();
+      }
+    );
+  });
+
+  return {
+    group,
+    ready,
+    dispose: () => {
+      for (const d of disposables) d.dispose();
+      materials.clear();
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -614,10 +863,25 @@ export function createProceduralTreeGeometry(lodLevel: 0 | 1 = 0): ProceduralTre
   canopyGeo.setIndex(new THREE.BufferAttribute(indices, 1));
   canopyGeo.computeBoundingSphere();
 
+  // Bake center height is fixed; the radius is measured from the real geometry so the
+  // impostor baker's orthographic frustum can never clip the outermost canopy cards.
+  // (A hardcoded 3.35 used to clip ~0.5% of LOD0 / ~1.4% of LOD1 vertices.)
+  const centerY = 3.15;
+  let maxDistFromCenter = 0;
+  for (const g of [trunkGeo, canopyGeo]) {
+    const p = g.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      const d = Math.hypot(p.getX(i), p.getY(i) - centerY, p.getZ(i));
+      if (d > maxDistFromCenter) maxDistFromCenter = d;
+    }
+  }
+  // +2% margin so the outermost cards also survive the atlas cell padding / half-texel inset.
+  const boundingRadius = maxDistFromCenter * 1.02;
+
   return {
     trunkGeo,
     canopyGeo,
-    boundingRadius: 3.35,
-    centerY: 3.15,
+    boundingRadius,
+    centerY,
   };
 }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createFogValley, VALLEY_COLORS } from '@shared/scenes/fog-valley';
+import { createFogValley, getValleyWhiteTexture, VALLEY_COLORS } from '@shared/scenes/fog-valley';
 import { createProceduralSkyBackdrop } from '@shared/scenes/fog-sky';
 import {
   computeLightDirection,
@@ -26,6 +26,7 @@ precision highp float;
 in vec3 position;
 in vec3 normal;
 in vec3 color;
+in vec2 uv;
 uniform mat4 modelMatrix;
 uniform mat4 viewMatrix;
 uniform mat4 projectionMatrix;
@@ -33,11 +34,13 @@ uniform float uUseVertexColor;
 out vec3 vWorldPos;
 out vec3 vWorldNormal;
 out vec3 vVertexColor;
+out vec2 vUv;
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
   vWorldPos = wp.xyz;
   vWorldNormal = normalize(mat3(modelMatrix) * normal);
   vVertexColor = mix(vec3(1.0), color, uUseVertexColor);
+  vUv = uv;
   gl_Position = projectionMatrix * viewMatrix * wp;
 }
 `;
@@ -47,10 +50,13 @@ precision highp float;
 in vec3 vWorldPos;
 in vec3 vWorldNormal;
 in vec3 vVertexColor;
+in vec2 vUv;
 uniform highp sampler2D uShadowMap;
 uniform mat4 uLightViewProj;
 uniform vec3 uLightDir;
 uniform vec3 uAlbedo;
+uniform sampler2D uMap;
+uniform float uUseMap;
 uniform vec3 uSunLightColor;
 uniform vec3 uSkyZenith;
 uniform vec3 uSkyHorizon;
@@ -72,7 +78,7 @@ void main() {
   float ndotl = max(dot(N, L), 0.0);
   float vis = sampleGroundShadow(vWorldPos, N, L);
 
-  vec3 albedo = uAlbedo * vVertexColor;
+  vec3 albedo = uAlbedo * vVertexColor * mix(vec3(1.0), texture(uMap, vUv).rgb, uUseMap);
   vec3 hemi = mix(uSkyZenith * 0.45, uSkyHorizon * 0.55, N.y * 0.5 + 0.5);
   vec3 litLinear = albedo * (hemi * 0.65 + uSunLightColor * ndotl * 1.15 * vis);
   fragColor = vec4(litLinear, 1.0);
@@ -168,6 +174,8 @@ export function createFroxelVolumetricFogRuntime(): TechniqueRuntime {
 
   const params: Record<string, number | boolean | string> = {
     gridPreset: 'auto',
+    upsampleMode: '1',
+    shadowPcf: true,
     fogDensity: 0.036,
     baseHeight: -0.8,
     heightFalloff: 0.24,
@@ -180,7 +188,7 @@ export function createFroxelVolumetricFogRuntime(): TechniqueRuntime {
 
   const sceneMaterials: THREE.RawShaderMaterial[] = [];
 
-  const valley = createFogValley(({ color, isTerrain }) => {
+  const valley = createFogValley(({ color, isTerrain, map }) => {
     const mat = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3,
       vertexShader: SCENE_OPAQUE_VERT,
@@ -191,6 +199,8 @@ export function createFroxelVolumetricFogRuntime(): TechniqueRuntime {
         uLightViewProj: { value: lightViewProj.clone() },
         uLightDir: { value: lightDir.clone() },
         uAlbedo: { value: color.clone() },
+        uMap: { value: map ?? getValleyWhiteTexture() },
+        uUseMap: { value: map ? 1.0 : 0.0 },
         uSunLightColor: { value: VALLEY_COLORS.sunLightColor.clone() },
         uSkyZenith: { value: VALLEY_COLORS.skyZenith.clone() },
         uSkyHorizon: { value: VALLEY_COLORS.skyHorizon.clone() },
@@ -204,7 +214,7 @@ export function createFroxelVolumetricFogRuntime(): TechniqueRuntime {
   const depthVert = stripGlslVersion(depthVertRaw);
   const depthFrag = stripGlslVersion(depthFragRaw);
   const depthClones: Array<{ mesh: THREE.Mesh; material: THREE.RawShaderMaterial; source: THREE.Mesh }> = [];
-  for (const c of valley.casters) {
+  const addDepthClone = (c: (typeof valley.casters)[number]) => {
     const dMat = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3,
       vertexShader: depthVert,
@@ -223,7 +233,7 @@ export function createFroxelVolumetricFogRuntime(): TechniqueRuntime {
     dMesh.frustumCulled = false;
     depthScene.add(dMesh);
     depthClones.push({ mesh: dMesh, material: dMat, source: c.mesh });
-  }
+  };  for (const c of valley.casters) addDepthClone(c);
 
   const quadGeo = new THREE.PlaneGeometry(2, 2);
   const fsVert = stripGlslVersion(fullscreenVertRaw);
@@ -254,6 +264,9 @@ export function createFroxelVolumetricFogRuntime(): TechniqueRuntime {
       uNoiseStrength: { value: 0.45 },
       uTime: { value: 0.0 },
       uHdrScale: { value: 1.0 },
+      uShadowWorldPerTexel: { value: 52.0 / 1024.0 },
+      uShadowUvPerTexel: { value: 1.0 / 1024.0 },
+      uShadowPcf: { value: 1 },
       uFogColor: { value: VALLEY_COLORS.fogColor.clone() },
       uSunScatterColor: { value: VALLEY_COLORS.sunScatterColor.clone() },
     },
@@ -296,6 +309,7 @@ export function createFroxelVolumetricFogRuntime(): TechniqueRuntime {
       uFogNear: { value: 0.8 },
       uFogFar: { value: 72.0 },
       uHdrScale: { value: 1.0 },
+      uUpsampleMode: { value: 1 },
     },
   });
   const applyQuad = new THREE.Mesh(quadGeo, applyMat);
@@ -319,6 +333,17 @@ export function createFroxelVolumetricFogRuntime(): TechniqueRuntime {
       ],
       defaultValue: 'auto',
     },
+    {
+      key: 'upsampleMode',
+      label: 'Apply 上采样方式',
+      type: 'select',
+      options: [
+        { label: '双三次 B 样条 (4 tap/片 · 消除体素方块)', value: '1' },
+        { label: '双线性 (1 tap/片 · 可见体素方块)', value: '0' },
+      ],
+      defaultValue: '1',
+    },
+    { key: 'shadowPcf', label: '注入阴影足迹 PCF (消除阶梯阴影边界)', type: 'boolean', defaultValue: true },
     { key: 'fogDensity', label: '体积雾密度', type: 'number', min: 0.008, max: 0.1, step: 0.003, defaultValue: 0.036 },
     { key: 'baseHeight', label: '雾层基准海拔 (m)', type: 'number', min: -4.0, max: 6.0, step: 0.25, defaultValue: -0.8 },
     { key: 'heightFalloff', label: '高度衰减斜率', type: 'number', min: 0.05, max: 0.6, step: 0.02, defaultValue: 0.24 },
@@ -345,6 +370,8 @@ export function createFroxelVolumetricFogRuntime(): TechniqueRuntime {
 
       computeLightDirection(constraints.lightAzimuthDeg, constraints.lightElevationDeg, lightDir);
       valley.updateAnimation(elapsed, constraints.animate);
+      // Pick up casters appended by the async props load so they cast volumetric shadows too.
+      for (let i = depthClones.length; i < valley.casters.length; i++) addDepthClone(valley.casters[i]);
 
       shadowCam.position.copy(frustumCenter).addScaledVector(lightDir, 52.0);
       shadowCam.up.set(0, 1, 0);
@@ -379,6 +406,11 @@ export function createFroxelVolumetricFogRuntime(): TechniqueRuntime {
       injectMat.uniforms.uAmbientScatter.value = Number(params.ambientScatter);
       injectMat.uniforms.uNoiseStrength.value = Number(params.noiseStrength);
       injectMat.uniforms.uTime.value = constraints.animate ? elapsed : 1.2;
+      // Shadow-map footprint of one froxel: world units per texel + UV per texel.
+      const shadowFrustumWidth = shadowCam.right - shadowCam.left;
+      injectMat.uniforms.uShadowWorldPerTexel.value = shadowFrustumWidth / Math.max(1, currentShadowSize);
+      injectMat.uniforms.uShadowUvPerTexel.value = 1.0 / Math.max(1, currentShadowSize);
+      injectMat.uniforms.uShadowPcf.value = params.shadowPcf ? 1 : 0;
 
       accumMat.uniforms.uGridDim.value.set(activeGrid.w, activeGrid.h, activeGrid.d);
       accumMat.uniforms.uAtlasGrid.value.set(activeGrid.cols, activeGrid.rows);
@@ -386,10 +418,12 @@ export function createFroxelVolumetricFogRuntime(): TechniqueRuntime {
       applyMat.uniforms.uGridDim.value.set(activeGrid.w, activeGrid.h, activeGrid.d);
       applyMat.uniforms.uAtlasGrid.value.set(activeGrid.cols, activeGrid.rows);
       applyMat.uniforms.uFogFar.value = fogFar;
+      applyMat.uniforms.uUpsampleMode.value = parseInt(String(params.upsampleMode), 10) === 1 ? 1 : 0;
     },
     prepareFrame: (renderer) => {
       renderer.setRenderTarget(shadowTarget);
-      renderer.setViewport(0, 0, currentShadowSize, currentShadowSize);
+      // NOTE: do NOT call renderer.setViewport() here — it is the *canvas* viewport API,
+      // multiplies by pixelRatio and would immediately resize the bound shadow RT.
       renderer.clear(true, true, false);
       renderer.render(depthScene, shadowCam);
       renderer.setRenderTarget(null);
@@ -472,7 +506,7 @@ export function createFroxelVolumetricFogRuntime(): TechniqueRuntime {
         activeRtCount: 4,
         estimatedRtBandwidthMb: Number((smBw + sceneBw + froxelBw).toFixed(2)),
         shadowMapRes: currentShadowSize,
-        note: `网格 ${activeGrid.w}×${activeGrid.h}×${activeGrid.d}；全屏每像素仅 O(1) 查表，切低档可观察柱边体素漏光`,
+        note: `网格 ${activeGrid.w}×${activeGrid.h}×${activeGrid.d}；全屏每像素仅 O(1) 查表${params.upsampleMode === '1' ? '（双三次 8 tap）' : '（双线性 2 tap）'}，切低档可观察柱边体素漏光`,
       };
     },
     dispose: () => {

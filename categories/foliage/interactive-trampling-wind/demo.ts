@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import {
   createMeadowGroundMesh,
+  createMeadowProps,
   createMeadowSkyBackdrop,
-  MEADOW_SIZE,
+  MEADOW_GRASS_HALF,
   sampleMeadowHeight,
 } from '@shared/scenes/foliage-meadow';
 import { buildInstancedBladeGeometry } from '../instanced-blade-grass/demo';
@@ -82,10 +83,13 @@ export function createInteractiveTramplingWindRuntime(): TechniqueRuntime {
   const sky = createMeadowSkyBackdrop();
   scene.add(sky.mesh);
 
-  const ground = createMeadowGroundMesh(96);
+  const ground = createMeadowGroundMesh(160);
   scene.add(ground.mesh);
 
   const lightDir = new THREE.Vector3(-0.59, 0.47, -0.66).normalize();
+  // Blender-authored hard-surface props (windmill / barn / well / fences / hay / boulders)
+  const props = createMeadowProps(lightDir);
+  scene.add(props.group);
 
   // Two visible kinetic rolling spheres carving trails through the grass sea
   const orbGeo = new THREE.SphereGeometry(1.0, 28, 22);
@@ -139,7 +143,7 @@ export function createInteractiveTramplingWindRuntime(): TechniqueRuntime {
     depthWrite: false,
     uniforms: {
       uPrevTrail: { value: null },
-      uWorldSize: { value: MEADOW_SIZE },
+      uWorldSize: { value: MEADOW_GRASS_HALF * 2 },
       uDecayParam: { value: 0.99 },
       uUseFloatTrail: { value: 1.0 },
       uColliderA: { value: new THREE.Vector4(0, 0, 1.35, 1) },
@@ -163,7 +167,7 @@ export function createInteractiveTramplingWindRuntime(): TechniqueRuntime {
       uLightDir: { value: lightDir.clone() },
       uCameraPos: { value: new THREE.Vector3() },
       uTime: { value: 0 },
-      uWorldSize: { value: MEADOW_SIZE },
+      uWorldSize: { value: MEADOW_GRASS_HALF * 2 },
       uWindStrength: { value: 0.65 },
       uUseFloatTrail: { value: 1.0 },
       uInteractMode: { value: 0 },
@@ -355,6 +359,7 @@ export function createInteractiveTramplingWindRuntime(): TechniqueRuntime {
       };
     },
     dispose: () => {
+      props.dispose();
       trailPrev?.dispose();
       trailCurr?.dispose();
       quadGeo.dispose();

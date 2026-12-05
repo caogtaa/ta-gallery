@@ -1,5 +1,11 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createProceduralSkyBackdrop, type ProceduralSkyBackdrop } from './fog-sky';
+import { applyBoxProjectionUv } from '@shared/harness/shader-utils';
+import terrainPropsGlbUrl from '../assets/terrain/props.glb?url';
+import terrainStoneTexUrl from '../assets/terrain/stone.jpg?url';
+import terrainWoodTexUrl from '../assets/terrain/wood.jpg?url';
 
 export const TERRAIN_SIZE = 64.0;
 export const TERRAIN_HALF_SIZE = TERRAIN_SIZE * 0.5;
@@ -504,4 +510,218 @@ export function createTerrainSkyBackdrop(): ProceduralSkyBackdrop {
   sky.material.uniforms.uHorizonColor.value.setRGB(0.62, 0.77, 0.90);
   sky.material.uniforms.uSunScatterColor.value.setRGB(1.0, 0.85, 0.58);
   return sky;
+}
+
+// ---------------------------------------------------------------------------
+// Forma-authored hard-surface props (watchtower / cabin / signpost / fences / boulders)
+// ---------------------------------------------------------------------------
+
+const PROP_VERT = `
+precision highp float;
+in vec3 position;
+in vec3 normal;
+in vec2 uv;
+uniform mat4 modelMatrix;
+uniform mat4 viewMatrix;
+uniform mat4 projectionMatrix;
+out vec3 vWorldPos;
+out vec3 vWorldNormal;
+out vec2 vUv;
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorldPos = wp.xyz;
+  vWorldNormal = normalize(mat3(modelMatrix) * normal);
+  vUv = uv;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}
+`;
+
+// Sun / hemisphere / tonemap chain copied from the terrain splat shaders so the props
+// sit in the scene without extra lights or post-processing.
+const PROP_FRAG = `
+precision highp float;
+in vec3 vWorldPos;
+in vec3 vWorldNormal;
+in vec2 vUv;
+uniform sampler2D uMap;
+uniform vec3 uLightDir;
+uniform vec3 cameraPosition;
+out vec4 fragColor;
+void main() {
+  vec3 N = normalize(vWorldNormal);
+  vec3 L = normalize(uLightDir);
+  vec3 albedoSrgb = texture(uMap, vUv).rgb;
+  vec3 albedoLin = pow(max(albedoSrgb, vec3(1e-4)), vec3(2.2));
+
+  float ndotl = max(dot(N, L), 0.0);
+  vec3 sunColor = vec3(2.05, 1.88, 1.58) * ndotl;
+  vec3 hemi = mix(vec3(0.11, 0.12, 0.14), vec3(0.32, 0.45, 0.68), N.y * 0.5 + 0.5);
+  vec3 lit = albedoLin * (sunColor + hemi);
+
+  vec3 mapped = lit / (lit + vec3(1.0));
+  fragColor = vec4(pow(clamp(mapped * 1.32, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+}
+`;
+
+const PROP_TEXTURE_URLS: Record<string, string> = {
+  stone: terrainStoneTexUrl,
+  wood: terrainWoodTexUrl,
+  rooftile: terrainStoneTexUrl,
+};
+/** World metres covered by one texture repeat, per material. */
+const PROP_UV_TILE: Record<string, number> = { stone: 2.0, wood: 1.5, rooftile: 2.0 };
+
+interface TerrainPropPlacement {
+  names: string[];
+  x: number;
+  z: number;
+  yaw: number;
+  scale?: number;
+  sink?: number;
+}
+
+function buildTerrainPropPlacements(): TerrainPropPlacement[] {
+  const list: TerrainPropPlacement[] = [
+    // Ruined watchtower (with its merlon instances) on the valley floor left of the road.
+    { names: ['tower', 'merlon*'], x: -9.0, z: -10.0, yaw: 0.3, sink: 0.3 },
+    { names: ['cabin', 'roof'], x: -4.6, z: -2.2, yaw: 0.55, sink: 0.12 },
+    { names: ['signpost'], x: 4.9, z: 6.0, yaw: -0.4, sink: 0.08 },
+    { names: ['milestone'], x: 1.4, z: 12.0, yaw: 0.0, sink: 0.06 },
+    { names: ['milestone'], x: -2.2, z: -6.5, yaw: 1.1, sink: 0.06 },
+    { names: ['boulder_a'], x: -8.2, z: 4.2, yaw: 0.3, sink: 0.25 },
+    { names: ['boulder_b'], x: 9.4, z: 8.6, yaw: 1.4, sink: 0.2 },
+    { names: ['boulder_a'], x: -13.2, z: -6.4, yaw: 2.2, scale: 1.35, sink: 0.3 },
+    { names: ['boulder_b'], x: 2.6, z: -14.0, yaw: 0.7, scale: 1.2, sink: 0.25 },
+    { names: ['boulder_a'], x: -6.0, z: 12.4, yaw: 1.9, scale: 0.9, sink: 0.2 },
+  ];
+  // Fence run along the left verge of the cobblestone road.
+  for (const z of [10.0, 7.0, 4.0]) {
+    list.push({ names: ['fence'], x: roadCenterX(z) - 2.5, z, yaw: Math.PI / 2, sink: 0.05 });
+  }
+  return list;
+}
+
+export interface TerrainPropsInstance {
+  group: THREE.Group;
+  ready: Promise<void>;
+  dispose: () => void;
+}
+
+/**
+ * Adds the Forma-authored props to the terrain scene. `lightDir` is shared by reference
+ * (callers keep mutating their own vector); the camera position comes from three.js'
+ * built-in `cameraPosition` uniform, so no per-frame update is needed.
+ */
+export function createTerrainProps(lightDir: THREE.Vector3): TerrainPropsInstance {
+  const group = new THREE.Group();
+  group.name = 'terrain-props';
+
+  const disposables: Array<{ dispose: () => void }> = [];
+  const materials = new Map<string, THREE.RawShaderMaterial>();
+  const texLoader = new THREE.TextureLoader();
+
+  const materialFor = (matName: string): THREE.RawShaderMaterial => {
+    const cached = materials.get(matName);
+    if (cached) return cached;
+    const tex = texLoader.load(PROP_TEXTURE_URLS[matName] ?? terrainStoneTexUrl);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    disposables.push(tex);
+    const mat = new THREE.RawShaderMaterial({
+      glslVersion: THREE.GLSL3,
+      vertexShader: PROP_VERT,
+      fragmentShader: PROP_FRAG,
+      uniforms: { uMap: { value: tex }, uLightDir: { value: lightDir } },
+    });
+    disposables.push(mat);
+    materials.set(matName, mat);
+    return mat;
+  };
+
+  const ready = new Promise<void>((resolve) => {
+    new GLTFLoader().load(
+      terrainPropsGlbUrl,
+      (gltf) => {
+        // Group every primitive under its owning glTF node name: multi-material parts are
+        // exported as several primitives (GLTFLoader wraps them in a Group), and Forma's
+        // `inst()` prototypes arrive as their own nodes (merlon_0..9).
+        const source = new Map<string, THREE.Mesh[]>();
+        gltf.scene.traverse((o) => {
+          const mesh = o as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          const owner =
+            (mesh.userData?.name as string | undefined) ??
+            (mesh.parent?.userData?.name as string | undefined) ??
+            mesh.name;
+          const list = source.get(owner) ?? [];
+          list.push(mesh);
+          source.set(owner, list);
+        });
+        const matchNames = (patterns: string[]): THREE.Mesh[] =>
+          patterns.flatMap((p) =>
+            p.endsWith('*')
+              ? [...source.entries()].filter(([k]) => k.startsWith(p.slice(0, -1))).flatMap(([, v]) => v)
+              : (source.get(p) ?? [])
+          );
+
+        for (const p of buildTerrainPropPlacements()) {
+          const holder = new THREE.Group();
+          holder.position.set(p.x, sampleTerrainHeight(p.x, p.z) - (p.sink ?? 0.1), p.z);
+          holder.rotation.y = p.yaw;
+          holder.scale.setScalar(p.scale ?? 1.0);
+          for (const src of matchNames(p.names)) {
+            const matName = Array.isArray(src.material) ? src.material[0]?.name : src.material?.name;
+            const key = matName ?? 'stone';
+            // Box-project in the prop's local space so the tiling texture follows the prop
+            // rotation instead of the world axes.
+            const local = applyBoxProjectionUv(src.geometry, PROP_UV_TILE[key] ?? 2.0);
+            const clone = new THREE.Mesh(local, materialFor(key));
+            clone.userData.matName = key;
+            holder.add(clone);
+          }
+          if (holder.children.length > 0) group.add(holder);
+        }
+
+        // Merge by material so the whole prop set costs 2-3 draw calls.
+        group.updateMatrixWorld(true);
+        const buckets = new Map<string, THREE.BufferGeometry[]>();
+        const temporaries: THREE.BufferGeometry[] = [];
+        group.traverse((o) => {
+          const mesh = o as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          const key = (mesh.userData.matName as string) ?? 'stone';
+          mesh.geometry.applyMatrix4(mesh.matrixWorld);
+          temporaries.push(mesh.geometry);
+          const list = buckets.get(key) ?? [];
+          list.push(mesh.geometry);
+          buckets.set(key, list);
+        });
+        group.clear();
+        for (const [key, list] of buckets) {
+          const merged = mergeGeometries(list, false);
+          if (!merged) continue;
+          const mesh = new THREE.Mesh(merged, materialFor(key));
+          mesh.name = `terrain-props-${key}`;
+          group.add(mesh);
+          disposables.push(merged);
+        }
+        for (const g of temporaries) g.dispose();
+        resolve();
+      },
+      undefined,
+      (err) => {
+        console.error('[terrain-props] failed to load props.glb:', err);
+        resolve();
+      }
+    );
+  });
+
+  return {
+    group,
+    ready,
+    dispose: () => {
+      for (const d of disposables) d.dispose();
+      materials.clear();
+    },
+  };
 }

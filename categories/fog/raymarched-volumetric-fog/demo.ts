@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createFogValley, VALLEY_COLORS } from '@shared/scenes/fog-valley';
+import { createFogValley, getValleyWhiteTexture, VALLEY_COLORS } from '@shared/scenes/fog-valley';
 import { createProceduralSkyBackdrop } from '@shared/scenes/fog-sky';
 import {
   computeLightDirection,
@@ -24,6 +24,7 @@ precision highp float;
 in vec3 position;
 in vec3 normal;
 in vec3 color;
+in vec2 uv;
 uniform mat4 modelMatrix;
 uniform mat4 viewMatrix;
 uniform mat4 projectionMatrix;
@@ -31,11 +32,13 @@ uniform float uUseVertexColor;
 out vec3 vWorldPos;
 out vec3 vWorldNormal;
 out vec3 vVertexColor;
+out vec2 vUv;
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
   vWorldPos = wp.xyz;
   vWorldNormal = normalize(mat3(modelMatrix) * normal);
   vVertexColor = mix(vec3(1.0), color, uUseVertexColor);
+  vUv = uv;
   gl_Position = projectionMatrix * viewMatrix * wp;
 }
 `;
@@ -45,10 +48,13 @@ precision highp float;
 in vec3 vWorldPos;
 in vec3 vWorldNormal;
 in vec3 vVertexColor;
+in vec2 vUv;
 uniform highp sampler2D uShadowMap;
 uniform mat4 uLightViewProj;
 uniform vec3 uLightDir;
 uniform vec3 uAlbedo;
+uniform sampler2D uMap;
+uniform float uUseMap;
 uniform vec3 uSunLightColor;
 uniform vec3 uSkyZenith;
 uniform vec3 uSkyHorizon;
@@ -70,7 +76,7 @@ void main() {
   float ndotl = max(dot(N, L), 0.0);
   float vis = sampleGroundShadow(vWorldPos, N, L);
 
-  vec3 albedo = uAlbedo * vVertexColor;
+  vec3 albedo = uAlbedo * vVertexColor * mix(vec3(1.0), texture(uMap, vUv).rgb, uUseMap);
   vec3 hemi = mix(uSkyZenith * 0.45, uSkyHorizon * 0.55, N.y * 0.5 + 0.5);
   vec3 litLinear = albedo * (hemi * 0.65 + uSunLightColor * ndotl * 1.15 * vis);
   fragColor = vec4(litLinear, 1.0);
@@ -152,7 +158,7 @@ export function createRaymarchedVolumetricFogRuntime(): TechniqueRuntime {
 
   const sceneMaterials: THREE.RawShaderMaterial[] = [];
 
-  const valley = createFogValley(({ color, isTerrain }) => {
+  const valley = createFogValley(({ color, isTerrain, map }) => {
     const mat = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3,
       vertexShader: SCENE_OPAQUE_VERT,
@@ -163,6 +169,8 @@ export function createRaymarchedVolumetricFogRuntime(): TechniqueRuntime {
         uLightViewProj: { value: lightViewProj.clone() },
         uLightDir: { value: lightDir.clone() },
         uAlbedo: { value: color.clone() },
+        uMap: { value: map ?? getValleyWhiteTexture() },
+        uUseMap: { value: map ? 1.0 : 0.0 },
         uSunLightColor: { value: VALLEY_COLORS.sunLightColor.clone() },
         uSkyZenith: { value: VALLEY_COLORS.skyZenith.clone() },
         uSkyHorizon: { value: VALLEY_COLORS.skyHorizon.clone() },
@@ -176,7 +184,7 @@ export function createRaymarchedVolumetricFogRuntime(): TechniqueRuntime {
   const depthVert = stripGlslVersion(depthVertRaw);
   const depthFrag = stripGlslVersion(depthFragRaw);
   const depthClones: Array<{ mesh: THREE.Mesh; material: THREE.RawShaderMaterial; source: THREE.Mesh }> = [];
-  for (const c of valley.casters) {
+  const addDepthClone = (c: (typeof valley.casters)[number]) => {
     const dMat = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3,
       vertexShader: depthVert,
@@ -195,7 +203,7 @@ export function createRaymarchedVolumetricFogRuntime(): TechniqueRuntime {
     dMesh.frustumCulled = false;
     depthScene.add(dMesh);
     depthClones.push({ mesh: dMesh, material: dMat, source: c.mesh });
-  }
+  };  for (const c of valley.casters) addDepthClone(c);
 
   const postGeo = new THREE.PlaneGeometry(2, 2);
   const postMat = new THREE.RawShaderMaterial({
@@ -273,6 +281,8 @@ export function createRaymarchedVolumetricFogRuntime(): TechniqueRuntime {
 
       computeLightDirection(constraints.lightAzimuthDeg, constraints.lightElevationDeg, lightDir);
       valley.updateAnimation(elapsed, constraints.animate);
+      // Pick up casters appended by the async props load so they cast volumetric shadows too.
+      for (let i = depthClones.length; i < valley.casters.length; i++) addDepthClone(valley.casters[i]);
 
       // Update valley shadow frustum
       shadowCam.position.copy(frustumCenter).addScaledVector(lightDir, 52.0);
@@ -310,7 +320,8 @@ export function createRaymarchedVolumetricFogRuntime(): TechniqueRuntime {
     },
     prepareFrame: (renderer) => {
       renderer.setRenderTarget(shadowTarget);
-      renderer.setViewport(0, 0, currentShadowSize, currentShadowSize);
+      // NOTE: do NOT call renderer.setViewport() here — it is the *canvas* viewport API,
+      // multiplies by pixelRatio and would immediately resize the bound shadow RT.
       renderer.clear(true, true, false);
       renderer.render(depthScene, shadowCam);
       renderer.setRenderTarget(null);

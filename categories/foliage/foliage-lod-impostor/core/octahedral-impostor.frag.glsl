@@ -20,11 +20,17 @@ uniform sampler2D uImpostorNormalAtlas; // RGB = tree-local normal*0.5+0.5, A = 
 uniform vec3 uLightDir;
 uniform vec3 uCameraPos;
 uniform float uGridFrames;   // 8.0 (8x8 = 64 views)
-uniform float uCellRes;      // 128.0 px per cell (for half-texel bleed clamp)
+uniform float uCellRes;      // 128.0 px per cell
+uniform float uCellPad;      // 8.0 px transparent padding per cell side (mip-safe)
 uniform float uDitherFade;   // 1.0 = Bayer 4x4 dither ON
 uniform float uDebugLodTint; // 1.0 = highlight 2-tri Impostors in vivid Magenta
 
 out vec4 fragColor;
+
+// Highest mip level the atlas may be sampled at. CELL_PAD = 8 texels keeps neighbouring
+// views isolated up to mip 3, so capping there prevents cross-cell bleeding while still
+// filtering away the aliasing of 3-6x minified distant trees.
+const float MAX_ATLAS_MIP = 3.0;
 
 float bayer4x4(vec2 p) {
   int x = int(mod(floor(p.x), 4.0));
@@ -47,9 +53,14 @@ vec2 dirToHemiOct(vec3 d) {
 }
 
 vec2 frameAtlasUv(vec2 frameIdx, vec2 cellUv) {
-  // Half-texel inset strictly prevents bleeding from neighboring octahedral cells!
-  float pad = 0.5 / max(uCellRes, 16.0);
-  vec2 safeCell = clamp(cellUv, vec2(pad), vec2(1.0 - pad));
+  // The quad UV spans the tree's bounding sphere, which the baker maps into the cell's
+  // *inner* region; the outer uCellPad texels are transparent padding that keeps bilinear
+  // filtering and mip levels up to log2(uCellPad) from bleeding neighbouring views in.
+  float padUv = uCellPad / max(uCellRes, 1.0);
+  vec2 inner = vec2(padUv) + cellUv * (1.0 - 2.0 * padUv);
+  // Half-texel guard on top of the padding.
+  float guard = 0.5 / max(uCellRes, 16.0);
+  vec2 safeCell = clamp(inner, vec2(padUv + guard), vec2(1.0 - padUv - guard));
   return (frameIdx + safeCell) / uGridFrames;
 }
 
@@ -87,9 +98,16 @@ void main() {
   vec2 uv2 = frameAtlasUv(f2, vCellUv);
   vec2 uv3 = frameAtlasUv(f3, vCellUv);
 
-  vec4 alb1 = texture(uImpostorAlbedoAtlas, uv1);
-  vec4 alb2 = texture(uImpostorAlbedoAtlas, uv2);
-  vec4 alb3 = texture(uImpostorAlbedoAtlas, uv3);
+  // Manual mip selection (capped) so distant trees are filtered instead of aliased,
+  // while the cap guarantees the per-cell padding still isolates neighbouring views.
+  float atlasRes = uGridFrames * uCellRes;
+  vec2 texDx = dFdx(uv1) * atlasRes;
+  vec2 texDy = dFdy(uv1) * atlasRes;
+  float atlasLod = clamp(0.5 * log2(max(max(dot(texDx, texDx), dot(texDy, texDy)), 1e-8)), 0.0, MAX_ATLAS_MIP);
+
+  vec4 alb1 = textureLod(uImpostorAlbedoAtlas, uv1, atlasLod);
+  vec4 alb2 = textureLod(uImpostorAlbedoAtlas, uv2, atlasLod);
+  vec4 alb3 = textureLod(uImpostorAlbedoAtlas, uv3, atlasLod);
 
   float alpha = alb1.a * w1 + alb2.a * w2 + alb3.a * w3;
   if (alpha < 0.42) {
@@ -100,9 +118,9 @@ void main() {
   float aSum = max(alb1.a * w1 + alb2.a * w2 + alb3.a * w3, 1e-4);
   vec3 albedoSrgb = (alb1.rgb * alb1.a * w1 + alb2.rgb * alb2.a * w2 + alb3.rgb * alb3.a * w3) / aSum;
 
-  vec4 nrm1 = texture(uImpostorNormalAtlas, uv1);
-  vec4 nrm2 = texture(uImpostorNormalAtlas, uv2);
-  vec4 nrm3 = texture(uImpostorNormalAtlas, uv3);
+  vec4 nrm1 = textureLod(uImpostorNormalAtlas, uv1, atlasLod);
+  vec4 nrm2 = textureLod(uImpostorNormalAtlas, uv2, atlasLod);
+  vec4 nrm3 = textureLod(uImpostorNormalAtlas, uv3, atlasLod);
 
   vec3 localN = normalize(
     (nrm1.rgb * 2.0 - 1.0) * (alb1.a * w1) +

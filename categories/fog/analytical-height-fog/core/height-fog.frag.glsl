@@ -26,6 +26,7 @@ precision highp float;
 in vec3 vWorldPos;
 in vec3 vWorldNormal;
 in vec3 vVertexColor;
+in vec2 vUv;
 
 uniform vec3 uCameraPos;
 uniform vec3 uLightDir;
@@ -39,6 +40,8 @@ uniform float uSunInscatter;
 
 // Shared fog-valley surface lighting uniforms
 uniform vec3 uAlbedo;
+uniform sampler2D uMap;
+uniform float uUseMap;
 uniform vec3 uSunLightColor;
 uniform vec3 uSkyZenith;
 uniform vec3 uSkyHorizon;
@@ -68,7 +71,7 @@ void main() {
     vec3 L = normalize(uLightDir);
     float ndotl = max(dot(N, L), 0.0);
 
-    vec3 albedo = uAlbedo * vVertexColor;
+    vec3 albedo = uAlbedo * vVertexColor * mix(vec3(1.0), texture(uMap, vUv).rgb, uUseMap);
     vec3 hemi = mix(uSkyZenith * 0.45, uSkyHorizon * 0.55, N.y * 0.5 + 0.5);
     vec3 litLinear = albedo * (hemi * 0.65 + uSunLightColor * ndotl * 1.15);
 

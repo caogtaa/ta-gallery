@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { applyBoxProjectionUv } from '@shared/harness/shader-utils';
+import valleyPropsGlbUrl from '../assets/valley/props.glb?url';
+import valleyStoneTexUrl from '../assets/valley/stone.jpg?url';
 
 export interface FogValleyMesh {
   name: string;
@@ -13,7 +17,19 @@ export interface FogValleyInstance {
   meshes: FogValleyMesh[];
   casters: FogValleyMesh[];
   updateAnimation: (elapsedSeconds: number, animate: boolean) => void;
+  /** Resolves once the Forma-authored props have been added to `meshes` / `casters`. */
+  propsReady: Promise<void>;
   dispose: () => void;
+}
+
+let sharedWhiteTex: THREE.DataTexture | null = null;
+/** 1x1 white texture so materials can keep a `uMap` sampler bound even without a map. */
+export function getValleyWhiteTexture(): THREE.DataTexture {
+  if (!sharedWhiteTex) {
+    sharedWhiteTex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+    sharedWhiteTex.needsUpdate = true;
+  }
+  return sharedWhiteTex;
 }
 
 export const VALLEY_COLORS = {
@@ -108,13 +124,19 @@ function createValleyTerrainGeometry(): THREE.BufferGeometry {
  *   -> Exposes near/mid/far depth layering, voxel light-leaking, and dynamic volumetric occlusion.
  */
 export function createFogValley(
-  createMaterial: (info: { color: THREE.Color; isTerrain: boolean; name: string }) => THREE.Material
+  createMaterial: (info: {
+    color: THREE.Color;
+    isTerrain: boolean;
+    name: string;
+    map?: THREE.Texture | null;
+  }) => THREE.Material
 ): FogValleyInstance {
   const root = new THREE.Group();
   root.name = 'fog-valley';
 
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
+  const textures: THREE.Texture[] = [];
   const meshes: FogValleyMesh[] = [];
   const casters: FogValleyMesh[] = [];
 
@@ -132,11 +154,12 @@ export function createFogValley(
       rotation?: [number, number, number];
       castsShadow?: boolean;
       isTerrain?: boolean;
+      map?: THREE.Texture | null;
     } = {}
   ): THREE.Mesh => {
     const isTerrain = opts.isTerrain ?? false;
     const castsShadow = opts.castsShadow ?? true;
-    const mat = createMaterial({ color, isTerrain, name });
+    const mat = createMaterial({ color, isTerrain, name, map: opts.map ?? null });
     materials.push(mat);
 
     const mesh = new THREE.Mesh(geometry, mat);
@@ -252,9 +275,75 @@ export function createFogValley(
 
   updateAnimation(1.2, false);
 
+  // -------------------------------------------------------------------------
+  // 7. Forma-authored hard-surface props (loaded async, appended to meshes/casters)
+  // -------------------------------------------------------------------------
+  const PROP_PLACEMENTS: Array<{ name: string; x: number; z: number; yaw: number; sink: number; color: string }> = [
+    { name: 'viaduct', x: 0.0, z: -30.0, yaw: 0.0, sink: 0.35, color: '#8f9bab' },
+    { name: 'ruin', x: -10.5, z: -14.0, yaw: 0.42, sink: 0.25, color: '#8f9bab' },
+    { name: 'bridge', x: 0.5, z: -3.5, yaw: 0.1, sink: 0.3, color: '#8f9bab' },
+    { name: 'column', x: -7.5, z: -6.5, yaw: 0.8, sink: 0.2, color: '#969cab' },
+    { name: 'column', x: -6.5, z: -11.0, yaw: 2.1, sink: 0.2, color: '#969cab' },
+    { name: 'column', x: 7.2, z: -9.0, yaw: 4.0, sink: 0.2, color: '#969cab' },
+    { name: 'shrine', x: 10.6, z: -18.5, yaw: -0.5, sink: 0.3, color: '#8f9bab' },
+  ];
+
+  const propsReady = new Promise<void>((resolve) => {
+    const gltfLoader = new GLTFLoader();
+    const texLoader = new THREE.TextureLoader();
+    gltfLoader.load(
+      valleyPropsGlbUrl,
+      (gltf) => {
+        // Group every primitive under its owning glTF node name (multi-material parts are
+        // exported as several primitives and wrapped in a Group by GLTFLoader).
+        const source = new Map<string, THREE.Mesh[]>();
+        gltf.scene.traverse((o) => {
+          const mesh = o as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          const owner =
+            (mesh.userData?.name as string | undefined) ??
+            (mesh.parent?.userData?.name as string | undefined) ??
+            mesh.name;
+          const list = source.get(owner) ?? [];
+          list.push(mesh);
+          source.set(owner, list);
+        });
+        const stoneTex = texLoader.load(valleyStoneTexUrl);
+        stoneTex.wrapS = THREE.RepeatWrapping;
+        stoneTex.wrapT = THREE.RepeatWrapping;
+        textures.push(stoneTex);
+
+        for (const p of PROP_PLACEMENTS) {
+          const parts = source.get(p.name);
+          if (!parts) continue;
+          const y = evaluateValleyHeight(p.x, p.z) - p.sink;
+          for (let i = 0; i < parts.length; i++) {
+            // World-scale box projection so the tiling masonry texture keeps a constant
+            // texel density (the exported glb carries no UVs).
+            const geo = registerGeo(applyBoxProjectionUv(parts[i].geometry, 2.4));
+            addMesh(`prop-${p.name}-${i}-${p.x.toFixed(0)},${p.z.toFixed(0)}`, geo, new THREE.Color(p.color), {
+              position: [p.x, y, p.z],
+              rotation: [0, p.yaw, 0],
+              castsShadow: true,
+              isTerrain: false,
+              map: stoneTex,
+            });
+          }
+        }
+        resolve();
+      },
+      undefined,
+      (err) => {
+        console.error('[fog-valley] failed to load props.glb:', err);
+        resolve();
+      }
+    );
+  });
+
   const dispose = () => {
     for (const g of geometries) g.dispose();
     for (const m of materials) m.dispose();
+    for (const t of textures) t.dispose();
   };
 
   return {
@@ -262,6 +351,7 @@ export function createFogValley(
     meshes,
     casters,
     updateAnimation,
+    propsReady,
     dispose,
   };
 }
