@@ -1,0 +1,101 @@
+{
+  "category": {
+    "title": "Water & Fluid Simulation",
+    "description": "From mobile zero-RT dual-normal and flow-map water, through depth-buffer Beer-Lambert absorption, refraction, and underwater caustics, Gerstner physical waves with oblique planar mirror reflection, to GPU real-time 2D shallow-water PDE ripples, Eulerian Navier-Stokes vortices, and flagship compute FFT oceans with SPH particle fluids."
+  },
+  "techniques": {
+    "water/mobile-fresnel-water": {
+      "summary": "An extremely light single-pass forward water with zero offscreen render targets and no CopyColor/CopyDepth screen grabs: dual counter-scrolling normals (or a Valve dual-phase flow map), Schlick Fresnel, a procedural sky approximation for reflection, and GGX sun glints. This is the baseline water for low- and mid-end mobile.",
+      "mobileTier": "The preferred baseline for low- and mid-end Android GLES 2.0-3.0 mobile, MOBA rivers, and the low-quality tier of open worlds: zero extra passes, zero CopyColor/CopyDepth bandwidth, and one water draw call delivers smooth dynamic ripples, Fresnel sky reflection, and glinting highlights.",
+      "tbdrNotes": "Extremely TBDR-friendly: it skips the full-screen color/depth resolve entirely and draws once in the transparent queue (only three texture samples per pixel).",
+      "textureTaps": "3 (2 normal maps + 1 foam noise).",
+      "memoryNotes": "Only two 256-squared seamless compressed textures (about 60 KB at ASTC 6x6), with zero runtime render-target VRAM.",
+      "gains": "Zero offscreen passes and zero TBDR screen-grab bandwidth. Works from GLES 2.0 to every platform. One toggle switches to a dual-phase flow map so water flows naturally around rocks. Very low register and ALU cost.",
+      "sacrifices": "No true underwater refraction distortion or projected caustics. No automatic edge foam around pillars or characters dynamically inserted into the water (only baked vertex colors or approximate shore depth). Reflection reads only the skybox or probe, with no real scene reflection.",
+      "bestFor": "Low-end compatibility tiers, MOBA/MMO rivers and ponds, large distant water surfaces, and lightweight pipelines that forbid CopyDepth/CopyColor.",
+      "avoidWhen": "The hero needs clear refraction into underwater ruins or schools of fish (upgrade to depth-refraction water), or the scene needs mirror-realistic reflections (upgrade to Gerstner planar reflection)."
+    },
+    "water/depth-refraction-caustics": {
+      "summary": "Reads the opaque scene color and hardware depth to compute water column depth exactly, enabling Beer-Lambert per-channel RGB absorption, screen-space refraction with a foreground leak guard, world-space projected underwater sun caustics, and contact foam that automatically hugs shores and dynamic pillars.",
+      "mobileTier": "The main water solution for open-world and stylized mobile (mid/high settings in Genshin, Tears of the Kingdom, Wuthering Waves). Reusing the engine's existing opaque depth texture and CopyColor gives clear shallow gradients, refraction, caustics, and dynamic edge foam in one step, with no double scene render.",
+      "tbdrNotes": "Needs one full-screen opaque color plus depth grab (enable Opaque Texture and Depth Texture in URP; on mobile, setting Opaque Downsampling to 2x bilinear cuts refraction texture bandwidth by 75%).",
+      "textureTaps": "12 (2 normals + 2 depth leak checks + 1 refraction color + 6 dual-layer chromatic caustics + 1 foam).",
+      "memoryNotes": "If the scene pipeline already enables CopyDepth and CopyColor (SSAO, heat distortion, soft particles), the water reuses them with zero extra render targets.",
+      "gains": "Red-to-green-to-blue physical spectral absorption gives an instant clear, jelly-like look. Automatic white foam hugs shorelines, underwater steps, and any runtime object entering the water. The foreground leak guard eliminates dirty halos around pillars. World-space caustics land accurately on any slope or ruin.",
+      "sacrifices": "Adds full-screen CopyColor/CopyDepth bandwidth. Screen-space refraction cannot recover underwater pixels fully hidden by foreground objects. Reconstructing world position from depth and the water-depth delta easily flips sign on Unity reversed-Z platforms.",
+      "bestFor": "Clear coves, streams, temple pools, and any 3D mobile, PC, or console project that needs underwater visibility and automatic shoreline foam.",
+      "avoidWhen": "Ultra-low-end GLES 2.0 devices or low-power pipelines that forbid screen-grab resolves (degrade to the mobile zero-RT dual-normal water)."
+    },
+    "water/gerstner-planar-ocean": {
+      "summary": "Stacks six directional Gerstner trochoidal waves in the vertex stage with analytically derived normals and crest-fold foam, adds backlit crest subsurface scattering (SSS), and renders a half-resolution real-time planar reflection with an oblique near-plane clipped mirror camera.",
+      "mobileTier": "The benchmark solution for open sea and realistic lakes on high-end mobile and PC/console. The six-wave Gerstner vertex displacement itself is very light on mobile (< 0.3 ms); the real cost is the planar reflection camera, which nearly doubles scene draw calls. For mobile, drop the reflection target to 1/2-1/4 resolution and cull small objects and the shadow layer.",
+      "tbdrNotes": "Adds two offscreen passes: a half-resolution planar reflection target and a depth prepass. On mobile, restrict the reflection layer to skybox + terrain + main buildings and disable reflection-camera MSAA and shadows to hold bandwidth at 4-6 MB per frame.",
+      "textureTaps": "5 (1 planar reflection + 1 depth + 2 micro-normals + 1 foam).",
+      "memoryNotes": "The half-resolution reflection target plus depth map takes about 5 MB of VRAM at 1080p; the main bottleneck is the reflection camera's extra geometry submission (draw calls x2).",
+      "gains": "Real 3D peaked-trough ocean wave silhouettes (supports CPU-synchronized buoyancy). Accurate real-time reflections of stone arches and lighthouses with no screen-space occlusion gaps. Backlit jade-green crest SSS and crest-fold foam look highly cinematic.",
+      "sacrifices": "The planar reflection camera nearly doubles geometry drawing (mobile needs strict layer culling and lower resolution). Oblique near-plane clipping suits flat water only; edges can stretch slightly on large swells. Beyond 8-12 wave groups, vertex ALU and visible periodicity appear (upgrade to an FFT ocean).",
+      "bestFor": "Nearshore and open sea, realistic mirror lakes, classical courtyard reflecting pools, and boat scenes that need synchronized buoyancy.",
+      "avoidWhen": "Low-end mobile with huge crowds of dynamic minions and complex interiors on screen (use reflection probes, SSR, or the mobile dual-normal water instead)."
+    },
+    "water/shallow-water-ripples": {
+      "summary": "Solves the 2D wave equation in real time on a 256x256 RGBA16F ping-pong offscreen target (d2h/dt2 = c2 laplacian h), with built-in Neumann zero-flux boundary conditions at pillars and shorelines. Floating-ball wakes and raindrop ripples physically reflect off walls, diffract around corners, and interfere at crests.",
+      "mobileTier": "An extremely high-value interactive water ripple solution for action and open-world mobile (Genshin wading ripples, God of War and Ghost of Tsushima shallows). A single 256-squared RGBA16F full-screen pass (about 0.12-0.25 ms, 1 MB for both buffers) supports dozens of characters, boats, arrows, and raindrops with true physical wave interference.",
+      "tbdrNotes": "At 256x256 the double buffer reads and writes under 1.0 MB per frame. Large worlds must use a hero-centred whole-texel-snapped sliding window plus an edge sponge layer; never stretch one 256-squared grid across a kilometre-scale map.",
+      "textureTaps": "7 (5 height-field differential normal/focus + 1 micro-normal + 1 foam).",
+      "memoryNotes": "Double-buffered 256x256 RGBA16F takes 1.0 MB (R = current height h_t, G = previous height h_{t-1}, B = obstacle mask, A = persistent wake foam). Never downgrade to RGBA8: 8-bit quantization swallows small ripples and produces high-frequency grid noise.",
+      "gains": "True physical wave propagation, interference summation, reflection off pillars (Neumann boundaries), and diffraction around them. Any number of wave sources with zero CPU pathing cost. Crest focusing (-laplacian) directly generates natural ripple caustics.",
+      "sacrifices": "Strictly a 2.5D height field (no breaking waves or 3D spray). Depends on a fixed sub-step and the CFL stability condition c2 < 0.5, and must use half-float RGBA16F. Very large worlds need sliding-window translation.",
+      "bestFor": "Characters wading and stepping on waves, speedboat or float wakes, rain on water, boss shockwaves, and genuinely interactive courtyard pools.",
+      "avoidWhen": "You need to pour liquid in 3D or break waves with spray (use SPH/FLIP particle fluids), or distant oceans with no object interaction."
+    },
+    "water/eulerian-navier-stokes": {
+      "summary": "Runs a complete Jos Stam incompressible 2D Navier-Stokes Euler solver on a 192x192 RGBA16F grid (semi-Lagrangian advection + vorticity confinement + divergence/curl + Jacobi pressure Poisson iterations + Helmholtz-Hodge projection), producing Karman vortex streets around pillars and two-tone fluid swirls.",
+      "mobileTier": "A visually stunning true vortex fluid simulation, but each frame needs 12-30 ping-pong passes, dominated by Jacobi pressure iterations. Never run it full-screen at high resolution on low- and mid-end phones. In production it is usually restricted to a 96-squared-128-squared local magic pool or VFX region, stepped at 30 Hz, or baked offline into a flow map for mobile water sampling.",
+      "tbdrNotes": "A classic multi-pass bandwidth killer. Even a single 192x192 RGBA16F is only 288 KB, but 16 Jacobi iterations plus advection, divergence, and projection means about 19 offscreen render-target switches and tile resolves (roughly 11 MB per frame). On mobile TBDR, strictly cap resolution at 128-squared and iterations at 10-12.",
+      "textureTaps": "8 (fragment display pass: 1 velocity dye + 1 curl + 4 pressure normals + 2 dual-phase micro-normals).",
+      "memoryNotes": "Five 192x192 RGBA16F textures total only 1.4 MB of VRAM. The real cost is not VRAM but the roughly 19 FBO switches and Jacobi iteration bandwidth per frame.",
+      "gains": "True incompressible fluid dynamics (div u = 0): liquid splits around pillars and sheds a Karman vortex street, floating balls drag realistic curling vortices, and it can drive water normal advection and foam dye mixing in real time.",
+      "sacrifices": "The Jacobi pressure Poisson solver needs many serial ping-pong passes (12-28 per frame), so render-pass switching and bandwidth far exceed the shallow-water PDE. Semi-Lagrangian advection has numerical dissipation that needs vorticity confinement to compensate. A pure 2D grid cannot show 3D breaking spray.",
+      "bestFor": "Local interactive pools, stylized ink or magic liquid effects, offline baking of high-quality flow-map assets, and real-time 2D fluid presentation on PC and console.",
+      "avoidWhen": "Full-screen large-scale open-world mobile water (bake flow maps offline for mobile water, or use the one-pass shallow-water PDE for real-time interaction)."
+    },
+    "water/fft-ocean-sph-fluid": {
+      "summary": "The flagship architecture for next-gen naval combat and 3D splashing liquids: compute shaders evaluate a three-cascade JONSWAP/Phillips ocean spectrum with a Stockham radix-2 IFFT for a tile-free open ocean and Jacobian breaking-wave foam, plus 3D particle fluids (SPH/PBD with narrow-band bilateral depth screen-space surface reconstruction).",
+      "mobileTier": "High-end mobile (Vulkan/Metal compute) already runs two to three cascaded 128-squared-256-squared FFT oceans stably (about 0.4-0.8 ms). But 3D hundred-thousand-particle SPH/FLIP fluids remain PC/console flagship or specific demo-level territory; mobile should degrade to Gerstner waves plus the 256-squared shallow-water PDE.",
+      "tbdrNotes": "The Stockham IFFT can complete full-row and full-column butterfly passes inside a single compute dispatch using groupshared LDS on-chip memory, entirely eliminating traditional graphics-pipeline ping-pong FBO switches and main-memory bandwidth.",
+      "textureTaps": "6 (three-cascade displacement/normal sampling + refraction/reflection).",
+      "memoryNotes": "Three cascaded 256-squared RGBA16F displacement and normal atlases take about 3 MB of VRAM. With LDS shared-memory IFFT, bandwidth is far below a same-resolution multi-pass Eulerian fluid.",
+      "gains": "Summing tens of thousands of physical ocean wave spectra eliminates the visible periodicity of Gerstner waves. It analytically resolves slope and Jacobian breaking foam. 3D SPH/FLIP enables pouring water, splashing spray, and two-way rigid-body coupling.",
+      "sacrifices": "Depends heavily on compute shaders, RWTexture2D, and groupshared LDS (WebGL2 cannot run it directly; WebGPU or a native engine is required). The FFT spectral ocean needs AsyncGPUReadback or downsampled CPU sampling to synchronize boat buoyancy.",
+      "bestFor": "PC and console sailing and open ocean (Sea of Thieves, Assassin's Creed, Horizon), Unity HDRP Water, and UE5 Water + Niagara Fluids.",
+      "avoidWhen": "WebGL2 or GLES 3.0 projects, or small and mid-size water bodies (fall back to Gerstner planar-reflection waves or depth-refraction water).",
+      "previewNote": "A true Stockham LDS IFFT ocean spectrum solver and hundred-thousand-particle SPH/FLIP 3D fluids depend on compute shaders and groupshared memory (WebGL2 has no compute support). You can inspect the complete Unity compute shader reference below (JONSWAP spectrum evolution and Jacobian breaking-wave synthesis), or switch back to the live Gerstner waves or Eulerian fluid.",
+      "externalRepos": [
+        {
+          "title": "Unity HDRP Water System & BoatAttack (URP)",
+          "engine": "Unity",
+          "url": "https://docs.unity3d.com/Packages/com.unity.render-pipelines.high-definition@17.0/manual/WaterSystem.html",
+          "notes": "Unity's official three-cascade FFT ocean spectrum, wave foam, and underwater volumetric fog implementation; BoatAttack is the open-source URP production benchmark."
+        },
+        {
+          "title": "gasgiant / FFT-Ocean (Unity Compute JONSWAP + 3-Cascade IFFT)",
+          "engine": "Unity / Compute",
+          "url": "https://github.com/gasgiant/FFT-Ocean",
+          "notes": "A widely praised open-source Unity compute shader JONSWAP spectrum plus three-cascade tile-free FFT ocean reference project."
+        },
+        {
+          "title": "UE5 Water Plugin & Niagara Fluids (FLIP / Shallow Water)",
+          "engine": "Unreal Engine 5",
+          "url": "https://dev.epicgames.com/documentation/en-us/unreal-engine/water-system-in-unreal-engine",
+          "notes": "Unreal 5's built-in river, sea, and lake water plus the compute-shader-based Niagara 2D/3D FLIP particle fluid framework."
+        },
+        {
+          "title": "Jerry Tessendorf — Simulating Ocean Water & Screen-Space Fluid Rendering (NVIDIA)",
+          "engine": "Cross-Engine / Paper",
+          "url": "https://people.computing.clemson.edu/~jtessen/reports/papers_files/coursenotes2004.pdf",
+          "notes": "The foundational paper for modern game FFT spectral oceans, paired with NVIDIA's narrow-range filter screen-space particle surface reconstruction."
+        }
+      ]
+    }
+  }
+}

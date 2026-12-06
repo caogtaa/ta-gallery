@@ -9,13 +9,16 @@ import type {
   CoreShaderFile,
   TechniqueMeta,
 } from '../shared/types/technique.ts';
+import type { EnglishCatalog, EnglishCategorySourceFile } from '../shared/types/i18n.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const CATEGORIES_DIR = path.join(ROOT, 'categories');
 const PORTING_DIR = path.join(ROOT, 'porting-guides');
+const I18N_DIR = path.join(ROOT, 'content', 'i18n', 'en');
 const AGENT_INDEX_PATH = path.join(ROOT, 'agent', 'index.json');
 const WEB_CATALOG_PATH = path.join(ROOT, 'web', 'src', 'generated', 'catalog.json');
+const WEB_I18N_PATH = path.join(ROOT, 'web', 'src', 'generated', 'i18n.json');
 
 function detectShaderLanguage(filename: string): CoreShaderFile['language'] {
   const lower = filename.toLowerCase();
@@ -43,6 +46,28 @@ function readPortingGuides() {
         path: `porting-guides/${filename}`,
       };
     });
+}
+
+function readEnglishCatalog(): EnglishCatalog {
+  const categories: EnglishCatalog['categories'] = {};
+  const techniques: EnglishCatalog['techniques'] = {};
+
+  if (fs.existsSync(I18N_DIR)) {
+    const files = fs
+      .readdirSync(I18N_DIR)
+      .filter((f) => f.endsWith('.json'))
+      .sort();
+    for (const filename of files) {
+      const categoryId = filename.replace(/\.json$/, '');
+      const source = JSON.parse(
+        fs.readFileSync(path.join(I18N_DIR, filename), 'utf8')
+      ) as EnglishCategorySourceFile;
+      if (source.category) categories[categoryId] = source.category;
+      Object.assign(techniques, source.techniques ?? {});
+    }
+  }
+
+  return { generated_at: new Date().toISOString(), categories, techniques };
 }
 
 function main() {
@@ -124,6 +149,11 @@ function main() {
   };
   fs.mkdirSync(path.dirname(WEB_CATALOG_PATH), { recursive: true });
   fs.writeFileSync(WEB_CATALOG_PATH, JSON.stringify(webCatalog, null, 2), 'utf8');
+
+  // 1b. English editorial content bundle (UI copy lives in web/src/i18n)
+  const englishCatalog = readEnglishCatalog();
+  fs.mkdirSync(path.dirname(WEB_I18N_PATH), { recursive: true });
+  fs.writeFileSync(WEB_I18N_PATH, JSON.stringify(englishCatalog, null, 2), 'utf8');
 
   // 2. Ultra-compact routing index for AI Agents (minimizes token usage)
   const agentIndex = {

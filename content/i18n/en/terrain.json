@@ -1,0 +1,95 @@
+{
+  "category": {
+    "title": "Terrain Rendering & Landscape LOD",
+    "description": "The six core techniques of open-world and large-scene terrain rendering: the classic 4-channel linear splatmap baseline, height-blended seam sharpening, triplanar/biplanar cliff stretch removal, Hex/Simplex stochastic anti-tiling, GPU geometry-clipmap continuous LOD (Clipmap / CDLOD), and next-gen runtime virtual texturing with GPU-driven tessellation (RVT & Tessellation)."
+  },
+  "techniques": {
+    "terrain/linear-splatmap": {
+      "summary": "The industry's most classic setup: one RGBA control map plus four world-space XZ planar tiled materials blended linearly (the GLES 2.0 baseline). It establishes a clear reference and exposes the three classic terrain pain points: muddy transitions, stretched cliffs, and distant tiling grids.",
+      "mobileTier": "The fallback baseline for four-layer terrain on ultra-low-end mobile, top-down MOBA/SLG, or budget-constrained projects. If a single terrain block has at most four layers and no large vertical cliffs, it ships cheaply in one pass. Note that going beyond four layers triggers Unity Terrain AddPass re-drawing the whole block, doubling overdraw.",
+      "tbdrNotes": "One pass with a fixed 9 texture samples (1 control + 4 albedo + 4 normal). Running all four layers with no dynamic branch is already high bandwidth on mobile. Low- and mid-end devices should skip layers with weight below 0.01 or reduce distant sampling via a Texture2DArray or a prebaked far-field base map.",
+      "textureTaps": "9 (1 splat control + 4 albedo + 4 normal).",
+      "memoryNotes": "Four 1K ASTC/ETC2 layer textures take about 8-12 MB of VRAM. No extra full-screen offscreen target; one pass writes forward directly.",
+      "gains": "Zero extra passes, zero offscreen render targets, full GLES 2.0 compatibility, the most direct pipeline, and it supports painting the control map with arbitrary art brushes.",
+      "sacrifices": "All three classic terrain defects appear: (1) transitions look like semi-transparent mud, with grass half-covering rock; (2) steep 70-degree-plus rock faces stretch into long vertical streaks because of pure planar XZ UVs; (3) mid and far grass and rock show a mechanical repeating tile grid.",
+      "bestFor": "Flat terrain on low-end mobile, distant top-down views, and a strict reference baseline for other terrain enhancements.",
+      "avoidWhen": "Mid-to-high-end 3D projects with near-field gravel-road or snow seams, tall steep canyon cliffs, or wide open-world vistas."
+    },
+    "terrain/height-blend-terrain": {
+      "summary": "Packs a height map into each layer's albedo alpha channel (zero extra samplers) and resolves seam ownership by competing weight plus local height. This removes the semi-transparent mud of linear blending, so grass naturally creeps into cobblestone gaps and snow settles into rock crevices.",
+      "mobileTier": "The value king for every modern 3D mobile and PC realistic or stylized terrain. Just pack a single-channel height map into albedo alpha (zero extra texture samples) and add fewer than 15 scalar ALU instructions for a qualitative jump in quality.",
+      "tbdrNotes": "Texture sample count is identical to the classic linear splatmap (zero bandwidth increase). On mobile, add a zero-weight leak guard, smoothstep(0, 0.12, w), so a tall rock layer with w = 0 does not poke through pure grass.",
+      "textureTaps": "9 (identical to the linear splatmap: height packed in albedo alpha).",
+      "memoryNotes": "Zero extra texture or render-target VRAM. Only the art export pipeline must be standardized so each layer's height map is packed into albedo alpha (or MaskMap.b).",
+      "gains": "Purges the semi-transparent muddy transition band at zero extra texture samples and zero bandwidth. Grass in cobblestone gaps and snow in rock crevices gain strong physical layering. Add a low-frequency macro color perturbation to slightly break up monotony.",
+      "sacrifices": "Still uses planar XZ UVs, so 75-degree-plus vertical cliffs keep their vertical streaks. When blend depth is very small (say 0.02), low-resolution textures can show slight distant shimmer, so widen blendDepth with distance.",
+      "bestFor": "The standard ground blending solution for nearly all mobile and PC 3D projects (built into Unity HDRP, URP custom terrain, and Unreal HeightLerp).",
+      "avoidWhen": "Ancient low-end packages where even the alpha channel is fully occupied and 4-bit compression is the hard limit; fall back to linear blending there."
+    },
+    "terrain/triplanar-cliff-terrain": {
+      "summary": "Eliminates the vertical streak distortion of planar XZ UVs on 70-degree-plus steep canyons and vertical rock walls. Ships three modes side by side: slope-adaptive blending (mobile recommended), full three-axis triplanar, and IQ two-axis biplanar with textureGrad, all using a sign-correct whiteout normal blend.",
+      "mobileTier": "Never run full-screen three-axis triplanar across all four layers on mobile; the sample count instantly triples and bandwidth explodes. The correct approach is this entry's default mode 0 (slope-adaptive blending: flat ground samples only the XZ plane, and only steep rock layers enable lateral triplanar) or mode 2 (biplanar, 33% fewer samples).",
+      "tbdrNotes": "Flat areas cover 65-75% of the screen, so branching on geomN.y > uCliffThreshold to skip lateral X/Z samples preserves bandwidth for most pixels. Compute dFdx/dFdy before the dynamic branch and sample with textureGrad to avoid mipmap bright seams at branch edges.",
+      "textureTaps": "9 (flat areas) / 13 (slope-adaptive cliffs) / 17 (biplanar) / 25 (full triplanar).",
+      "memoryNotes": "Zero extra render-target VRAM. The core cost lives entirely in the multi-axis texture sample multiplier on steep rock pixels (1x vs 2x vs 3x).",
+      "gains": "Completely fixes the texture streaking on 70-90 degree vertical canyon walls, quarries, and cave mouths, revealing clear horizontal sedimentary strata and volumetric relief lighting. Slope-adaptive blending and biplanar sharply reduce the full-screen extra sampling cost.",
+      "sacrifices": "Steep-slope pixels sample textures two to three times more. At 45-degree three-axis seams, a low uTriplanarSharpness ghosts slightly and a high value produces hard seams. A whiteout normal that ignores the negative-axis orientation sign flips normals on backlit cliffs.",
+      "bestFor": "Mountain canyons, volcanic rock walls, cliff walkways, volumetric islands, and any mid-to-high-end 3D terrain with 60-degree-plus slopes.",
+      "avoidWhen": "Entirely gentle plains or ultra-low-end GLES 2.0 projects (flat terrain needs no lateral projection; height-blend terrain is enough)."
+    },
+    "terrain/stochastic-antitiling": {
+      "summary": "Partitions the world plane into equilateral triangle or hexagon lattices, hashing a random UV offset and rotation per vertex, with explicit textureGrad analytic derivatives and high-contrast barycentric weighting. This eliminates the mechanical tile-grid repetition of wide grass and rock fields.",
+      "mobileTier": "Full 3-tap hex/simplex stochastic anti-tiling triples single-layer sampling, so never enable it blindly across all four layers on low- and mid-end mobile. Mobile recommendations: (1) enable 3-tap stochastic only on the dominant ground layer (grass, sand), or (2) switch to this entry's built-in mode 1 (dual-scale near/far cross-blend, only 2x sampling and GLES 2.0 compatible).",
+      "tbdrNotes": "The biggest pitfall of 3-tap stochastic sampling is forgetting to pass the rotated dFdx/dFdy explicitly; a plain texture() call produces 1 px sharp/blurry mipmap cracks at triangle boundaries. Also rotate the unpacked tangent-space normal n.xy by -theta after rotating the normal map, or adjacent lattices light in different directions.",
+      "textureTaps": "17 (dual-scale mode) / 23 (dominant-layer hex tiling plus standard road) — trimmable per layer.",
+      "memoryNotes": "Zero extra textures or render-target VRAM. Pure mathematical lattice reordering extends a 256-squared or 512-squared texture into endless non-repeating terrain, greatly shrinking open-world package size.",
+      "gains": "Kills the wallpaper-grid repetition of open-world vistas. No need for artists to author huge non-repeating textures. Variance-preserving high-contrast weighting keeps grass blades and rock grains sharp instead of smearing them grey.",
+      "sacrifices": "Layers with stochastic anti-tiling enabled triple their fragment texture samples (9x if combined with triplanar; never run triplanar and hex-tiling on the same layer in production, or cache through RVT). Unsuitable for strongly directional man-made patterns such as brick walls or regular checkerboards.",
+      "bestFor": "Wide natural open-world surfaces: grasslands, desert dunes, snowfields, and rocky plateaus.",
+      "avoidWhen": "Bandwidth-limited low-end devices (use dual-scale distance blending plus low-frequency macro color perturbation) or architectural tiling that must preserve directional structure."
+    },
+    "terrain/gpu-clipmap-cdlod": {
+      "summary": "Continuous-distance terrain LOD (Strugar CDLOD / clipmap) built from quadtree node selection and a single GPU instanced draw, performing odd-vertex continuous geomorphing and height-field sampling in the vertex shader. It cuts triangles by 75-92% versus a uniform high-density mesh with zero cracks and zero popping.",
+      "mobileTier": "The industrial standard for geometric LOD in open worlds, flight vehicles, and large-map mobile games (GLES 3.0+ supports instancing and vertex texture fetch). Unlike the traditional static 16-stitch index-table split, CDLOD covers the whole map with one fixed M x M mesh, keeping CPU culling and draw calls extremely low.",
+      "tbdrNotes": "Markedly reduces the sub-pixel triangles at distance that collapse mobile GPU 2x2 quad helper-lane utilization. Remember that sampling an RGBA16F height map in the vertex stage requires explicit textureLod(..., 0.0), and every instanced patch shares the same static vertex and index buffer.",
+      "textureTaps": "1 (vertex-stage height-field VTF) + 10 (fragment: 1 macro normal + 1 splat + 4 albedo/height + 4 normal).",
+      "memoryNotes": "Only one fixed M x M (say 16x16) static patch mesh vertex buffer plus tiny per-node instance attributes (vec4: originX, originZ, nodeSize, lodLevel). VRAM and geometry bandwidth are far below a full-resolution static mesh.",
+      "gains": "One instanced draw call renders the entire large-world terrain. Mathematically eliminates T-junction LOD cracks and LOD-switch popping. Cuts triangle count by 75-92% at equal near-field precision and suppresses distant sub-pixel triangles.",
+      "sacrifices": "Requires vertex texture fetch support (GLES 3.0+, not old GLES 2.0 chips without VTF). Cannot directly express vertical caves or overhanging rock bridges (a pure 2.5D height-field limitation; caves need holes plus separate static meshes). The CPU must run a lightweight quadtree traversal each frame.",
+      "bestFor": "Mid-to-large open worlds, flight and driving views, kilometre-scale mountain ranges, and any mobile or PC terrain that wants low draw calls and zero LOD popping.",
+      "avoidWhen": "Tiny enclosed levels (a single 64x64 static mesh is simpler) or old GLES 2.0 hardware."
+    },
+    "terrain/rvt-and-tessellation": {
+      "summary": "Bakes complex 8-16+ layer ground blending, triplanar cliffs, hex anti-tiling, and road decals into a physical page cache (RVT) on demand, dropping the main render pass to a constant O(1) 2-tap lookup. On the geometry side, compute quadtree culling and meshlets or tessellation replace the outdated hardware tessellation stage.",
+      "mobileTier": "High-end open-world mobile games (Genshin, Wuthering Waves, and flagship UE5/Unity open worlds) already ship lightweight RVT-baked ground on mid-to-high-end devices to cure multi-layer splatmap bandwidth explosions. Hardware hull/domain tessellation performs terribly on mobile TBDR and has been abandoned; geometric detail should come from CDLOD or compute-culled meshes.",
+      "tbdrNotes": "RVT trades a very small asynchronous per-frame page-cache write budget (only two to four 256-squared physical tiles baked per frame) for a constant O(1) sampling main pass (one page-table lookup plus two or three physical atlas reads), and it naturally supports zero-cost blending of roads, footprints, and rock-to-ground seams.",
+      "textureTaps": "3-4 (constant O(1) main pass: 1 page-table lookup plus 2-3 physical page-cache albedo/normal/roughness reads, fully decoupled from layer count).",
+      "memoryNotes": "The physical cache atlas usually reserves a fixed 32-96 MB (for example a 4096x4096 physical pool split into 16x16 256-squared tiles with 4 px border padding). A CPU or compute LRU page-table scheduler manages asynchronous baking and readback.",
+      "gains": "Fully decouples ground layer count (8/16/32 layers, road splines, crater decals, cliff triplanar, stochastic anti-tiling all bake into physical pages, main pass constant O(1)). Naturally projects ground color onto rock and grass roots for perfect grounding. GPU compute culling and SSE tessellation slash draw calls.",
+      "sacrifices": "Extremely high pipeline complexity: feedback buffers, LRU page-table allocation, physical pool border padding against anisotropic bleed, low-mip fallback on camera cuts, and asynchronous readback latency. Pure 90-degree vertical cliffs remain limited by RVT's top-down 2D virtual UVs and need separate static cliff meshes.",
+      "bestFor": "Large AAA and heavy open-world mobile games (multi-layer ground plus roads and decals, seamless rock-ground blending, and large-scale vegetation base-color sampling).",
+      "avoidWhen": "Small or mid-size single scenes (levels with four or fewer materials are lighter and more robust with height-blend plus CDLOD).",
+      "previewNote": "Production runtime virtual texturing (RVT) and GPU-driven terrain tessellation depend on a full-screen feedback pass, an asynchronous GPU-to-CPU/compute LRU page-table scheduler, physical cache atlas baking with border padding, and an indirect draw or mesh shader pipeline. A lightweight WebGL2 sandbox cannot faithfully reproduce VRAM page swapping or multi-frame asynchronous latency boundaries. This entry provides the complete architectural contract, a directly embeddable Unity URP / UE5 RVT page-table addressing and physical border-bleed-prevention HLSL core (core/rvt-terrain-sample.hlsl.txt), and official engine project references.",
+      "externalRepos": [
+        {
+          "title": "UE5 Runtime Virtual Texturing (RVT) & Landscape Nanite Reference",
+          "engine": "Unreal Engine 5",
+          "url": "https://dev.epicgames.com/documentation/en-us/unreal-engine/runtime-virtual-texturing-in-unreal-engine",
+          "notes": "The industry's most mature RVT production reference, covering World Height / BaseColor / Normal virtual texture baking, seamless blending with static rock, and Nanite landscape displacement."
+        },
+        {
+          "title": "Unity Terrain Tools, GPU Resident Drawer & Virtual Texturing Architecture",
+          "engine": "Unity URP / HDRP",
+          "url": "https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@latest/index.html?subfolder=/manual/terrain.html",
+          "notes": "Combines Unity 6 RenderGraph with AsyncGPUReadback for a custom lightweight RVT feedback pipeline and compute-driven quadtree terrain indirect rendering."
+        },
+        {
+          "title": "Far Cry 5 / Ghost of Tsushima GDC GPU-Driven Terrain Talks & Reference",
+          "engine": "Cross-Engine Open Source",
+          "url": "https://www.gdcvault.com/search.php#&category=free&firstfocus=&keyword=terrain+virtual+texture&conference_id=",
+          "notes": "Deep dives into open-world quadtree compute culling, screen-space error (SSE) tessellation criteria, and per-frame budgeted physical page-cache scheduling."
+        }
+      ]
+    }
+  }
+}

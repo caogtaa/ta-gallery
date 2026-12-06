@@ -2,6 +2,7 @@ import React from 'react';
 import { marked } from 'marked';
 import { Bot, Check, Code2, Copy, Cpu, FileText, ShieldAlert } from 'lucide-react';
 import type { CatalogTechnique } from '@shared/types/technique';
+import { useI18n } from '../i18n';
 import { buildAgentPortingPrompt, getApiBadgeClass, getMobileBadgeMeta } from '../utils/badges';
 
 interface SpecInspectorProps {
@@ -13,6 +14,7 @@ interface SpecInspectorProps {
 type InspectorTab = 'spec' | 'core' | 'mobile' | 'agent';
 
 export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTech, isComparing }) => {
+  const { t, lang, tech: techText } = useI18n();
   const [inspectSide, setInspectSide] = React.useState<'left' | 'right'>('left');
   const [tab, setTab] = React.useState<InspectorTab>('spec');
   const [activeFileIdx, setActiveFileIdx] = React.useState(0);
@@ -24,6 +26,7 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
   }, [isComparing, rightTech]);
 
   const activeTech = inspectSide === 'right' && rightTech ? rightTech : leftTech;
+  const activeText = techText(activeTech);
 
   React.useEffect(() => {
     setActiveFileIdx(0);
@@ -34,8 +37,8 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
   }, [activeTech.spec_markdown]);
 
   const promptText = React.useMemo(
-    () => buildAgentPortingPrompt(activeTech, targetEngine),
-    [activeTech, targetEngine]
+    () => buildAgentPortingPrompt(activeTech, targetEngine, lang),
+    [activeTech, targetEngine, lang]
   );
 
   const copyText = async (id: string, text: string) => {
@@ -49,7 +52,7 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
   };
 
   const activeCoreFile = activeTech.core_files[activeFileIdx] ?? activeTech.core_files[0];
-  const mobileBadge = getMobileBadgeMeta(activeTech.mobile.suitability);
+  const mobileBadge = getMobileBadgeMeta(activeTech.mobile.suitability, lang);
   const mali = activeTech.static_analysis?.malioc;
   const cpuProf = activeTech.cost_profile.cpu_profile;
   const cpuBench = activeTech.static_analysis?.cpu_benchmark;
@@ -61,10 +64,14 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-[#1a1712] px-5 py-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
           {[
-            { id: 'spec', label: '算法规约 (spec.md)', icon: FileText },
-            { id: 'core', label: `${isCpuTech ? '纯净核心源码' : '纯净着色器'} (${activeTech.core_files.length})`, icon: Code2 },
-            { id: 'mobile', label: isCpuTech ? 'CPU 基准 / 移动端与移植隐患' : '移动端 / Mali-G78 与移植隐患', icon: Cpu },
-            { id: 'agent', label: 'AI Agent 跨引擎移植', icon: Bot },
+            { id: 'spec', label: t('spec.tabSpec'), icon: FileText },
+            {
+              id: 'core',
+              label: `${isCpuTech ? t('spec.tabCore') : t('spec.tabShader')} (${activeTech.core_files.length})`,
+              icon: Code2,
+            },
+            { id: 'mobile', label: isCpuTech ? t('spec.tabMobileCpu') : t('spec.tabMobileGpu'), icon: Cpu },
+            { id: 'agent', label: t('spec.tabAgent'), icon: Bot },
           ].map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
@@ -93,7 +100,7 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
                 inspectSide === 'left' ? 'bg-cyan-500/20 text-cyan-200' : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              审阅 A: {leftTech.title}
+              {t('spec.reviewA', { title: techText(leftTech).title })}
             </button>
             <button
               onClick={() => setInspectSide('right')}
@@ -101,7 +108,7 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
                 inspectSide === 'right' ? 'bg-indigo-500/20 text-indigo-200' : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              审阅 B: {rightTech.title}
+              {t('spec.reviewB', { title: techText(rightTech).title })}
             </button>
           </div>
         )}
@@ -110,10 +117,14 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
       {/* Tab Body */}
       <div className="mx-auto max-w-[1440px] p-5">
         {tab === 'spec' && (
-          <div
-            className="ta-prose max-w-4xl"
-            dangerouslySetInnerHTML={{ __html: specHtml }}
-          />
+          <div className="max-w-4xl">
+            {lang === 'en' && (
+              <p className="mb-4 border-l-2 border-amber-500/60 bg-amber-500/[0.07] px-3 py-2 text-xs leading-relaxed text-amber-200">
+                {t('spec.originZh')}
+              </p>
+            )}
+            <div className="ta-prose" dangerouslySetInnerHTML={{ __html: specHtml }} />
+          </div>
         )}
 
         {tab === 'core' && (
@@ -141,7 +152,7 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#17150f] px-2.5 py-1 text-xs text-slate-300 transition hover:border-cyan-500/50 hover:text-cyan-200"
                 >
                   {copiedId === 'core-code' ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
-                  <span>{copiedId === 'core-code' ? '已复制着色器' : '复制当前源码'}</span>
+                  <span>{copiedId === 'core-code' ? t('spec.copyShaderDone') : t('spec.copySource')}</span>
                 </button>
               )}
             </div>
@@ -167,19 +178,19 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
             {/* Mobile & TBDR Assessment */}
             <div className="space-y-3 rounded-xl border border-slate-800 bg-[#17150f] p-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">移动端与 TBDR 评估</h3>
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">{t('spec.mobileTitle')}</h3>
                 <span className={`rounded border px-2 py-0.5 text-[11px] font-medium ${mobileBadge.className}`}>
                   {mobileBadge.label}
                 </span>
               </div>
-              <p className="text-xs leading-relaxed text-slate-200">{activeTech.mobile.tier_guidance}</p>
+              <p className="text-xs leading-relaxed text-slate-200">{activeText.mobileTier}</p>
               <div className="rounded-lg border border-slate-800 bg-[#0d0b08] p-3 text-xs leading-relaxed text-slate-400">
-                <div className="mb-1 font-semibold text-slate-300">TBDR 架构影响分析</div>
-                {activeTech.mobile.tbdr_notes}
+                <div className="mb-1 font-semibold text-slate-300">{t('spec.tbdr')}</div>
+                {activeText.tbdrNotes}
               </div>
               <div className="grid grid-cols-2 gap-2 text-[11px]">
                 <div className="rounded-lg bg-[#0d0b08] p-2">
-                  <div className="text-slate-500">最低后端 API</div>
+                  <div className="text-slate-500">{t('spec.minApi')}</div>
                   <span className={`mt-1 inline-block rounded border px-1.5 py-0.5 font-mono text-[10px] ${getApiBadgeClass(activeTech.backend.min_api)}`}>
                     {activeTech.backend.min_api}
                   </span>
@@ -198,28 +209,28 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
               {isCpuTech ? (
                 <>
                   <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-emerald-300">CPU 基准测试与多核/Burst 评估</h3>
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-emerald-300">{t('spec.cpuTitle')}</h3>
                     <span className="font-mono text-[11px] text-emerald-400">{cpuProf?.gc_alloc_per_frame_bytes ?? 0}B GC</span>
                   </div>
 
                   {cpuProf && (
                     <div className="grid grid-cols-2 gap-2 text-[11px]">
                       <div className="rounded-lg bg-[#0d0b08] p-2">
-                        <div className="text-[10px] text-slate-500">时间复杂度</div>
+                        <div className="text-[10px] text-slate-500">{t('spec.complexity')}</div>
                         <div className="mt-0.5 font-mono text-cyan-300">{cpuProf.complexity_big_o}</div>
                       </div>
                       <div className="rounded-lg bg-[#0d0b08] p-2">
-                        <div className="text-[10px] text-slate-500">500 实体内存 / 局部性</div>
+                        <div className="text-[10px] text-slate-500">{t('spec.mem500')}</div>
                         <div className="mt-0.5 font-mono text-slate-200">
                           {cpuProf.memory_footprint_kb_at_500} KB · {cpuProf.cache_locality}
                         </div>
                       </div>
                       <div className="rounded-lg bg-[#0d0b08] p-2">
-                        <div className="text-[10px] text-slate-500">多线程并行度</div>
+                        <div className="text-[10px] text-slate-500">{t('spec.mt')}</div>
                         <div className="mt-0.5 font-mono text-emerald-300">{cpuProf.multithreading_friendly}</div>
                       </div>
                       <div className="rounded-lg bg-[#0d0b08] p-2">
-                        <div className="text-[10px] text-slate-500">帧同步确定性</div>
+                        <div className="text-[10px] text-slate-500">{t('spec.determinism')}</div>
                         <div className="mt-0.5 font-mono text-amber-300">{cpuProf.determinism}</div>
                       </div>
                     </div>
@@ -227,29 +238,29 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
 
                   {cpuProf?.unity_burst_speedup_est && (
                     <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/[0.07] px-2.5 py-2 text-[11px] text-emerald-200">
-                      <strong>Unity Burst / Job 预期：</strong>{cpuProf.unity_burst_speedup_est}
+                      <strong>{t('spec.burst')}</strong>{cpuProf.unity_burst_speedup_est}
                     </div>
                   )}
 
                   {cpuBench ? (
                     <div className="space-y-1.5">
                       <div className="font-mono text-[10px] text-slate-400">
-                        实测源码：{cpuBench.algorithm_file} · {cpuBench.runner}
+                        {t('spec.benchSource', { file: cpuBench.algorithm_file, runner: cpuBench.runner })}
                       </div>
                       <table className="w-full border-collapse rounded-lg bg-[#0d0b08] font-mono text-[11px]">
                         <thead>
                           <tr className="border-b border-slate-800 text-[10px] text-slate-500">
-                            <th className="px-2 py-1.5 text-left">规模</th>
-                            <th className="px-2 py-1.5 text-right">均值</th>
+                            <th className="px-2 py-1.5 text-left">{t('spec.scale')}</th>
+                            <th className="px-2 py-1.5 text-right">{t('spec.mean')}</th>
                             <th className="px-2 py-1.5 text-right">P95</th>
-                            <th className="px-2 py-1.5 text-right">μs/人</th>
-                            <th className="px-2 py-1.5 text-right">Ops/帧</th>
+                            <th className="px-2 py-1.5 text-right">{t('spec.usPerAgent')}</th>
+                            <th className="px-2 py-1.5 text-right">{t('spec.opsPerFrame')}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-800/70">
                           {cpuBench.tiers.map((tier) => (
                             <tr key={tier.agent_count}>
-                              <td className="px-2 py-1 text-slate-300">{tier.agent_count} 人</td>
+                              <td className="px-2 py-1 text-slate-300">{tier.agent_count}</td>
                               <td className={`px-2 py-1 text-right ${tier.avg_ms > 2.0 ? 'text-rose-400 font-semibold' : 'text-emerald-300'}`}>
                                 {tier.avg_ms.toFixed(3)}ms
                               </td>
@@ -262,50 +273,53 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
                       </table>
                     </div>
                   ) : (
-                    <p className="text-xs leading-relaxed text-slate-500">
-                      该条目为原生多核架构参考（无单线程 JS 基准）；可运行 `pnpm run bench:cpu -- --write` 更新全部可运行 CPU 算法实测数据。
-                    </p>
+                    <p className="text-xs leading-relaxed text-slate-500">{t('spec.cpuNoBench')}</p>
                   )}
                 </>
               ) : (
                 <>
                   <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">Arm Mali 离线静态分析</h3>
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">{t('spec.maliTitle')}</h3>
                     <span className="font-mono text-[11px] text-cyan-400">{mali ? mali.gpu : 'N/A'}</span>
                   </div>
                   {mali ? (
                     <>
                       <div className="font-mono text-[11px] text-slate-400">
-                        目标着色器：{mali.shader_file} ({mali.compiler_version})
+                        {t('spec.shaderTarget', { file: mali.shader_file, version: mali.compiler_version })}
                       </div>
                       <div className="grid grid-cols-3 gap-2 text-center">
                         <div className="rounded-lg bg-[#0d0b08] p-2.5">
-                          <div className="text-[10px] text-slate-500">工作寄存器</div>
+                          <div className="text-[10px] text-slate-500">{t('spec.registers')}</div>
                           <div className="mt-0.5 font-mono text-base font-bold text-cyan-300">{mali.work_registers}</div>
                         </div>
                         <div className="rounded-lg bg-[#0d0b08] p-2.5">
-                          <div className="text-[10px] text-slate-500">最长 ALU 周期</div>
+                          <div className="text-[10px] text-slate-500">{t('spec.aluCycles')}</div>
                           <div className="mt-0.5 font-mono text-base font-bold text-amber-300">{mali.longest_path_cycles.arithmetic}</div>
                         </div>
                         <div className="rounded-lg bg-[#0d0b08] p-2.5">
-                          <div className="text-[10px] text-slate-500">最长 Tex 周期</div>
+                          <div className="text-[10px] text-slate-500">{t('spec.texCycles')}</div>
                           <div className="mt-0.5 font-mono text-base font-bold text-indigo-300">{mali.longest_path_cycles.texture}</div>
                         </div>
                       </div>
                       <div className="space-y-1 rounded-lg border border-slate-800 bg-[#0d0b08] p-2.5 font-mono text-[11px] text-slate-300">
                         <div>Bound Pipeline: <span className="text-cyan-300">{mali.longest_path_cycles.bound}</span></div>
                         <div>Load/Store: {mali.longest_path_cycles.load_store}c · Varying: {mali.longest_path_cycles.varying}c</div>
-                        <div>Stack Spilling: {mali.stack_spilling ? 'YES (警告)' : 'No'} · Late ZS: {mali.has_late_zs_update ? 'YES' : 'No'}</div>
+                        <div>
+                          {t('spec.stackSpill', { value: mali.stack_spilling ? t('spec.spillYes') : 'No' })} · Late ZS:{' '}
+                          {mali.has_late_zs_update ? 'YES' : 'No'}
+                        </div>
                       </div>
                     </>
                   ) : (
                     <p className="text-xs leading-relaxed text-slate-500">
-                      该条目为引擎专属方案或尚未运行 `pnpm run bench:malioc -- --write` 采集静态编译指标。
+                      {lang === 'en'
+                        ? 'This is an engine-only entry, or `pnpm run bench:malioc -- --write` has not been run to collect static compiler metrics yet.'
+                        : '该条目为引擎专属方案或尚未运行 `pnpm run bench:malioc -- --write` 采集静态编译指标。'}
                     </p>
                   )}
 
                   <div className="space-y-1 pt-1">
-                    <div className="text-[11px] font-semibold text-slate-300">变量精度红线</div>
+                    <div className="text-[11px] font-semibold text-slate-300">{t('spec.precision')}</div>
                     <div className="flex flex-wrap gap-1.5">
                       {Object.entries(activeTech.backend.precision).map(([k, v]) => (
                         <span
@@ -329,7 +343,7 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
             <div className="space-y-3 rounded-xl border border-slate-800 bg-[#17150f] p-4">
               <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-300">
                 <ShieldAlert className="h-4 w-4" />
-                <span>跨引擎移植陷阱 (Porting Hazards)</span>
+                <span>{t('spec.hazards')}</span>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {activeTech.porting_hazards.map((hz) => (
@@ -343,12 +357,12 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
               </div>
               <div className="space-y-2 border-t border-slate-800 pt-3 text-xs">
                 <div>
-                  <span className="font-semibold text-emerald-300">最佳适用：</span>
-                  <span className="text-slate-300">{activeTech.tradeoffs.best_for}</span>
+                  <span className="font-semibold text-emerald-300">{t('spec.bestFor')}</span>
+                  <span className="text-slate-300">{activeText.bestFor}</span>
                 </div>
                 <div>
-                  <span className="font-semibold text-rose-300">规避场景：</span>
-                  <span className="text-slate-300">{activeTech.tradeoffs.avoid_when}</span>
+                  <span className="font-semibold text-rose-300">{t('spec.avoid')}</span>
+                  <span className="text-slate-300">{activeText.avoidWhen}</span>
                 </div>
               </div>
             </div>
@@ -359,10 +373,8 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
           <div className="max-w-4xl space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-cyan-500/30 bg-cyan-500/[0.06] p-4">
               <div className="space-y-1">
-                <div className="text-sm font-semibold text-cyan-200">一键生成 AI Agent 渐进式移植指令</div>
-                <p className="text-xs text-slate-400">
-                  自动指向 `agent/SKILL.md`、纯净 `core/` 源码与目标引擎移植手册，跳过所有前端 UI 胶水代码以节省 Token 并消除 Reversed-Z / SRP Batcher 隐式错误。
-                </p>
+                <div className="text-sm font-semibold text-cyan-200">{t('spec.agentTitle')}</div>
+                <p className="text-xs text-slate-400">{t('spec.agentLede')}</p>
               </div>
               <div className="flex items-center gap-2">
                 <select
@@ -370,16 +382,16 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
                   onChange={(e) => setTargetEngine(e.target.value as 'unity-urp' | 'ue5' | 'godot4')}
                   className="rounded-lg border border-slate-700 bg-[#0d0b08] px-2.5 py-1.5 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none"
                 >
-                  <option value="unity-urp">Unity URP (首批完备手册)</option>
-                  <option value="ue5">Unreal Engine 5 (基于通用约定)</option>
-                  <option value="godot4">Godot 4 (基于通用约定)</option>
+                  <option value="unity-urp">{t('spec.engineUnity')}</option>
+                  <option value="ue5">{t('spec.engineUe5')}</option>
+                  <option value="godot4">{t('spec.engineGodot')}</option>
                 </select>
                 <button
                   onClick={() => copyText('agent-prompt', promptText)}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-cyan-400"
                 >
                   {copiedId === 'agent-prompt' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                  <span>{copiedId === 'agent-prompt' ? '已复制指令' : '复制 Agent 提示词'}</span>
+                  <span>{copiedId === 'agent-prompt' ? t('spec.copyPromptDone') : t('spec.copyPrompt')}</span>
                 </button>
               </div>
             </div>

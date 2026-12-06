@@ -1,0 +1,128 @@
+{
+  "category": {
+    "title": "Non-Photorealistic Rendering (NPR)",
+    "description": "The full practical NPR stack: GLES 2.0 MatCap and cel ramps, inverted-hull outlines with smooth normals, hand-drawn hatching and halftone dots, depth-offset anime rim light, screen-space crease outlines, surface-stable 3D fractal dithering (Obra Dinn-style 1-bit and CMYK print), high-cost anisotropic Kuwahara painterly strokes, and a next-gen optical-flow stylization pipeline."
+  },
+  "techniques": {
+    "npr/matcap-stylized": {
+      "summary": "Maps the view-space normal directly into spherical texture UVs, baking complex lighting, environment reflection, and artistic rim light into one sample. Zero real-time lighting math makes it the cheapest stylization shortcut on mobile.",
+      "mobileTier": "Usable on every mobile tier, including the oldest GLES 2.0 hardware. A great fit for crowds of props, metal, jade, and ceramic looks, and character showcase screens.",
+      "tbdrNotes": "No extra render targets and no depth or shadow taps. The whole fragment shader is one or two texture samples and very little ALU, so bandwidth and register pressure are close to the floor.",
+      "textureTaps": "1 (MatCap sphere) plus an optional 1 (albedo).",
+      "memoryNotes": "A single 256x256 ASTC MatCap is about 32 KB and is shared by every object using that material.",
+      "gains": "One sample fakes extremely complex three-point lighting, anisotropic metal, subsurface jade, or a hand-painted picture-book look. Very friendly to low-end devices and to art-directed WYSIWYG.",
+      "sacrifices": "No response to dynamic light direction at all: drag the sun azimuth or elevation and the shading does not move. Large flat floors and walls collapse into one color because their normals are uniform, and they cannot receive real-time shadows.",
+      "bestFor": "Mobile characters with a fixed camera or weak dynamic lighting, metal, gem, and pottery stand-ins, and sculptural stylized props.",
+      "avoidWhen": "Dynamic day/night open worlds, large flat architectural surfaces, or realistic and anime hero scenes that must match real-time shadow direction."
+    },
+    "npr/cel-toon-ramp": {
+      "summary": "Quantizes half-Lambert or N·L into crisp, art-directable toon bands, with warm/cool hue shifts in shadow, blocky stylized specular, and Fresnel rim light. The foundation of cross-platform stylized rendering.",
+      "mobileTier": "The baseline stylized lighting model on every mobile tier (GLES 2.0/3.0): very cheap and fully responsive to dynamic key light and day/night changes.",
+      "tbdrNotes": "No extra render targets and no post-processing bandwidth. Everything happens inside the forward opaque pass with pure ALU, or one tiny 1D ramp LUT sample.",
+      "textureTaps": "0 (analytic smoothstep bands) or 1 (1D ramp LUT).",
+      "memoryNotes": "A 1D or 2D ramp LUT is only 256x4 (under 4 KB) and lets artists author shadow hue per region.",
+      "gains": "Responds perfectly to the real-time key light, uses warm/cool shadow shifts to avoid muddy dark areas, adds no passes, and performs excellently on mobile.",
+      "sacrifices": "Without an outline the silhouette looks soft and the polygon edges show. Classic Fresnel rim light blooms across large flat surfaces such as chest plates or crates.",
+      "bestFor": "Breath of the Wild-style stylized open worlds, and a unified base shader for mobile stylized RPGs and action games.",
+      "avoidWhen": "You want strong hand-drawn black ink lines (add inverted hull or screen-space outlines) or cinematic realistic PBR."
+    },
+    "npr/inverted-hull-outline": {
+      "summary": "An extra geometry pass culls front faces and extrudes back-facing vertices along smooth normals in view space, producing outlines that hug the silhouette with no flicker. The main outline technique for anime mobile games.",
+      "mobileTier": "The primary character outline for anime and action mobile titles (the same lineage as Genshin, Honkai: Star Rail, and Guilty Gear). No extra render targets or full-screen post bandwidth, which suits mobile TBDR well.",
+      "tbdrNotes": "No render-target switch bandwidth, but every outlined object submits a second geometry pass. Restrict it to heroes and important NPCs; applying it to all vegetation and distant buildings doubles vertex load.",
+      "textureTaps": "0 (the outline pass takes no texture samples).",
+      "memoryNotes": "Smooth normals must be baked offline into the tangent or vertex-color channel, adding a little per-vertex attribute memory.",
+      "gains": "The most stable line-to-geometry fit with zero temporal flicker. No extra RT bandwidth. Vertex colors can control width precisely, thinning the face and nose while thickening the outer contour. Fully GLES 2.0 compatible.",
+      "sacrifices": "Doubles vertex shading and skinning for outlined objects. Hard-edged geometry such as cubes or rigid armour needs offline smooth normals or the corners crack. Cannot draw interior creases or architectural surface detail.",
+      "bestFor": "Anime and cartoon heroes, important props, and closed smooth surfaces.",
+      "avoidWhen": "A whole-scene comic look that must trace interior creases and step gaps (use or add screen-space outlines), or extremely vertex-constrained crowds of minions."
+    },
+    "npr/hatching-halftone": {
+      "summary": "Draws fwidth-antialiased hand-drawn cross-hatching or American comic Ben-Day dots in the shadow transition band, layered by tone. A single toggle compares world triplanar mapping against the screen-space shower-door effect.",
+      "mobileTier": "Runs smoothly on mainstream mobile (GLES 3.0, or GLES 2.0 with OES_standard_derivatives). No extra render-target bandwidth and a very strong stylistic identity.",
+      "tbdrNotes": "All procedural math happens in one forward pass, optionally with one or two tonal art map textures, so there is no offscreen bandwidth. Watch the branch cost of triplanar projection and antialias the high-frequency strokes.",
+      "textureTaps": "0 (procedural hatching or dots) or 1-2 (tonal art maps).",
+      "memoryNotes": "The procedural version needs no VRAM. A realistic pencil or charcoal look can use two 6-channel packed tonal art maps (about 1 MB).",
+      "gains": "Extremely recognizable hand-drawn sketch or comic-print identity (Spider-Verse, Valkyria Chronicles), zero extra RT bandwidth, and it naturally hides low-poly geometry flaws.",
+      "sacrifices": "The classic mapping dilemma: screen-space mapping is the most even but shows an obvious shower-door effect as the camera or character moves; world or object mapping sticks to geometry but produces moire or over-dense strokes at distance.",
+      "bestFor": "American comic and pop-art looks, pencil sketch and printmaking, and reinforcing the texture of stylized shadows.",
+      "avoidWhen": "You want soft realistic materials, or the dense print dots lack mipmaps and fwidth antialiasing, which shimmer badly on low-DPI phone screens."
+    },
+    "npr/anime-character-npr": {
+      "summary": "Uses a depth prepass for a crisp, screen-space constant-width rim light, finally fixing the way classic Fresnel blooms across flat surfaces. Combines warm/cool three-band shading, softened facial shadows, and an anisotropic hair angel-ring highlight.",
+      "mobileTier": "The main character solution for mid-to-high-end anime mobile games (the standard setup in Genshin, Honkai: Star Rail, and Wuthering Waves). Without a full-screen depth prepass, restrict depth to character layers or fall back to Fresnel rim.",
+      "tbdrNotes": "Needs a readable depth texture (depth prepass or copy). On mobile that adds roughly one depth RT write and one neighbourhood depth sample per fragment. Enabling it only for the hero keeps bandwidth impact very low.",
+      "textureTaps": "2 (albedo plus one screen-offset depth sample).",
+      "memoryNotes": "If the pipeline already produces a camera depth texture for fog, water, or shadows, this adds no VRAM.",
+      "gains": "The rim is razor sharp and constant-width in screen space, so neither flat nor curved character surfaces bloom. Combined with the hair angel ring and softened facial shadows it reaches modern commercial anime quality.",
+      "sacrifices": "Strongly depends on a readable scene depth texture. At extreme distances or behind foreground occluders, the offset sample can land on a nearer object and flicker, so a sensible depth-delta threshold and clamp are required.",
+      "bestFor": "Commercial anime action/RPG heroes, character showcase screens, and high-quality stylized close-ups.",
+      "avoidWhen": "Very low-end GLES 2.0 hardware where depth textures are impossible."
+    },
+    "npr/screen-space-outline": {
+      "summary": "A post pass reads the full-screen depth buffer and view-space normal buffer, then uses a Roberts Cross operator with grazing-angle threshold correction to trace the whole scene's silhouette, interior creases, and hard clothing edges in one go.",
+      "mobileTier": "Usable with care on mid-to-high-end mobile, balancing the full-screen depth and normal RT bandwidth against post fill rate. On low-end devices, fall back to inverted hull for characters.",
+      "tbdrNotes": "Requires a full-screen view-space normal target and readable depth, then 4-9 neighbourhood samples per pixel in a post pass, adding roughly 15-25 MB per frame of external framebuffer bandwidth on TBDR.",
+      "textureTaps": "9 (1 scene color + 4 depth + 4 view-normal Roberts Cross).",
+      "memoryNotes": "Cost scales with screen pixels and is fully decoupled from scene vertex count, so on heavy high-poly architecture it can be cheaper than outlining everything with inverted hull.",
+      "gains": "Fully decoupled from vertex count and needs no offline smooth normals. It traces not only silhouettes but also stair creases, crate seams, and interior clothing edges, the signature look of Borderlands and Hi-Fi Rush.",
+      "sacrifices": "Adds full-screen normal and depth bandwidth plus a post pass. Distant thin geometry and low-precision depth produce line noise and temporal shimmer. Unlike inverted hull, it is hard to fade lines around the face and nose with vertex colors.",
+      "bestFor": "Whole-scene comic or illustration architecture and levels, hard-surface machinery and realistic crease lines, and deferred pipelines that already have normal plus depth in the G-buffer.",
+      "avoidWhen": "Ultra-clean anime face close-ups, where normal creases dirty the features, or extremely bandwidth-limited entry-level mobile."
+    },
+    "npr/kuwahara-painterly": {
+      "summary": "A structure tensor estimates the local edge direction and anisotropy, then drives an eight-sector elliptical Kuwahara variance filter that produces oil and watercolor strokes flowing along the contours. Optional pigment edge darkening and cold-press paper grain.",
+      "mobileTier": "Strongly discouraged on mid/low-end mobile: at radius 5 it costs over 120 texture samples per pixel, and eight sector mean/variance arrays create extreme register pressure. Only for PC, photo-filter modes, or quarter-resolution offline cinematics.",
+      "tbdrNotes": "The nested (2r+1)² neighbourhood taps plus eight vec4 accumulators easily trigger register stack spilling and severe texture-cache thrashing on mobile GPUs.",
+      "textureTaps": "49-169 (radius 3/5/7 corresponding to 7x7 through 15x15 full-screen kernels).",
+      "memoryNotes": "The bottleneck is fragment ALU register pressure and 2D sample count. Shipping engines often run at half resolution or use a four-sector approximation.",
+      "gains": "Turns any 3D scene or animated character into expressive oil or watercolor color blocks in one step, keeping edges sharp while smearing high-frequency noise along the stroke direction.",
+      "sacrifices": "Sample count explodes with the square of the radius and easily spills registers on mobile. Large radii flatten small distant faces into color blobs. Without optical-flow reprojection, camera rotation can flicker the strokes.",
+      "bestFor": "PC picture-book, oil, and watercolor indie games, in-game photo filters, and stylized cinematic transitions.",
+      "avoidWhen": "Regular real-time mobile open worlds, or competitive action games that demand crisp distant faces."
+    },
+    "npr/surface-stable-fractal-dither": {
+      "summary": "Reproduces Rune Skovbo Johansen's surface-stable 3D fractal dithering. Building on Return of the Obra Dinn's 1-bit look, it uses the SVD singular values of a 2x2 UV Jacobian to measure screen frequency, a 64x64x16 Bayer fractal 3D texture stack, and a brightness-to-dot-spacing compensation formula. Dots stay glued to moving characters and 3D surfaces, while the fractal splits and merges to hold a constant on-screen dot size as the camera moves.",
+      "mobileTier": "Runs at full resolution and 60 fps on mainstream mobile (GLES 3.0+): zero offscreen RT bandwidth, only a 64 KB 64x64x16 R8 3D texture plus a 256 B 1D brightness ramp. Monochrome Obra Dinn mode costs two texture samples per pixel; CMYK costs four, so low-end devices should prefer monochrome or RGB.",
+      "tbdrNotes": "Completely inside one forward pass, with no full-screen capture or post RT round trip. The 64 KB 3D texture stays resident in mobile GPU L2. Both the AltUV derivative seam guard and the 2x2 SVD stay in highp to avoid mediump derivative precision loss on mobile.",
+      "textureTaps": "3-9 including the base map (mono: 1 base + 1 ramp + 1 3D; RGB: 7; CMYK: 9).",
+      "memoryNotes": "The 64x64x16 R8 Bayer fractal texture is 64 KB, the 64x1 inverse-CDF brightness ramp is 64-256 B, and total VRAM is essentially zero since both are generated procedurally at startup.",
+      "gains": "Ends the century-old dithering dilemma: it removes both the shower-door sliding of screen-space ordered dithering under camera and character motion, and the near-field mosaic / far-field moire of plain UV texture dithering. The sizeVariability parameter also continuously unifies constant-size Bayer dots with variable-size halftone dots.",
+      "sacrifices": "Depends on a continuous object UV unwrap; at UV seams use the AltUV two-derivative minimum to avoid jagged seams. Extremely grazing angles still need anisotropic contrast falloff toward gray to prevent shimmer. CMYK quadruples the 3D sample count.",
+      "bestFor": "Obra Dinn-style 1-bit monochrome or duotone puzzle games, printmaking and CMYK retro magazine looks, and stylized low-poly 3D indies.",
+      "avoidWhen": "Objects with no sane UVs that cannot be triplanar-mapped, or hardware without sampler3D (ancient GLES 2.0 needs a 2D atlas with manual Z interpolation).",
+      "externalRepos": [
+        {
+          "title": "runevision/Dither3D - Surface-Stable Fractal Dithering (MPL-2.0)",
+          "notes": "Rune Skovbo Johansen's official implementation: Dither3DInclude.cginc, Dither3DTextureMaker.cs, and Obra Dinn-style monochrome/RGB/CMYK plus spherical skybox examples."
+        },
+        {
+          "title": "Return of the Obra Dinn - Sphere-Mapped 1-Bit Dithering Devlog (TIGSource)",
+          "notes": "Lucas Pope's original devlog on the screen-space shimmer problem and the sphere-mapping stabilization that solved it."
+        }
+      ]
+    },
+    "npr/stylized-multibuffer-pipeline": {
+      "summary": "Routes stylization per material through a multi-target G-buffer Material ID, reprojects brush strokes temporally with motion vectors and optical flow, and splats GPU 3D stroke particles. This finally solves inter-frame flicker and flattened faces in oil and watercolor looks.",
+      "mobileTier": "Not for regular mobile: it leans on multiple full-screen G-buffers, accurate per-bone vertex motion vectors, history-frame optical-flow reprojection, and compute stroke buffers. Targets high-end PC and console stylized AAA.",
+      "tbdrNotes": "A multi-channel G-buffer (albedo, normal, depth, material ID, motion vectors) plus multiple compute reprojection and stroke raster passes push external framebuffer bandwidth far beyond mobile TBDR limits.",
+      "textureTaps": "32-80 (multi-buffer guided variable-radius filtering, bilateral temporal reprojection, and stroke texture arrays).",
+      "memoryNotes": "Requires a full per-pixel skinned motion-vector pass and double-buffered history RTs, roughly 60-150 MB of VRAM.",
+      "gains": "Removes inter-frame flicker and the shower-door effect from pure screen-space oil and watercolor during camera and character motion. Material IDs protect facial clarity while distant trees get thick strokes, reaching an Arcane-like artistic ceiling.",
+      "sacrifices": "Very high custom-pipeline cost: modify the engine G-buffer layout, wire up skinned motion vectors, and debug disocclusion hole filling and stroke lifetime management.",
+      "bestFor": "High-end art-directed PC and console AAA or cinematic real-time shorts (UE5 custom stylized deferred, Unity HDRP custom passes).",
+      "avoidWhen": "Mobile or WebGL projects, or regular stylized projects whose team lacks graphics-pipeline specialists.",
+      "previewNote": "Next-gen multi-buffer stylization and optical-flow strokes depend on custom MRT G-buffers with Material ID and per-vertex skinned motion vectors, history disocclusion reprojection, and a compute stroke particle system. It is an engine-level rendering architecture, so this repo keeps the full design spec, the temporal stroke reprojection HLSL core, and links to engine references.",
+      "externalRepos": [
+        {
+          "title": "UE5 Custom Stylized Post-Process & G-Buffer Velocity Reference",
+          "notes": "Combines custom depth stencil (Material ID routing), SceneTexture velocity, and custom HLSL to keep faces detailed while painting the scene with broad strokes."
+        },
+        {
+          "title": "Unity URP RenderGraph Motion Vectors & Custom Stylized Pass",
+          "notes": "Uses the Unity 6 URP motion-vector pass texture to temporally stabilize and bilaterally reproject screen-space strokes."
+        }
+      ]
+    }
+  }
+}

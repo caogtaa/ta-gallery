@@ -1,0 +1,89 @@
+{
+  "category": {
+    "title": "Reflections & Global Illumination",
+    "description": "A Cornell-style archviz gallery (red and blue diffuse bleed walls, a metal sphere with a roughness gradient, polished marble floor, and a moving emissive orb) used to compare box-projected cubemaps, L2 spherical-harmonic probes, split-sum PBR IBL with multi-scattering compensation, linear and Hi-Z screen-space reflections, half-resolution SSGI, and flagship DDGI / UE5 Lumen hardware ray tracing."
+  },
+  "techniques": {
+    "gi-reflections/box-projected-cubemap": {
+      "summary": "Uses Sebastien Lagarde's parallax-correction formula to intersect each world-space reflection ray with the probe's AABB, then re-normalises the lookup around the probe centre. At zero extra runtime passes, marble floors pick up the red and blue walls and arches exactly where they should.",
+      "mobileTier": "The value king for mobile indoor lobbies, museums, garages, and puddles (Unity Reflection Probe box projection, UE5 Box Reflection Capture). Zero extra runtime passes and zero RT bandwidth: eight ALU ray-box tests plus one samplerCube lookup produce a convincing grounded reflection.",
+      "tbdrNotes": "No offscreen rendering and no full-screen copy, so there is zero bandwidth impact on mobile TBDR. A mipmapped 128x128x6 ASTC cubemap costs about 128 KB and stays hot in the texture cache.",
+      "textureTaps": "1 (one mipmapped cubemap sample; +1 roughness texture on the floor).",
+      "memoryNotes": "A mipmapped 128x128x6 probe compresses to about 128 KB. Multiple rooms can blend two probes with weights (Unity Reflection Probe Blending).",
+      "gains": "Zero extra runtime passes and zero RT bandwidth. Fixes the fatal 'floating, misaligned reflection' of an infinite cubemap on indoor floors. Gives 360-degree reflections with no screen-space blind spots.",
+      "sacrifices": "A statically baked probe cannot reflect moving characters, the emissive orb, or doors opening, unless you pay for periodic re-bakes. Irregular non-rectangular rooms or heavy indoor occlusion produce parallax distortion and slight penetration.",
+      "bestFor": "Polished floors in low- and mid-end mobile interiors, architectural glass, and as a fallback for SSR outside the screen or behind the camera.",
+      "avoidWhen": "Mirror floors that must reflect a moving hero and dynamic ability VFX. Move up to Hi-Z SSR or planar reflections."
+    },
+    "gi-reflections/spherical-harmonics-gi": {
+      "summary": "Compresses indirect diffuse irradiance into just nine RGB SH coefficients (27 floats). The fragment stage then needs zero texture taps and about 15 FMA instructions to reproduce the Cornell red/blue wall bleed and directional skylight bounce. A three-way switch compares constant ambient, hemisphere light, and L2 SH live.",
+      "mobileTier": "The absolute foundation for diffuse GI on dynamic characters, monsters, vehicles, and movable props on every platform (Unity SampleSH light probes, UE5 volumetric lightmaps). Zero extra passes, zero GI texture taps, about 15 ALU FMAs: even entry-level GLES 2.0 devices can enable it everywhere.",
+      "tbdrNotes": "No offscreen RTs and no extra bandwidth. On Mali-G78 all coefficients fit in uniform registers and evaluate entirely in FP16 (mediump).",
+      "textureTaps": "0 (pure ALU SH evaluation; +1 tile texture on the floor).",
+      "memoryNotes": "Each probe is 9x3 = 27 floats (108 bytes, or 54 bytes in FP16). Ten thousand open-world probes take less than 1 MB in total.",
+      "gains": "Extremely low GPU cost with no texture taps and no offscreen RTs. Smoothly expresses red/blue diffuse bleed and skylight bounce in any 3D direction, interpolates seamlessly across probe grids or tetrahedra per vertex or fragment, and naturally suits dynamic characters.",
+      "sacrifices": "Only very low-frequency diffuse irradiance: no specular, no sharp contact darkening, no small bright highlights. Under high-contrast single-sided lighting, L2 can ring into negative values, so clamp with max(0). Without probe visibility offsets, thin walls leak light.",
+      "bestFor": "Indirect diffuse lighting on dynamic characters, NPCs, monsters, and vegetation in any 3D game, and as the blind-spot-free fallback outside the SSGI screen region.",
+      "avoidWhen": "You need high-frequency specular (use box cubemaps, split-sum IBL, or SSR) or dynamic contact shadows and sharp local bleed (move to SSGI or DDGI)."
+    },
+    "gi-reflections/specular-ibl-splitsum": {
+      "summary": "Two texture taps at runtime (a box-projected GGX-prefiltered environment mip chain plus a 128x128 Karis BRDF LUT), with Fdez-Aguera 2019 multi-scattering energy compensation that needs no extra texture. This fixes the darkened, lifeless look of rough brushed-metal spheres (r = 0.44 and 0.78) under a single-scattering microfacet BRDF.",
+      "mobileTier": "The golden baseline for modern PBR mobile and console titles (UE4/UE5, Unity URP/HDRP, Filament). GGX importance-sampling prefiltering and the 2D BRDF LUT integration happen once offline; runtime adds no passes and only two taps cover the full roughness range from mirror chrome to brushed gold.",
+      "tbdrNotes": "The prefiltered cubemap (64x64x6 with mips) and the 128x128 RG16F BRDF LUT live permanently in the lightweight read-only texture cache. No in-frame RT switches or full-screen write-backs, which fits mobile TBDR tile memory perfectly.",
+      "textureTaps": "2 (one prefiltered cubemap mip plus one 2D BRDF LUT; +1 roughness texture on the floor).",
+      "memoryNotes": "One-time startup integration writes a 128x128 RG16F BRDF LUT (64 KB) and a 64x64x6 prefiltered mip chain (about 48 KB compressed). Multi-scattering compensation reuses the same LUT with no extra VRAM.",
+      "gains": "Matches the GGX microfacet roughness lobe instead of a generic box blur. The Fdez-Aguera formulation adds six ALU ops and no extra taps while passing the white-furnace energy-conservation test, restoring lively highlights on rough metal.",
+      "sacrifices": "Still a statically prefiltered environment map: it cannot reflect a moving emissive orb or live characters, and probe parallax error remains inside non-convex buildings. The BRDF LUT edges must clamp to avoid half-texel dark fringes.",
+      "bestFor": "Any PBR 3D mobile, PC, or console project as its base environment reflection layer, especially scenes with lots of metal, weapons, armour, and polished stone.",
+      "avoidWhen": "Ultra-low-end GLES2 2D or minimal stylized projects where there is no metal/roughness variation and a box cubemap or MatCap is cheaper."
+    },
+    "gi-reflections/screen-space-reflections": {
+      "summary": "WebGL2 MRT geometry buffers plus a five-level conservative min-Z linear depth pyramid drive Hi-Z screen-space reflections, which mirror the orbiting emissive orange orb and the rotating sculpture in real time. Includes a Hi-Z versus linear step-count heat map, four-step bisection refinement, and a box-projected cubemap edge fallback.",
+      "mobileTier": "Recommended only on PC, console, and flagship mobile SoCs (Snapdragon 8 Gen 2+, Dimensity 9200+, Apple A16+) at half resolution, capped at 24 steps. Mid- and low-end mobile suffers texture-cache thrashing from random depth fetches and multi-level RT bandwidth, so fall back to box-projected cubemaps or local planar reflections.",
+      "tbdrNotes": "Writing an MRT G-buffer (color, normal, depth) and then running Hi-Z downsampling plus full-screen ray marching necessarily breaks the TBDR on-chip tile pipeline and forces main-memory round trips. Divergent reflection rays also wreck texture-cache hit rates, so track at half resolution, upsample bilaterally, and denoise temporally with TAA.",
+      "textureTaps": "12-40 (Hi-Z averages 12-22 steps versus 36+ for linear; +4 for rough blur).",
+      "memoryNotes": "Keeps scene lighting color, view normal plus roughness, depth, and a five-level Hi-Z pyramid resident (about 15-28 MB at 1080p). On mobile, definitely trace at half resolution to cut compute and bandwidth by 75%.",
+      "gains": "Reflects every dynamic object on screen perfectly: the moving orb, rotating sculpture, characters, and VFX. No extra scene re-render, unlike planar reflections, and contact points line up exactly with the floor.",
+      "sacrifices": "Only surfaces visible in the current camera buffer and facing the camera are reflected; object backs, off-screen areas, and occluded regions fall back to a static cubemap. Random depth fetches and divergent branches are hard on mobile GPUs. Thickness heuristics need careful tuning to avoid streaking.",
+      "bestFor": "Wet marble halls, rainy asphalt streets, and sci-fi metal corridors in PC, console, and high-end mobile showpieces.",
+      "avoidWhen": "Mid- and low-end mobile, or mirrors that must show the hero's face and back precisely. Use planar or RT reflections instead."
+    },
+    "gi-reflections/screen-space-gi": {
+      "summary": "At half resolution it fires several cosine-weighted hemisphere rays with exponential screen-space steps, capturing red/blue diffuse bleed, the local glow of the orbiting orange orb, and a unified contact AO in real time. A joint depth/normal bilateral denoiser then upsamples it cleanly, with L2 SH as the off-screen fallback.",
+      "mobileTier": "Only for PC, console, and flagship mobile GPUs (Snapdragon 8 Gen 3, Apple A17 Pro+) at half or quarter resolution (4 rays x 6 steps plus temporal TAA/SVGF accumulation). Mid- and low-end mobile will drop frames on full-screen hemisphere tracing and multi-pass bilateral bandwidth, so fall back to lightmaps, L2 SH probes, and cheap GTAO/SSAO.",
+      "tbdrNotes": "Needs a full-screen MRT G-buffer (direct light only, to avoid double-bounce energy blow-up) and several half-resolution FP16 RT round trips for denoising. That is a heavy bandwidth and random-access load on mobile TBDR, so combine half or quarter resolution with temporal reprojection.",
+      "textureTaps": "48 (half-res 6 rays x 8 steps, equivalent to about 12 per full-res pixel, plus 14 bilateral taps).",
+      "memoryNotes": "Three half-resolution RGBA16F RTs cost about 6 MB at 1080p, but the preceding MRT G-buffer and full-screen depth resampling still add bandwidth. Skipping the bilateral upsample leaves half-resolution color halos around object edges.",
+      "gains": "No baking and fully dynamic: the orbiting orb lights the white plinth and sculpture, doors opening and day/night changes respond instantly. It also outputs a high-quality near-field contact AO that is consistent with the diffuse lighting and removes the floating look for free.",
+      "sacrifices": "Strongly view-dependent: when the red wall or emissive orb leaves the frame, its screen-space bleed vanishes instantly, so an L2 SH probe or world-space radiance cache must cover it. Without temporal accumulation the sample budget is small, so heavy bilateral denoising trades grain for smearing.",
+      "bestFor": "Dynamic day/night PC and console scenes, near-field local color bleed and contact shadows in open worlds, and the foundation under Unity HDRP SSGI and UE5 Lumen screen traces.",
+      "avoidWhen": "Mid- and low-end mobile, or enclosed levels where baked lighting is enough (a lightmap plus L2 SH is ten times cheaper)."
+    },
+    "gi-reflections/lumen-ddgi-rtgi": {
+      "summary": "A next-gen reference for fully dynamic GI and reflections: NVIDIA DDGI (octahedral irradiance atlas plus Chebyshev variance visibility to fight leaks), UE5 Lumen (screen traces, mesh/global SDF, surface cache, radiance cache), and Unity 6 APV / HDRP RTGI compared side by side, with production-grade HLSL DDGI compute update and Chebyshev sampling code.",
+      "mobileTier": "Full hardware RTGI and UE5 Lumen are 30 fps options for PC, console, and the few mobile chips with ray-query support (Snapdragon 8 Gen 2+, Dimensity 9200+, Apple A17 Pro+). Most mobile titles should use baked APV/light probes, box-projected cubemaps, and local SSAO; sparse low-frequency SDF-DDGI (updating one eighth of probes per frame) is viable only in small indoor scenes.",
+      "tbdrNotes": "BVH ray tracing and 3D probe atlas compute updates require non-coherent random memory access and large global structures, well outside mobile TBDR tile caches. Spreading tracing across a 3D probe grid means screen shading only reads 16 bilinear taps from eight probes, one to two orders of magnitude less bandwidth than per-pixel tracing.",
+      "textureTaps": "16 (eight neighbouring probes x [irradiance + Chebyshev depth moments]).",
+      "memoryNotes": "One 16x8x16 (2,048-probe) DDGI cascade of octahedral irradiance and distance atlases costs about 4.5 MB, far below voxel cone tracing. UE5 Lumen surface-cache mesh cards and radiance cache typically occupy 80-200 MB.",
+      "gains": "Removes the view-dependent blind spots of SSR/SSGI and the offline bake turnaround of lightmaps. Supports dynamic day/night, destructible walls, unbounded multi-bounce diffuse GI via last-frame probe feedback, and thin-wall leak resistance through Chebyshev visibility tests and automatic probe relocation.",
+      "sacrifices": "Requires compute shaders plus hardware ray tracing (DXR, Vulkan ray query, Metal RT) or a global SDF representation, none of which run in WebGL2. DDGI high-frequency detail is limited by probe spacing, so small near-field objects still need screen traces or contact AO.",
+      "bestFor": "PC and console AAA dynamic open worlds, destructible interiors, and next-gen pipelines where lighting artists iterate in real time.",
+      "avoidWhen": "Commercial mobile titles or WebGL2 cross-platform projects. Fall back to L2 SH probes plus split-sum IBL.",
+      "previewNote": "Compute shaders, BVH hardware ray tracing (DXR / Vulkan ray query / Metal RT), or a global SDF surface cache are beyond WebGL2. This entry ships a complete production-grade HLSL DDGI octahedral probe update and Chebyshev leak-resistant sampling compute shader, plus the architecture comparison.",
+      "externalRepos": [
+        {
+          "title": "NVIDIA RTXGI SDK - Dynamic Diffuse Global Illumination",
+          "notes": "The Majercik et al. reference implementation: octahedral irradiance/distance atlas updates, 1px border mirror copies, probe classification, and wall-avoiding relocation."
+        },
+        {
+          "title": "Unreal Engine 5 Lumen - Global Illumination and Reflections",
+          "notes": "The benchmark multi-layer tracing architecture: screen traces for the near field, mesh/global SDF or hardware RT for the mid and far field, then surface-cache mesh cards plus radiance cache."
+        },
+        {
+          "title": "Unity Adaptive Probe Volumes (APV) & HDRP Ray-Traced GI",
+          "notes": "Unity 6 URP's production APV supports brick streaming, virtual offsets against leaks, and day/night blending; HDRP provides native DXR/SSGI pipelines."
+        }
+      ]
+    }
+  }
+}

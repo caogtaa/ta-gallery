@@ -11,6 +11,7 @@ import type {
   NprLocomotionMode,
   TechniqueControlDef,
 } from '@shared/types/technique';
+import { useI18n } from '../i18n';
 
 interface ConstraintPanelProps {
   activeScene: SceneCameraPreset;
@@ -28,11 +29,6 @@ interface ConstraintPanelProps {
 }
 
 const SHADOW_SIZES: Array<GlobalConstraints['shadowMapSize']> = [256, 512, 1024, 2048];
-const QUALITY_TIERS: Array<{ value: GlobalConstraints['qualityTier']; label: string }> = [
-  { value: 'low', label: '低' },
-  { value: 'medium', label: '中' },
-  { value: 'high', label: '高' },
-];
 
 function ParamControlList({
   controls,
@@ -43,8 +39,9 @@ function ParamControlList({
   params: Record<string, number | boolean | string>;
   onChange: (key: string, value: number | boolean | string) => void;
 }) {
+  const { t } = useI18n();
   if (controls.length === 0) {
-    return <p className="text-xs text-slate-500">当前方案为引擎外链条目，无可调 WebGL 运行参数。</p>;
+    return <p className="text-xs text-slate-500">{t('panel.noParams')}</p>;
   }
 
   return (
@@ -124,6 +121,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
   rightParams = {},
   onRightParamChange,
 }) => {
+  const { t, lang } = useI18n();
   const [activeParamSide, setActiveParamSide] = React.useState<'left' | 'right'>('left');
 
   React.useEffect(() => {
@@ -134,6 +132,29 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
     onChangeConstraints({ ...constraints, ...patch });
   };
 
+  const qualityTiers: Array<{ value: GlobalConstraints['qualityTier']; label: string }> = [
+    { value: 'low', label: t('quality.low') },
+    { value: 'medium', label: t('quality.medium') },
+    { value: 'high', label: t('quality.high') },
+  ];
+
+  const locomotionOptions: Array<{ value: NprLocomotionMode; label: string }> = [
+    { value: 'patrol', label: t('npr.patrol') },
+    { value: 'manual', label: t('npr.manual') },
+  ];
+
+  const gaitOptions: Array<{ value: NprGaitMode; label: string }> = [
+    { value: 'walk', label: t('npr.walk') },
+    { value: 'run', label: t('npr.run') },
+    { value: 'idle', label: t('npr.idle') },
+  ];
+
+  const scenarioOptions: Array<{ value: NavScenarioId; label: string }> = [
+    { value: 'chokepoint-clash', label: t('nav.chokepoint') },
+    { value: 'circle-swap', label: t('nav.circle') },
+    { value: 'swarm-goal', label: t('nav.swarm') },
+  ];
+
   return (
     <aside className="flex h-full flex-col gap-4 overflow-y-auto border-l border-slate-800 bg-[#12100d] p-4">
       {/* NPR Character & Anti-Foot-Sliding Locomotion Controls */}
@@ -142,22 +163,22 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-100">
               <User className="h-3.5 w-3.5 text-indigo-400" />
-              <span>人形角色与移动控制</span>
+              <span>{t('npr.title')}</span>
             </div>
-            <span className="font-mono text-[10px] text-indigo-300">Mixamo 共享动作</span>
+            <span className="font-mono text-[10px] text-indigo-300">{t('npr.mixamo')}</span>
           </div>
 
           <div className="space-y-1">
-            <div className="text-[11px] font-medium text-slate-400">角色模型（支持按风格选模或锁定同模）</div>
+            <div className="text-[11px] font-medium text-slate-400">{t('npr.model')}</div>
             <select
               value={constraints.nprCharacter}
               onChange={(e) => update({ nprCharacter: e.target.value as NprCharacterSelection })}
               className="w-full rounded-lg border border-slate-700 bg-[#0d0b08] px-2.5 py-1.5 text-xs text-slate-100 focus:border-indigo-500 focus:outline-none"
             >
-              <option value="auto">自动匹配风格推荐模型 (默认)</option>
-              <option value="xbot">锁定 Xbot (光滑人偶曲面)</option>
-              <option value="michelle">锁定 Michelle (风格化女性)</option>
-              <option value="soldier">锁定 Soldier (战术服褶皱硬边)</option>
+              <option value="auto">{t('npr.auto')}</option>
+              <option value="xbot">{t('npr.xbot')}</option>
+              <option value="michelle">{t('npr.michelle')}</option>
+              <option value="soldier">{t('npr.soldier')}</option>
             </select>
           </div>
 
@@ -165,16 +186,11 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
             <div className="flex items-center justify-between text-[11px] text-slate-400">
               <span className="inline-flex items-center gap-1">
                 <Footprints className="h-3 w-3 text-cyan-400" />
-                <span>平面控制器 (跨步防滑步校准)</span>
+                <span>{t('npr.locomotion')}</span>
               </span>
             </div>
             <div className="grid grid-cols-2 gap-1">
-              {(
-                [
-                  { value: 'patrol', label: '自动来回巡逻' },
-                  { value: 'manual', label: 'WASD 手控' },
-                ] as Array<{ value: NprLocomotionMode; label: string }>
-              ).map((m) => (
+              {locomotionOptions.map((m) => (
                 <button
                   key={m.value}
                   onClick={() => update({ nprLocomotion: m.value })}
@@ -191,15 +207,9 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
           </div>
 
           <div className="space-y-1">
-            <div className="text-[11px] text-slate-400">动作步态</div>
+            <div className="text-[11px] text-slate-400">{t('npr.gait')}</div>
             <div className="grid grid-cols-3 gap-1">
-              {(
-                [
-                  { value: 'walk', label: '行走' },
-                  { value: 'run', label: '奔跑' },
-                  { value: 'idle', label: '待机' },
-                ] as Array<{ value: NprGaitMode; label: string }>
-              ).map((g) => (
+              {gaitOptions.map((g) => (
                 <button
                   key={g.value}
                   onClick={() => update({ nprGait: g.value })}
@@ -218,7 +228,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
           {constraints.nprLocomotion === 'manual' && (
             <div className="flex items-center gap-1.5 rounded-lg border border-indigo-500/25 bg-indigo-500/10 px-2.5 py-1.5 text-[11px] text-indigo-200">
               <Keyboard className="h-3.5 w-3.5 shrink-0" />
-              <span>使用 WASD / 方向键平面移动，按住 Shift 奔跑</span>
+              <span>{t('npr.wasd')}</span>
             </div>
           )}
         </section>
@@ -230,21 +240,15 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-100">
               <Compass className="h-3.5 w-3.5 text-emerald-400" />
-              <span>导航与避障压测控制台</span>
+              <span>{t('nav.title')}</span>
             </div>
-            <span className="font-mono text-[10px] text-emerald-300">同步作用于 A/B</span>
+            <span className="font-mono text-[10px] text-emerald-300">{t('nav.sync')}</span>
           </div>
 
           <div className="space-y-1">
-            <div className="text-[11px] font-medium text-slate-400">测试场景拓扑</div>
+            <div className="text-[11px] font-medium text-slate-400">{t('nav.topology')}</div>
             <div className="grid grid-cols-1 gap-1">
-              {(
-                [
-                  { value: 'chokepoint-clash', label: '狭道对冲 (双阵营穿越中央窄门 + 泥潭)' },
-                  { value: 'circle-swap', label: '环形交叉换位 (RVO2 经典极限压力)' },
-                  { value: 'swarm-goal', label: '群集追逐单目标 (流场 O(1) 主场)' },
-                ] as Array<{ value: NavScenarioId; label: string }>
-              ).map((sc) => (
+              {scenarioOptions.map((sc) => (
                 <button
                   key={sc.value}
                   onClick={() => update({ navScenario: sc.value })}
@@ -264,7 +268,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
             <div className="flex items-center justify-between text-[11px]">
               <span className="inline-flex items-center gap-1 text-slate-400">
                 <Users className="h-3 w-3 text-cyan-400" />
-                <span>同屏智能体数量 (CPU 压测规模)</span>
+                <span>{t('nav.agentCount')}</span>
               </span>
               <span className="font-mono font-semibold text-emerald-300">{constraints.navAgentCount}</span>
             </div>
@@ -286,7 +290,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
           </div>
 
           <label className="flex cursor-pointer items-center justify-between rounded-lg border border-slate-800 bg-[#0d0b08] px-2.5 py-2 text-xs text-slate-200">
-            <span>启用中央窄门动态障碍</span>
+            <span>{t('nav.dynamicObstacle')}</span>
             <input
               type="checkbox"
               checked={constraints.navDynamicObstacle}
@@ -302,9 +306,9 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-100">
             <Gauge className="h-3.5 w-3.5 text-cyan-400" />
-            <span>硬件约束模拟器</span>
+            <span>{t('hw.title')}</span>
           </div>
-          <span className="text-[10px] text-slate-500">同步作用于对比双侧</span>
+          <span className="text-[10px] text-slate-500">{t('hw.sync')}</span>
         </div>
 
         {activeScene !== 'npr-stage' && activeScene !== 'post-stage' && activeScene !== 'terrain-ridge' && activeScene !== 'foliage-meadow' && activeScene !== 'nav-arena' && activeScene !== 'water-cove' && activeScene !== 'gi-gallery' && activeScene !== 'sky-vista' && (
@@ -314,17 +318,17 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
                 <button
                   key={preset.id}
                   onClick={() => update(preset.patch)}
-                  title={preset.description}
+                  title={lang === 'en' ? preset.description_en ?? preset.description : preset.description}
                   className="rounded-lg border border-slate-800 bg-[#0d0b08] px-2 py-1.5 text-left text-[11px] font-medium text-slate-300 transition hover:border-cyan-500/40 hover:text-cyan-200"
                 >
-                  {preset.label}
+                  {lang === 'en' ? preset.label_en ?? preset.label : preset.label}
                 </button>
               ))}
             </div>
 
             <div className="space-y-1.5 pt-1">
               <div className="flex items-center justify-between text-[11px]">
-                <span className="text-slate-400">ShadowMap 分辨率</span>
+                <span className="text-slate-400">{t('hw.shadowRes')}</span>
                 <span className="font-mono text-cyan-300">{constraints.shadowMapSize}²</span>
               </div>
               <div className="grid grid-cols-4 gap-1">
@@ -348,21 +352,21 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-[11px]">
-            <span className="text-slate-400">全局采样质量档</span>
+            <span className="text-slate-400">{t('hw.quality')}</span>
             <span className="font-mono uppercase text-cyan-300">{constraints.qualityTier}</span>
           </div>
           <div className="grid grid-cols-3 gap-1">
-            {QUALITY_TIERS.map((t) => (
+            {qualityTiers.map((tier) => (
               <button
-                key={t.value}
-                onClick={() => update({ qualityTier: t.value })}
+                key={tier.value}
+                onClick={() => update({ qualityTier: tier.value })}
                 className={`rounded-md py-1 text-[11px] font-medium transition ${
-                  constraints.qualityTier === t.value
+                  constraints.qualityTier === tier.value
                     ? 'bg-cyan-500 font-semibold text-slate-950'
                     : 'bg-[#0d0b08] text-slate-400 hover:bg-slate-800 hover:text-slate-200'
                 }`}
               >
-                {t.label}
+                {tier.label}
               </button>
             ))}
           </div>
@@ -373,12 +377,12 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
       <section className="space-y-3 rounded-xl border border-slate-800/90 bg-[#17150f] p-3.5">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-100">
           <Sun className="h-3.5 w-3.5 text-amber-400" />
-          <span>光源与测试场控制</span>
+          <span>{t('light.title')}</span>
         </div>
 
         <div className="space-y-1">
           <div className="flex items-center justify-between text-[11px]">
-            <span className="text-slate-400">主光方位角 (Azimuth)</span>
+            <span className="text-slate-400">{t('light.azimuth')}</span>
             <span className="font-mono text-amber-300">{constraints.lightAzimuthDeg}°</span>
           </div>
           <input
@@ -395,10 +399,10 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
         {activeScene === 'sky-vista' && (
           <div className="grid grid-cols-4 gap-1">
             {[
-              { label: '正午', az: 148, el: 48 },
-              { label: '黄金时刻', az: 162, el: 11 },
-              { label: '日落暮光', az: 164, el: 1 },
-              { label: '蓝调星空', az: 168, el: -6 },
+              { label: t('light.noon'), az: 148, el: 48 },
+              { label: t('light.golden'), az: 162, el: 11 },
+              { label: t('light.sunset'), az: 164, el: 1 },
+              { label: t('light.blue'), az: 168, el: -6 },
             ].map((tod) => (
               <button
                 key={tod.label}
@@ -417,7 +421,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
 
         <div className="space-y-1">
           <div className="flex items-center justify-between text-[11px]">
-            <span className="text-slate-400">主光仰角 (Elevation)</span>
+            <span className="text-slate-400">{t('light.elevation')}</span>
             <span className="font-mono text-amber-300">{constraints.lightElevationDeg}°</span>
           </div>
           <input
@@ -437,7 +441,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
             className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-[#0d0b08] py-1.5 text-xs font-medium text-slate-200 transition hover:border-cyan-500/50"
           >
             {constraints.animate ? <Pause className="h-3.5 w-3.5 text-cyan-400" /> : <Play className="h-3.5 w-3.5 text-emerald-400" />}
-            {constraints.animate ? '暂停动画' : '播放动画'}
+            {constraints.animate ? t('light.pause') : t('light.play')}
           </button>
           <button
             onClick={() => update({ showWireframe: !constraints.showWireframe })}
@@ -447,7 +451,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
                 : 'border-slate-700 bg-[#0d0b08] text-slate-400 hover:text-slate-200'
             }`}
           >
-            线框
+            {t('light.wireframe')}
           </button>
         </div>
       </section>
@@ -456,7 +460,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
       <section className="space-y-3 rounded-xl border border-slate-800/90 bg-[#17150f] p-3.5">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-100">
           <Sliders className="h-3.5 w-3.5 text-indigo-400" />
-          <span>技巧专属参数</span>
+          <span>{t('params.title')}</span>
         </div>
 
         {showRight && (

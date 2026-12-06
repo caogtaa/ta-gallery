@@ -1,0 +1,95 @@
+{
+  "category": {
+    "title": "Post-Processing & HDR Pipeline",
+    "description": "The six core modules of a modern real-time HDR post stack: tonemapping and 3D LUT grading (ACES / AgX / Neutral), Dual Kawase cascaded bloom with Karis firefly suppression, SSAO versus GTAO ambient occlusion, physically based bokeh depth of field, single-pass FXAA 3.11, and temporal anti-aliasing with super-resolution (TAA / FSR 2 / TSR)."
+  },
+  "techniques": {
+    "post-processing/tonemapping-lut": {
+      "summary": "Compresses unbounded linear HDR radiance into the display's LDR gamut, comparing the highlight hue fidelity of linear clipping, Reinhard, ACES Filmic, AgX, and PBR Neutral, then layers a 3D LUT cinematic grade on top.",
+      "mobileTier": "A mandatory final composite pass for every modern 3D mobile and cross-platform project. In production, bloom, vignette, and chromatic aberration are packed into the same Uber-Post pass to save TBDR bandwidth.",
+      "tbdrNotes": "One full-screen HDR read plus a tiny 256x16 (16-cubed) 3D LUT lookup; the LUT stays resident in L1 texture cache at close to 100% hit rate. Never split exposure, tonemap, and LUT into three separate post passes.",
+      "textureTaps": "2-3 (scene HDR plus a 16-cubed 2D-strip LUT with dual-slice interpolation, or one native Texture3D sample).",
+      "memoryNotes": "A 16x16x16 3D LUT is only 16 KB uncompressed (32-cubed is 128 KB). Bake the ACES/AgX curve into a log-space LUT offline and runtime curve evaluation costs nothing.",
+      "gains": "Eliminates the blocky hue distortion caused by clipping bright emissives and metal highlights. AgX fixes the hue shift that turns intense orange fire or neon yellow under ACES. A 3D LUT gives artists DaVinci Resolve-level grading with no code.",
+      "sacrifices": "Depends on an HDR render target (RGBA16F or R11G11B10F). An LDR 3D LUT must be sampled after tonemapping; to grade HDR directly before the tonemap curve, use a Log-C or ACEScct encoded HDR LUT so highlights are not truncated.",
+      "bestFor": "The final Uber-Post composite stage of any modern PBR or stylized HDR pipeline.",
+      "avoidWhen": "Ultra-light hyper-casual titles that are memory-bound and stay entirely in LDR RGBA8. Fall back to a simplified Reinhard or an inline approximation in the surface shader."
+    },
+    "post-processing/dual-kawase-bloom": {
+      "summary": "Uses a soft-knee threshold plus Karis average to suppress firefly flicker on highlights, then builds a multi-level downsample/upsample pyramid for wide, soft, cinematic HDR bloom from very few samples. A mobile and PC standard.",
+      "mobileTier": "The workhorse bloom for mobile and cross-platform 3D (the Unity URP and Arm mobile best-practice default). Start at half or quarter resolution, and three to four cascaded levels already give a very large soft radius.",
+      "tbdrNotes": "The total pixel area of the pyramid is a geometric series, 1/4 + 1/16 + 1/64... < 1/3 of the screen. Dual Kawase needs only a 5-tap downsample and an 8-tap tent upsample to approximate a hundred-pixel Gaussian radius, all of which runs fast in FP16 (mediump).",
+      "textureTaps": "5 (downsample) / 8 (upsample) / 2 (final Uber-Post composite).",
+      "memoryNotes": "On mobile, strongly prefer an R11G11B10F pyramid with no alpha channel to halve VRAM and bandwidth.",
+      "gains": "Very wide, smooth physically plausible scatter radius. Karis average fixes the firefly flicker of small moving highlights. The pyramid's total pixel count is small and it runs on low- and mid-end mobile GPUs.",
+      "sacrifices": "Introduces many small render-target switches (about two passes per mip), slightly raising CPU render-pass setup cost. A single extremely bright pixel without Karis averaging or threshold clamping expands into a flickering block on the lowest mips.",
+      "bestFor": "The standard HDR bloom for the vast majority of mobile, console, and PC games.",
+      "avoidWhen": "Ultra-light projects that cannot even allocate a quarter-screen HDR buffer. Fall back to emissive halo cards around the character."
+    },
+    "post-processing/ssao-gtao": {
+      "summary": "Reconstructs 3D geometric contact from depth and view-space normals. Ships both a classic hemisphere-sampled SSAO and Jimenez's horizon-integrated GTAO side by side, with a joint depth/normal bilateral filter to remove the IGN blue noise.",
+      "mobileTier": "On mid-to-high-end mobile (Snapdragon 8, Dimensity 9, Apple A15+), run GTAO at half resolution (2 slices x 3 steps) with a joint bilateral upsample. On low-end devices, fall back to a baked lightmap AO or vertex-color AO.",
+      "tbdrNotes": "Random-radius depth sampling easily thrashes the L1 texture cache and causes serious bandwidth jitter. Half-resolution AO, a capped screen-space sample radius (for example 12% of screen width), and interleaved gradient noise are the keys to controlling mobile bandwidth.",
+      "textureTaps": "12-24 (depth samples in the AO pass) + 2x9 (separable bilateral) + 2 (composite).",
+      "memoryNotes": "In production the AO intermediate is a single-channel R8 target (1 byte per pixel), usually at half resolution. This WebGL2 demo uses an RGBA8 target, but the bandwidth estimate assumes the single-channel production form.",
+      "gains": "Delivers convincing contact shading on dynamic objects, concave corners, and dense geometry with no offline bake. GTAO approaches the cosine-weighted visibility of a path-traced reference with far fewer samples than classic SSAO.",
+      "sacrifices": "It only sees geometry present in the current frame's depth buffer: when an object leaves the screen edge or is hidden behind a foreground occluder, its contact shadow vanishes (screen-space error). Depth-sampling bandwidth and random cache misses are sensitive on mobile.",
+      "bestFor": "Mid-to-high-end mobile realistic and semi-realistic scenes, indoor architectural corners, and grounding dynamic props.",
+      "avoidWhen": "Low-end devices or projects whose bandwidth is already saturated. Prefer static baked AO plus blob or contact shadows under dynamic objects."
+    },
+    "post-processing/bokeh-dof": {
+      "summary": "Uses a physically based thin-lens model to compute a signed circle of confusion, packs HDR color and CoC into a single RGBA16F target, then gathers samples with a golden-angle rotated Vogel disk. Includes foreground/background bleed guards and round highlight bokeh.",
+      "mobileTier": "A full-screen bokeh gather costs 24-48 taps per pixel, which easily blows the bandwidth budget and drops frames in regular mobile gameplay. Use it only for cutscenes, character showcase or wardrobe screens, or fall back to a half-resolution separable Gaussian DoF.",
+      "tbdrNotes": "Large-radius bokeh sampling (12-22 px) causes very high texture-cache miss rates. Always downsample and pack CoC plus color at half resolution first; never run the large gather kernel at full resolution.",
+      "textureTaps": "16 (low) / 32 (medium) / 48 (high) Vogel disk taps + 2 (CoC pass).",
+      "memoryNotes": "Packing HDR RGB and the encoded signed CoC into one RGBA16F target means each iteration of the inner Vogel loop needs one texture sample instead of two, halving bandwidth.",
+      "gains": "A real optical focal-plane transition. Distant highlights spread naturally into bright round bokeh discs, and foreground objects soften gently around the in-focus subject, adding strong depth and a cinematic feel.",
+      "sacrifices": "The large-kernel gather is extremely bandwidth heavy. A single-pass gather can still show a slight hard edge where very near foreground meets very far background; full cinematic quality needs a separate near/far two-layer pipeline plus a CoC dilate pass, adding three or four render targets.",
+      "bestFor": "Cutscenes, character showrooms, photo mode, and mid-to-high-end PC and console gameplay.",
+      "avoidWhen": "The main combat loop on mid/low-end mobile, where high bandwidth easily triggers thermal throttling. Degrade to a quarter-resolution Dual Kawase blur blended by CoC as fake DoF."
+    },
+    "post-processing/fxaa-smaa-aa": {
+      "summary": "A single-pass edge-search anti-aliasing pass (FXAA 3.11 Quality) driven by post-tonemapping LDR perceptual luma stored in alpha, plus a systematic breakdown of MSAA, FXAA, SMAA, and TAA quality, bandwidth, and mobile architecture trade-offs.",
+      "mobileTier": "When the pipeline already runs multi-pass post-processing, or a deferred pipeline cannot use hardware MSAA, FXAA 3.11 is the cheapest geometry-edge fallback on low- and mid-end mobile (about 0.3-0.6 ms). On forward mobile, on-chip 4x MSAA is still preferable when available.",
+      "tbdrNotes": "FXAA needs a single full-screen LDR pass (RGBA8, 4 bytes per pixel) with an early-out on low-contrast flat regions (only 5 taps). No depth or normal dependency and no history-frame VRAM. Do write perceptual luma into alpha when outputting the tonemap, so FXAA does not repeat a 9-sample RGB-to-luma dot product.",
+      "textureTaps": "5 (flat-region early-out) / 13-25 (edge tangent search).",
+      "memoryNotes": "SMAA 1x extends FXAA to three passes (edge detect, area/search LUT blend weights, neighbourhood blend), costing two more full-screen targets and two small LUTs. Edges are sharper and textures less blurred, but mobile bandwidth is about 2.5x FXAA.",
+      "gains": "Extremely low single-pass cost, zero history ghosting, compatibility with any forward or deferred pipeline, and effective coverage of slanted thin metal strips, high-contrast silhouettes, and alpha-tested foliage edges.",
+      "sacrifices": "Cannot remove sub-pixel shimmer in motion (temporal shimmering). It is fundamentally a single-frame screen-space blur, so it slightly softens high-frequency checkerboards, small text, and high-contrast normal-map detail (visible on the checkerboard panel on the right).",
+      "bestFor": "The end of a low- and mid-end mobile post stack, deferred or complex post pipelines that cannot use hardware MSAA, and UI or realistic images that demand zero ghosting.",
+      "avoidWhen": "AAA or realistic projects that need sharp static high-frequency textures and have dense thin-line shimmer. Upgrade to SMAA or TAA/TSR."
+    },
+    "post-processing/taa-and-upscaling": {
+      "summary": "Accumulates multi-frame sub-pixel samples into a sharp high-resolution image through a Halton (2,3) sub-pixel camera jitter, per-vertex skinned motion-vector reprojection, 5-tap Catmull-Rom sharpening, and YCoCg neighbourhood variance clipping, naturally extending into FSR 2 / TSR / DLSS temporal super-resolution.",
+      "mobileTier": "On high-end mobile flagships (Snapdragon 8 Gen 2+, Apple A16+, Vulkan, Metal), render at 67-75% resolution with FSR 2, MetalFX, or Qualcomm GSR for a better-than-native value. Mid/low-end devices lack the per-skinned-object motion-vector bandwidth and the dual HDR history buffers, so fall back to FXAA or on-chip MSAA.",
+      "tbdrNotes": "TAA depends on a full-screen RG16F motion-vector buffer (skinned meshes need extra dual-frame skinning matrix work) plus double-buffered full-resolution RGBA16F or R11G11B10F history ping-pong. Without enough internal-resolution scaling gain, the extra bandwidth can cancel the benefit.",
+      "textureTaps": "9 (3x3 current-frame statistics and deepest velocity dilation) + 5 (Catmull-Rom history) + 1 (motion vector).",
+      "memoryNotes": "Beyond the double-buffered history (display resolution x2), you must push texture mip bias negative across all main-scene geometry (-log2(displayRes / renderRes)) or textures blur visibly after upscaling.",
+      "gains": "The only approach that simultaneously fixes geometric aliasing, ultra-fine normal highlight shimmer (temporal shimmering), and stochastic post-process noise (SSAO, volumetrics, ray tracing). As temporal super-resolution (FSR 2, TSR, DLSS), 50-67% render resolution approaches native clarity.",
+      "sacrifices": "Fast motion, thin foliage, and sudden disocclusion ghost or smear. Slight temporal softness when the camera creeps, needing RCAS sharpening. The whole engine needs skinned and vertex-animation motion vectors plus a reactive mask for transparent effects, which is costly to retrofit.",
+      "bestFor": "Next-gen realistic AAA, open worlds, high-density micro-detail scenes, and deferred or forward+ pipelines running heavy stochastic screen-space sampling.",
+      "avoidWhen": "Lightweight WebGL previews, mid/low-end mobile, or projects that cannot supply accurate scene-wide motion vectors. Fall back to FXAA 3.11, SMAA, or hardware MSAA.",
+      "previewNote": "Production TAA and temporal super-resolution (FSR 2, UE5 TSR, Unity URP STP) depend on injecting a Halton jitter into the engine camera projection matrix, a scene-wide per-vertex skinned motion-vector pass, a global negative texture mip bias, and a reactive mask for transparent particles. A lightweight WebGL2 sandbox cannot faithfully reproduce the full architectural benefit or ghosting boundaries. This entry provides the complete algorithmic contract, a directly portable YCoCg variance-clipping plus 5-tap Catmull-Rom HLSL reference kernel, and official engine links.",
+      "externalRepos": [
+        {
+          "title": "Unity URP Temporal Anti-Aliasing (TAA) & Spatial-Temporal Post-Processing (STP)",
+          "engine": "Unity URP (Unity 6)",
+          "url": "https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@latest/index.html?subfolder=/manual/anti-aliasing.html",
+          "notes": "Built-in Halton jitter, MotionVectorPass, history allocation management, and a cross-platform mobile STP temporal upscaler."
+        },
+        {
+          "title": "UE5 Temporal Super Resolution (TSR) Technical Reference",
+          "engine": "Unreal Engine 5",
+          "url": "https://dev.epicgames.com/documentation/en-us/unreal-engine/temporal-super-resolution-in-unreal-engine",
+          "notes": "The industry benchmark for temporal upscaling, including anti-flicker history protection, high-detail disocclusion reconstruction, and the custom material velocity output contract."
+        },
+        {
+          "title": "AMD FidelityFX Super Resolution 2 (FSR 2) Open-Source Reference",
+          "engine": "Cross-Engine Open Source",
+          "url": "https://github.com/GPUOpen-Effects/FidelityFX-FSR2",
+          "notes": "Full open-source HLSL/GLSL implementation with detailed reactive mask, transparency/composition mask, Lanczos upsampling, and RCAS sharpening."
+        }
+      ]
+    }
+  }
+}

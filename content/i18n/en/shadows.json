@@ -1,0 +1,78 @@
+{
+  "category": {
+    "title": "Shadow Rendering",
+    "description": "The full industrial ladder of shadow techniques: ultra-low-end GLES 2.0 fake shadows, planar projection, real-time PCF shadow maps, physically contact-hardening PCSS, and next-gen virtual shadow maps (VSM)."
+  },
+  "techniques": {
+    "shadows/blob-shadow": {
+      "summary": "Draws a procedural radial falloff decal on the ground directly beneath an object, scaling its radius and opacity with height above ground to provide basic grounding at minimal cost.",
+      "mobileTier": "Usable on every mobile tier, including hundred-dollar entry phones and WebGL1 minigames. A good fit for large crowds of on-screen units.",
+      "tbdrNotes": "No extra render target or tile resolve cost. The only concern is overdraw from transparent decals when many units cluster; trim the transparent fringe (a tight polygon or octagon) to cut fill rate further.",
+      "textureTaps": "0 (procedural radial falloff) or 1 (prebaked gradient texture).",
+      "memoryNotes": "Almost zero VRAM. Many units can be batched into a single GPU instanced draw.",
+      "gains": "Extremely low CPU, GPU, and memory bandwidth cost. No shadow-map aliasing, and full GLES 2.0 and legacy hardware compatibility.",
+      "sacrifices": "Completely loses the real geometric silhouette (a round blob cannot show an arch or complex outline). It cannot conform to sloped terrain (needs projected decals or ground-snapped meshes or it clips), has no self-shadowing, and does not stretch with light direction.",
+      "bestFor": "Distant minions in casual, racing, or action mobile games, large crowds of on-screen NPCs, and the lowest shadow quality tier on weak devices.",
+      "avoidWhen": "The main scene needs a crisp character silhouette, dramatic light angles, or complex slopes, stairs, and building intersections."
+    },
+    "shadows/planar-shadow": {
+      "summary": "Flattens and projects caster vertices along the main light direction onto a specified horizontal plane, using the stencil buffer to stop overlapping transparent triangles from darkening, for crisp silhouette shadows with no shadow map.",
+      "mobileTier": "The gold-standard primary solution for MOBA, ARPG, tactics, and flat-level mobile games; it clearly outperforms a low-resolution shadow map on low- and mid-end devices.",
+      "tbdrNotes": "No extra shadow-map render target or tile resolve bandwidth. It only adds a second geometry pass for casters plus a fragment stencil test (stencil lives in tile memory, so external bandwidth is nearly zero). Watch vertex shading cost when re-drawing high-poly characters; project with a low-LOD or simplified proxy mesh instead.",
+      "textureTaps": "0",
+      "memoryNotes": "The main framebuffer must have a D24S8 depth-stencil buffer (most engines enable this by default).",
+      "gains": "Infinitely sharp outlines (no shadow-map resolution aliasing), zero extra render-target bandwidth, excellent GLES 2.0 compatibility, and it completely avoids shadow acne and peter-panning.",
+      "sacrifices": "It can only project onto a known single plane (y = h), so it clips or floats on slopes, steps, or uneven buildings. No self-shadowing at all. Character vertex count doubles unless a dedicated low-poly proxy is attached.",
+      "bestFor": "Flat main battlefields (MOBA, RTS, top-down ARPG), login showcase screens, and high-quality hero shadows on low-end devices.",
+      "avoidWhen": "Large rolling outdoor terrain, multi-storey levels, or scenes that need detailed building and character self-shadowing."
+    },
+    "shadows/pcf-shadow": {
+      "summary": "Generates an orthographic shadow map in a dedicated depth pass, then averages multiple depth comparisons with a rotated Vogel disk at shading time. It supports arbitrary receivers and self-shadowing, making it the mainstream general solution for mobile 3D games.",
+      "mobileTier": "The mainstream general solution for mid- and high-end mobile devices (GLES 3.0+). Prefer 1024 resolution with 4-9 tap rotated PCF; low-end devices can drop to 512 or fall back to planar shadows.",
+      "tbdrNotes": "Adds one depth render target (1024x1024 D24 is about 8 MB per frame of read/write bandwidth). Crop the shadow frustum tightly, disable color writes in the shadow pass (ColorMask 0), and keep receiver sampling at 4-9 taps to avoid texture-unit stalls.",
+      "textureTaps": "4 / 9 / 16 (configurable per quality tier).",
+      "memoryNotes": "A 1024x1024 D24 depth map uses 4 MB of VRAM. Large outdoor worlds usually need two to four CSM cascades, with cost multiplying per cascade.",
+      "gains": "Handles arbitrary terrain relief, slopes, steps, and complex geometry self-shadowing. Softness is controllable and hardware compatibility is broad.",
+      "sacrifices": "Limited by shadow-map texel resolution (visible aliasing at low resolution). A fixed blur radius means shadows are neither sharp up close nor soft far away. Very sensitive to depth and normal bias tuning (prone to acne or peter-panning).",
+      "bestFor": "Real-time directional shadows in the vast majority of 3D action, open-world, and RPG games.",
+      "avoidWhen": "Ultra-low-end GLES 2.0 hardware, very large open scenes without CSM, or close-ups that demand physically near-sharp, far-soft shadows."
+    },
+    "shadows/pcss-shadow": {
+      "summary": "Estimates the average blocker depth with a blocker search, then scales the PCF filter radius by the physical distance from blockers to the receiver, producing contact-hardening soft shadows that are sharp near and soft far.",
+      "mobileTier": "Strongly not recommended on low- and mid-end mobile. Only high-end flagships should consider it for hero close-ups or showcase screens, with low overdraw and temporal denoising (TAA).",
+      "tbdrNotes": "The fragment stage runs two rounds of high-frequency randomized texture sampling (8-24 taps for the blocker search plus 12-32 taps for variable-radius PCF). Large-radius sampling causes severe texture-cache jitter and thermal throttling. Even with an unoccluded early-out, the penumbra remains a significant fill-rate hotspot.",
+      "textureTaps": "20-56 (blocker search + variable-radius PCF).",
+      "memoryNotes": "Shares the same depth map as a standard shadow map, so VRAM is unchanged, but fragment texture bandwidth and cache miss rates multiply.",
+      "gains": "Contact hardening close to a real area light, with penumbrae that widen naturally with distance. Grounding is far better than fixed-radius PCF.",
+      "sacrifices": "Very high fragment texture sample counts, cache miss rates, and divergent dynamic branching. At low sample counts, wide penumbrae are visibly noisy and usually need extra TAA or a screen-space denoise pass.",
+      "bestFor": "High-quality real-time shadows on PC and console, character creator and showroom close-ups, and rendering quality reference comparisons.",
+      "avoidWhen": "Regular low- and mid-end mobile open worlds, high-overdraw complex scenes, or low-bandwidth platforms without TAA that cannot afford the sample count."
+    },
+    "shadows/virtual-shadow-maps": {
+      "summary": "Allocates an effective 16K x 16K virtual shadow space per light, then allocates and caches 128x128 physical depth pages on demand based on screen visibility feedback. This removes CSM cascade seams and matches high-precision geometry.",
+      "mobileTier": "Not suitable for mobile. The physical page pool footprint, compute and atomic bandwidth, and the lack of a virtualized geometry pipeline make it poor value on mobile GPUs. It targets PC, PS5, and Xbox Series next-gen projects.",
+      "tbdrNotes": "Depends on full-screen depth feedback to mark visible pages, compute page-table allocation, GPU-driven multi-viewport cluster culling, and atomic writes into a large physical pool, which conflicts badly with the mobile TBDR memory model.",
+      "textureTaps": "1 (page-table indirection) + 1-16 (SMRT/PCF within the physical page).",
+      "memoryNotes": "A typical physical page pool occupies 64-256 MB of VRAM and relies heavily on static page caching (redrawing only dynamic objects or invalidated pages) to control per-frame cost.",
+      "gains": "Near pixel-stable 16K-equivalent shadow precision, complete removal of CSM cascade popping, minimal bias tuning, support for vast numbers of dynamic point and spot lights, and cross-frame caching of static pages.",
+      "sacrifices": "Extremely high pipeline complexity: feedback pass, page-table management, physical page LRU pool, compute/indirect culling, and static cache invalidation logic. High fixed baseline VRAM and compute cost. Traditional non-virtualized meshes without page-level culling drop frames badly.",
+      "bestFor": "PC and console next-gen open worlds, the UE5 Nanite pipeline, or custom and HDRP engines with GPU-driven culling.",
+      "avoidWhen": "Any mobile or WebGL project, lightweight indie games, or traditional forward pipelines without GPU-driven culling.",
+      "previewNote": "VSM depends on compute-shader atomic page marking, GPU-driven indirect draw, a large physical page pool, and cross-frame static page caching, none of which can be reproduced at high fidelity in a lightweight WebGL2 environment. This library keeps the complete architectural contract, the selection trade-offs, and the core page-table addressing HLSL; see the external engine repositories for full implementations.",
+      "externalRepos": [
+        {
+          "title": "UE5 Official Virtual Shadow Maps Documentation & Source",
+          "engine": "Unreal Engine 5",
+          "url": "https://dev.epicgames.com/documentation/en-us/unreal-engine/virtual-shadow-maps-in-unreal-engine",
+          "notes": "The industry's most mature VSM production implementation (16K clipmaps + 128x128 physical page pool + Nanite software-raster page culling)."
+        },
+        {
+          "title": "Unity Adaptive / Virtual Shadow Architecture Reference (Community & SIGGRAPH)",
+          "engine": "Unity URP / HDRP",
+          "url": "https://advances.realtimerendering.com/s2021/",
+          "notes": "Reference the SIGGRAPH 2021 Advances in Real-Time Rendering Nanite/VSM talk and approaches to adapting the Unity SRP compute pipeline."
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "category": {
+    "title": "Sky, Atmospheric Scattering & Volumetric Clouds",
+    "description": "The full sky and cloud stack for mobile titles and next-gen open worlds: zero-pass art-directed gradient skies, physical single-scattering Rayleigh/Mie atmospheres, the UE5-derived Hillaire 2020 multi-scattering atmosphere LUTs with aerial perspective, mobile multi-layer curved-shell parallax cloud domes, Schneider's (Horizon Zero Dawn) half-resolution raymarched volumetric clouds, and a 4x4 checkerboard temporal reprojection architecture reference."
+  },
+  "techniques": {
+    "sky-clouds/procedural-gradient-sky": {
+      "summary": "A pure analytic, zero-pass, zero-texture three-band zenith-to-horizon gradient sky dome that transitions seamlessly through noon, golden hour, sunset afterglow, and blue-hour starfields as the sun elevation changes. It draws after terrain and lets hardware Early-Z reject pixels occluded by mountains, making it the 60 fps baseline for mobile and stylized projects.",
+      "mobileTier": "The preferred sky baseline for low- and mid-end mobile and anime or stylized open worlds (the multi-layer art-graded sky sphere plus LUT curve setup common in Genshin-style projects): zero offscreen render targets, zero texture taps, and it can be drawn after 100% of opaque terrain to get full Early-Z rejection.",
+      "tbdrNotes": "Zero external bandwidth and zero extra passes. Drawing the sky after opaque geometry (ZTest LEqual, ZWrite Off) lets mobile TBDR GPUs discard every sky fragment occluded by terrain or buildings.",
+      "textureTaps": "0 (pure ALU analytic gradient and 3D hash starfield).",
+      "memoryNotes": "0 KB of VRAM, eliminating the 6-12 MB of a 4K HDRI skybox, and it naturally supports a smooth day/night timeline.",
+      "gains": "Extremely power efficient, zero VRAM, and highly art-directable (zenith, horizon, and sunset tints are all configurable). It transitions seamlessly into a night starfield and gets full Early-Z.",
+      "sacrifices": "No true spherical-atmosphere optical depth integration or physical multiple scattering: the horizon red shift, ozone twilight band, and high-altitude flight transition are all artistic approximations. Distant mountains lack physically consistent aerial perspective.",
+      "bestFor": "Low- and mid-end mobile, anime and cartoon stylized open worlds, and regular land levels that do not need high-altitude cloud penetration or space views.",
+      "avoidWhen": "Photographic realistic day/night scattering, long-view-distance aerial perspective, or open worlds that need seamless low-to-high-altitude atmospheric flight. Upgrade to the Hillaire atmosphere LUT."
+    },
+    "sky-clouds/rayleigh-mie-sky": {
+      "summary": "The classic physical single-scattering atmosphere based on optical-depth integration through Earth's spherical shell (the Nishita / O'Neil / Bruneton lineage). It computes Rayleigh blue-sky scattering, Henyey-Greenstein Mie forward glow, and the 25 km stratospheric ozone absorption band in real time, producing realistic sunsets and Earth shadow with no offscreen LUT.",
+      "mobileTier": "Mid-to-high-end mobile can use it directly when sky pixels are a small fraction of the screen (no LUT pipeline to maintain). At high full-screen resolution (2K, 1440p) the per-pixel 10x4 = 40 nested march steps are expensive in ALU, and single scattering darkens badly near the sunset and twilight horizon. Commercial projects should strongly prefer the Hillaire 2020 LUT, which reduces sky cost to a single O(1) sample.",
+      "tbdrNotes": "Zero offscreen render targets and zero external memory bandwidth; it runs entirely in the ALU pipeline. Always draw the sky after opaque geometry with Early-Z (ZTest LEqual) so terrain-occluded pixels skip the 40 scattering steps. Keep the R_EARTH = 6360 km sphere intersection in highp/float; FP16 overflows to NaN immediately.",
+      "textureTaps": "0 (pure ALU nested ray march: 10x4 optical-depth integration).",
+      "memoryNotes": "0 KB of VRAM, but full-screen compute cost scales linearly with pixel count, O(W x H x steps).",
+      "gains": "A physically based blue sky, golden sunset, and ozone-deep-blue twilight from true wavelengths, with zero extra passes and no RT or LUT pipeline complexity. Parameter changes apply immediately with no rebake.",
+      "sacrifices": "Missing second-and-higher-order multiple scattering makes the anti-solar horizon and low sky go badly black at sunset (obvious when wipe-comparing against the Hillaire LUT). Per-pixel nested loops are expensive in ALU at high resolution. It cannot directly provide an aerial-perspective lookup for distant mountains.",
+      "bestFor": "Small and mid-size realistic projects, indie games, or fast prototyping of physical atmosphere parameters.",
+      "avoidWhen": "High-resolution mobile games (ALU bound) or large worlds that need photographic soft twilight and distant-mountain aerial perspective. Upgrade to the Hillaire multi-scattering atmosphere LUT."
+    },
+    "sky-clouds/hillaire-atmosphere-lut": {
+      "summary": "The production-grade physical atmosphere pipeline from Hillaire (EGSR 2020), the same family as UE5 SkyAtmosphere. Three ultra-light half-float LUTs (256x64 transmittance, 32x32 infinite-order multiple scattering, and a 192x108 non-linearly horizon-densified sky-view) reduce the full-screen physical sky to a single O(1) sample, eliminating the sunset horizon black band and giving distant mountains true aerial perspective.",
+      "mobileTier": "The industrial standard for modern commercial mobile, open worlds, and console realistic skies (UE5 SkyAtmosphere, Frostbite, high-quality mobile open worlds). The LUTs take only 0.3 MB of VRAM; the transmittance and multiple-scattering LUTs re-bake only when parameters change, and each frame updates only the 192x108 sky-view LUT (1% of the pixels of 1080p). Screen-space sky shading becomes a single O(1) lookup, far faster than per-pixel single scattering.",
+      "tbdrNotes": "The three tiny FP16 LUTs total under 300 KB and stay entirely resident in GPU L2. Full-screen sky rendering costs one sky-view LUT sample plus Early-Z rejection, with almost no bandwidth impact.",
+      "textureTaps": "1-2 (one sky-view LUT sample across the full screen plus one sun-disk transmittance LUT sample).",
+      "memoryNotes": "The three LUTs total about 0.30 MB (far smaller than a single 2K static skybox texture) and support real-time evolution of sun angle, planet altitude, and ozone or haze parameters.",
+      "gains": "Reduces physical atmosphere from O(W x H x 40) to O(1) screen sampling, while gaining geometric-series infinite-order multiple scattering (removing the sunset black band), non-linear horizon densification, physically consistent distant-mountain aerial perspective, and accurate sky reflection on lakes.",
+      "sacrifices": "Requires three tiny offscreen FP16 LUTs and the matching RenderGraph or ScriptableRenderPass scheduling. The sun disk must be composited separately at full resolution from the low-resolution sky-view LUT, or it becomes a blurry mosaic. Linear latitude mapping near the horizon bands, so the Hillaire non-linear latitude mapping must be implemented exactly.",
+      "bestFor": "Every open-world PC, console, or mid-to-high-end mobile project that wants a realistic day/night cycle and long-view-distance mountain layering.",
+      "avoidWhen": "Minimal low-end GLES2 devices without float render targets, or purely anime hand-painted skies that do not need physical scattering (fall back to the procedural gradient sky)."
+    },
+    "sky-clouds/billboard-parallax-clouds": {
+      "summary": "A zero-offscreen-RT multi-layer curved-shell cloud sea built for 60 fps mobile: the view ray is intersected with three spherical atmospheric shells (high cirrus at 7.8 km plus two parallax cumulus layers at 2.4 and 3.15 km), and one to three sun-directed offset samples fake cloud self-shadowing and two-lobe silver lining. It delivers a richly layered drifting cloudscape at under one sixth the cost of volumetric clouds.",
+      "mobileTier": "The absolute workhorse for dynamic cloud seas in mid-to-high-end commercial mobile (open-world RPGs, racing, battle royale): zero extra passes, zero offscreen render targets, only two 256-squared/128-squared 2D noise textures, full Early-Z terrain rejection, and a stable 60 fps at full resolution.",
+      "tbdrNotes": "No offscreen half-resolution render-target write-back or bilateral upsample bandwidth; everything runs as a skybox pass at the end of the main scene. Sphere-shell intersection instead of planar projection completely avoids the infinite UV stretching at the horizon that causes texture-sampling cache thrash.",
+      "textureTaps": "8-14 (2 for cirrus, 6 for the two cumulus layers, plus 1-3 sun-directed offset self-shadow steps).",
+      "memoryNotes": "Only a 256-squared RGBA8 2D cloud noise (64 KB) and a 128-squared weather coverage map (16 KB), under 100 KB of VRAM in total.",
+      "gains": "Dynamic wind drift, high cirrus, two-layer parallax thickness, and strong backlit silver lining at zero extra pass and very low mobile cost, a complete break from the rigid static skybox.",
+      "sacrifices": "You cannot truly fly an aircraft through the cloud volume (no 3D volumetric sampling or accurate mountain-to-cloud depth occlusion). Near-horizon clouds have weaker 3D vertical churn than true 3D raymarched volumetrics.",
+      "bestFor": "Ground-level and low-altitude dynamic cloud seas in the vast majority of 3D mobile games and mid-range PC projects.",
+      "avoidWhen": "Free flight through clouds, depth interaction where peaks pierce the cloud sea, or cinematic 3D cumulonimbus self-shadowing on console or PC AAA (upgrade to raymarched volumetric clouds)."
+    },
+    "sky-clouds/volumetric-raymarched-clouds": {
+      "summary": "A half-resolution 3D volumetric cloud raymarch based on the Horizon Zero Dawn architecture (Andrew Schneider / Nubis): WebGL2-native 32-cubed Perlin-Worley shape and erosion 3D textures, adaptive coarse/fine steps, a 4-step sun shadow cone, Oz 4-octave multiple-scattering cloud-base brightening, and depth-aware bilateral upsampling.",
+      "mobileTier": "Recommended only for PC, console, and flagship mobile chips (Snapdragon 8 Gen 2+, Apple A16+) at 0.5x half resolution or 4x4 checkerboard 16-frame temporal reprojection. Running full-screen 3D texture raymarching on mid/low-end mobile immediately saturates texture-sampling and compute budgets, so degrade to the multi-layer curved-shell parallax dome.",
+      "tbdrNotes": "Half resolution (0.5x) cuts raymarch pixel count by 75%, and a conservative 2x2 depth early-out skips foreground mountain and building pixels. But trilinear 3D texture sampling (8 texels each) combined with a 4-step sun shadow cone is still heavy on mobile GPUs; in practice always combine it with 4x4 checkerboard frame-split reprojection.",
+      "textureTaps": "30-90 (half-resolution adaptive steps plus 4-step sun shadow cone 3D sampling, with coarse spatial steps and early-out).",
+      "memoryNotes": "A 32-cubed RGBA8 3D Perlin-Worley texture is only 128 KB (commercial projects often use 128-cubed R8/RGBA8 at 2-8 MB). The half-resolution cloud target is about 4 MB at 1080p.",
+      "gains": "Truly 3D churning cloudscapes, thick sunward self-shadowing, brilliant gold-silver linings, and soft blue-grey multiple-scattering cloud bases. Supports accurate mountain depth occlusion, arbitrary through-cloud views, and evolving dynamic weather coverage.",
+      "sacrifices": "Half-resolution native 3D marching plus the sun shadow cone is far more expensive than a 2D parallax dome. Low per-frame step counts need IGN jitter and temporal TAA or reprojection to smooth noise. Bilateral upsampling without depth-edge protection halos along ridge silhouettes.",
+      "bestFor": "PC and console AAA open worlds, flight simulators, and the high-quality tier on flagship phones.",
+      "avoidWhen": "Mid/low-end mobile, or projects without a through-cloud requirement that must hold a 4 ms sky budget (fall back to the multi-layer curved-shell parallax dome)."
+    },
+    "sky-clouds/realtime-volumetric-sky-pipeline": {
+      "summary": "A next-gen architecture reference for all-weather 4K/60fps open-world skies: Hillaire multiple-scattering atmosphere, 4x4 Bayer checkerboard 16-frame temporal reprojection, 3x3 neighbourhood variance anti-ghosting, a synchronized 256-squared dynamic cloud shadow map for terrain and volumetric fog, and compute 128-cubed 3D noise baking, with complete production HLSL compute source.",
+      "mobileTier": "On flagship mobile chips with compute shader support (GLES 3.1+, Vulkan, Metal), 4x4 checkerboard 16-frame reprojection is actually the only key that brings volumetric clouds inside a 2 ms budget, because each frame traces just 1/16 of the pixels. Mid/low-end devices should still fall back to the multi-layer curved-shell parallax dome.",
+      "tbdrNotes": "Splitting half-resolution volumetric clouds into 1/16 sub-pixel tracing plus a lightweight compute reprojection cuts total texture bandwidth and ALU by 85%+ versus full single-frame tracing. Note that the history ping-pong must use a double-buffered SRV-to-UAV separation to avoid in-place typed UAV load errors on DX11, Metal, and Vulkan.",
+      "textureTaps": "4-12 (amortized to 1/16 of pixels stepped per frame plus 3x3 neighbourhood variance clamping).",
+      "memoryNotes": "A 128-cubed R8/RGBA8 shape noise plus 32-cubed erosion noise is about 4-8 MB. Two half-resolution history cloud targets and a 256-squared dynamic cloud shadow map total about 8.2 MB at 1080p.",
+      "gains": "Tracing just 1/16 of pixels per frame converges to cinematic, noise-free 3D volumetric clouds, while producing a 256-squared dynamic cloud shadow map for free that projects onto terrain, grass seas, and froxel volumetric fog, closing the sky-atmosphere-cloud-ground lighting loop.",
+      "sacrifices": "Requires a compute shader, the previous-frame depth buffer, and persistent ping-pong RTHandles. Rapid camera whips or teleports need accurate disocclusion handling and _IsFirstFrame cold-start clearing, or clouds ghost and smear.",
+      "bestFor": "PC and console AAA open worlds (Horizon, RDR2, UE5, Unity HDRP), flight simulators, and the high-quality tier on flagship phones.",
+      "avoidWhen": "WebGL2 without compute shader support, or mid/low-end mobile projects that are extremely sensitive to VRAM and development complexity.",
+      "previewNote": "Full 4x4 checkerboard temporal reprojection, compute 128-cubed 3D noise baking, and cross-frame dynamic cloud shadow coupling require compute shaders and persistent cross-frame read/write storage textures. This entry provides production Unity URP/HDRP HLSL compute source (volumetric-cloud-reproject.compute.hlsl.txt) plus the architectural coupling with atmosphere and volumetric fog.",
+      "externalRepos": [
+        {
+          "title": "Unreal Engine 5 Volumetric Cloud & Sky Atmosphere Coupling Docs",
+          "engine": "Unreal Engine 5",
+          "url": "https://dev.epicgames.com/documentation/en-us/unreal-engine/volumetric-cloud-component-in-unreal-engine",
+          "notes": "UE5's official production sky system: Hillaire SkyAtmosphere + Volumetric Cloud + Cloud Shadow Map + 3D aerial perspective froxel, seamlessly coupled."
+        },
+        {
+          "title": "Unity Volumetric Clouds (HDRP) & Compute Reprojection Reference",
+          "engine": "Unity 6 (HDRP / URP)",
+          "url": "https://docs.unity3d.com/Packages/com.unity.render-pipelines.high-definition@17.0/manual/Override-Volumetric-Clouds.html",
+          "notes": "Unity's official volumetric cloud docs: low/medium/high quality frame-split reprojection, local and global cloud shadow projection, and custom 3D shape and erosion noise."
+        },
+        {
+          "title": "Andrew Schneider — Nubis / Real-Time Volumetric Cloudscapes of Horizon Zero Dawn",
+          "engine": "SIGGRAPH Course (Guerrilla Games)",
+          "url": "https://www.guerrilla-games.com/read/the-real-time-volumetric-cloudscapes-of-horizon-zero-dawn",
+          "notes": "The foundational modern real-time volumetric cloud paper and slides: Perlin-Worley 3D modeling, Beer-Powder frosting, multiple-scattering approximations, and the full 16-frame checkerboard reprojection."
+        }
+      ]
+    }
+  }
+}

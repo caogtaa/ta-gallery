@@ -8,6 +8,7 @@ import { ComparisonTable } from './components/ComparisonTable';
 import { CompareTray } from './components/CompareTray';
 import { HomeGallery } from './components/HomeGallery';
 import { LabViewport } from './components/LabViewport';
+import { useI18n } from './i18n';
 
 const catalog = catalogJson as unknown as CatalogData;
 
@@ -46,11 +47,12 @@ const captureTechId = initialParams.get('capture') ? initialParams.get('tech') :
 const captureTech = captureTechId ? catalog.techniques.find((t) => t.id === captureTechId) : null;
 
 function SiteHeader({ view, onNavigate }: { view: AppView; onNavigate: (next: AppView) => void }) {
+  const { t, lang, setLang } = useI18n();
   const isLab = view === 'lab';
   const nav = [
-    { id: 'home' as const, label: '浏览图鉴' },
-    { id: 'table' as const, label: '对比表' },
-    { id: 'lab' as const, label: '实验室' },
+    { id: 'home' as const, label: t('nav.home') },
+    { id: 'table' as const, label: t('nav.table') },
+    { id: 'lab' as const, label: t('nav.lab') },
   ];
 
   return (
@@ -68,11 +70,11 @@ function SiteHeader({ view, onNavigate }: { view: AppView; onNavigate: (next: Ap
             <span className="flex items-baseline gap-2">
               <span className="font-display text-[15px] leading-none font-bold tracking-tight">TA Gallery</span>
               <span className={`font-mono text-[8.5px] tracking-[0.16em] uppercase ${isLab ? 'text-white/45' : 'text-ink-3'}`}>
-                技术美术图鉴
+                {t('brand.sub')}
               </span>
             </span>
             <span className={`mt-0.5 block font-mono text-[8.5px] tracking-[0.1em] uppercase ${isLab ? 'text-white/35' : 'text-ink-3'}`}>
-              61 techniques / 10 fields
+              {t('brand.stats')}
             </span>
           </span>
         </button>
@@ -98,15 +100,29 @@ function SiteHeader({ view, onNavigate }: { view: AppView; onNavigate: (next: Ap
           ))}
         </nav>
 
-        <p className={`hidden text-right font-mono text-[9px] leading-relaxed tracking-[0.08em] md:block ${isLab ? 'text-white/35' : 'text-ink-3'}`}>
-          {isLab ? '暗房模式 / 实时 WebGL' : '同一测试场 · 同一束光 · 同一个相机'}
-        </p>
+        <div className="flex items-center gap-3">
+          <p className={`hidden text-right font-mono text-[9px] leading-relaxed tracking-[0.08em] md:block ${isLab ? 'text-white/35' : 'text-ink-3'}`}>
+            {isLab ? t('header.noteLab') : t('header.noteHome')}
+          </p>
+          <button
+            onClick={() => setLang(lang === 'en' ? 'zh' : 'en')}
+            aria-label={t('lang.aria')}
+            className={`shrink-0 border px-2 py-1 font-mono text-[9px] tracking-[0.14em] uppercase transition ${
+              isLab
+                ? 'border-white/20 text-white/70 hover:border-[#e8b48f] hover:text-[#e8b48f]'
+                : 'border-rule text-ink-2 hover:border-rust hover:text-rust'
+            }`}
+          >
+            {lang === 'en' ? t('lang.switchToZh') : t('lang.switchToEn')}
+          </button>
+        </div>
       </div>
     </header>
   );
 }
 
 function SiteFooter({ onNavigate }: { onNavigate: (next: AppView) => void }) {
+  const { t } = useI18n();
   return (
     <footer className="border-t border-rule bg-paper pb-24 sm:pb-16">
       <div className="mx-auto grid max-w-[1340px] gap-8 px-5 py-10 sm:px-8 lg:grid-cols-12">
@@ -115,41 +131,39 @@ function SiteFooter({ onNavigate }: { onNavigate: (next: AppView) => void }) {
             <span className="flex h-7 w-7 items-center justify-center bg-rust font-display text-[11px] font-black text-paper">TA</span>
             <span className="font-display text-[14px] font-bold text-ink">TA Gallery</span>
           </div>
-          <p className="mt-4 max-w-[26rem] text-[12px] leading-[1.8] text-ink-2">
-            给人类看的渲染技巧图鉴，也给 AI Agent 用的移植素材库。所有 Demo 都在你的浏览器里实时运行，没有录屏，也没有概念图。
-          </p>
+          <p className="mt-4 max-w-[26rem] text-[12px] leading-[1.8] text-ink-2">{t('footer.intro')}</p>
         </div>
 
         <div className="lg:col-span-3">
-          <p className="font-mono text-[9px] tracking-[0.18em] text-ink-3 uppercase">Browse</p>
+          <p className="font-mono text-[9px] tracking-[0.18em] text-ink-3 uppercase">{t('footer.browse')}</p>
           <div className="mt-3 flex flex-col items-start gap-2 text-[12px] text-ink-2">
             <button onClick={() => onNavigate('home')} className="hover:text-rust">
-              技术面图鉴
+              {t('footer.link.gallery')}
             </button>
             <button onClick={() => onNavigate('table')} className="hover:text-rust">
-              完整对比表
+              {t('footer.link.table')}
             </button>
             <button onClick={() => onNavigate('lab')} className="hover:text-rust">
-              卷帘实验室
+              {t('footer.link.lab')}
             </button>
           </div>
         </div>
 
         <div className="lg:col-span-4">
-          <p className="font-mono text-[9px] tracking-[0.18em] text-ink-3 uppercase">Notes</p>
+          <p className="font-mono text-[9px] tracking-[0.18em] text-ink-3 uppercase">{t('footer.notes')}</p>
           <p className="mt-3 font-mono text-[10px] leading-[1.9] text-ink-3">
-            Built with React · three.js · Vite
+            {t('footer.builtWith')}
             <br />
-            截图由无头浏览器从实时 Demo 截取
+            {t('footer.shotsNote')}
             <br />
-            移动端结论来自 malioc 与 CPU 基准脚本，而非 PC 帧率
+            {t('footer.mobileNote')}
           </p>
         </div>
       </div>
       <div className="border-t border-rule/70">
         <div className="mx-auto flex max-w-[1340px] flex-wrap items-center justify-between gap-2 px-5 py-4 font-mono text-[9px] tracking-[0.08em] text-ink-3 sm:px-8">
-          <span>TA Gallery · 2026</span>
-          <span>所有截图均为无头浏览器实时截帧 · 未做后期合成</span>
+          <span>{t('footer.copyright')}</span>
+          <span>{t('footer.shotsLine')}</span>
         </div>
       </div>
     </footer>

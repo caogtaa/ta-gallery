@@ -40,6 +40,19 @@ export const CATEGORY_BLURB: Record<string, string> = {
   water: '算出来的反光，和真正起伏的几何海浪。',
 };
 
+export const CATEGORY_BLURB_EN: Record<string, string> = {
+  fog: 'From a thin haze to volumetric fog with visible light shafts.',
+  foliage: 'How grass grows, how trees let light through, and why to stop over-using discard.',
+  'gi-reflections': 'Reflections are all fake. Some are just harder to catch.',
+  navigation: 'A hundred agents squeezing through one door without bumping into each other.',
+  npr: 'Outlines, toon bands, halftone dots: painting a 3D frame to look 2D.',
+  'post-processing': 'Bloom, depth of field, anti-aliasing: the last mile before the frame ships.',
+  shadows: 'From a fake blob under the feet to movable virtual shadow maps.',
+  'sky-clouds': 'A gradient sky, or a whole atmosphere that actually scatters.',
+  terrain: 'Hiding the seam between two textures inside a rock crevice.',
+  water: 'Computed reflections, and geometry that genuinely rolls.',
+};
+
 export interface CuratedCompare {
   id: string;
   kicker: string;
@@ -49,6 +62,11 @@ export interface CuratedCompare {
   rightId: string;
   leftLabel: string;
   rightLabel: string;
+  kicker_en?: string;
+  title_en?: string;
+  note_en?: string;
+  leftLabel_en?: string;
+  rightLabel_en?: string;
 }
 
 export const CURATED_COMPARES: CuratedCompare[] = [
@@ -61,6 +79,12 @@ export const CURATED_COMPARES: CuratedCompare[] = [
     rightId: 'shadows/pcf-shadow',
     leftLabel: 'Planar',
     rightLabel: 'PCF',
+    kicker_en: 'Shadows / hardness',
+    title_en: 'Planar vs PCF',
+    note_en:
+      'One projects a shadow onto a plane; the other samples a shadow map several times. The difference is the edge — and how many taps it costs every frame.',
+    leftLabel_en: 'Planar',
+    rightLabel_en: 'PCF',
   },
   {
     id: 'outline-methods',
@@ -71,6 +95,12 @@ export const CURATED_COMPARES: CuratedCompare[] = [
     rightId: 'npr/screen-space-outline',
     leftLabel: '法线外扩',
     rightLabel: '屏幕空间',
+    kicker_en: 'NPR / outlines',
+    title_en: 'Inverted hull vs screen space',
+    note_en:
+      'Redraw the model along its normals: cheap, but it tears on hard edges. Detect depth and normal discontinuities in screen space: robust, but costs extra render targets.',
+    leftLabel_en: 'Inverted hull',
+    rightLabel_en: 'Screen space',
   },
   {
     id: 'water-honesty',
@@ -81,48 +111,77 @@ export const CURATED_COMPARES: CuratedCompare[] = [
     rightId: 'water/gerstner-planar-ocean',
     leftLabel: 'Fresnel',
     rightLabel: 'Gerstner',
+    kicker_en: 'Water / fake vs real',
+    title_en: 'Fresnel vs Gerstner',
+    note_en:
+      'One is a reflection faked for mobile; the other is geometry that actually rises and bends its own normals.',
+    leftLabel_en: 'Fresnel',
+    rightLabel_en: 'Gerstner',
   },
 ];
 
-export const CATEGORY_QUICK_COMPARES: Record<string, Array<{ label: string; leftId: string; rightId: string }>> = {
+export interface QuickCompare {
+  label: string;
+  label_en?: string;
+  leftId: string;
+  rightId: string;
+}
+
+export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
   shadows: [
-    { label: '硬边 Planar vs 软边 PCF', leftId: 'shadows/planar-shadow', rightId: 'shadows/pcf-shadow' },
-    { label: 'PCF vs 接触硬化 PCSS', leftId: 'shadows/pcf-shadow', rightId: 'shadows/pcss-shadow' },
+    { label: '硬边 Planar vs 软边 PCF', label_en: 'Hard Planar vs soft PCF', leftId: 'shadows/planar-shadow', rightId: 'shadows/pcf-shadow' },
+    { label: 'PCF vs 接触硬化 PCSS', label_en: 'PCF vs contact-hardening PCSS', leftId: 'shadows/pcf-shadow', rightId: 'shadows/pcss-shadow' },
   ],
   fog: [
-    { label: '距离雾 vs 高度雾', leftId: 'fog/distance-exp-fog', rightId: 'fog/analytical-height-fog' },
-    { label: '光线步进 vs Froxel 体积雾', leftId: 'fog/raymarched-volumetric-fog', rightId: 'fog/froxel-volumetric-fog' },
+    { label: '距离雾 vs 高度雾', label_en: 'Distance fog vs height fog', leftId: 'fog/distance-exp-fog', rightId: 'fog/analytical-height-fog' },
+    { label: '光线步进 vs Froxel 体积雾', label_en: 'Raymarch vs froxel volumetrics', leftId: 'fog/raymarched-volumetric-fog', rightId: 'fog/froxel-volumetric-fog' },
   ],
   npr: [
-    { label: '法线外扩 vs 屏幕空间描边', leftId: 'npr/inverted-hull-outline', rightId: 'npr/screen-space-outline' },
-    { label: '赛璐璐角色 vs 油画滤镜', leftId: 'npr/anime-character-npr', rightId: 'npr/kuwahara-painterly' },
+    { label: '法线外扩 vs 屏幕空间描边', label_en: 'Inverted hull vs screen-space outline', leftId: 'npr/inverted-hull-outline', rightId: 'npr/screen-space-outline' },
+    { label: '赛璐璐角色 vs 油画滤镜', label_en: 'Cel character vs painterly filter', leftId: 'npr/anime-character-npr', rightId: 'npr/kuwahara-painterly' },
   ],
   'post-processing': [
-    { label: '色调映射 vs 双重 Kawase 辉光', leftId: 'post-processing/tonemapping-lut', rightId: 'post-processing/dual-kawase-bloom' },
-    { label: 'SSAO/GTAO vs Bokeh 景深', leftId: 'post-processing/ssao-gtao', rightId: 'post-processing/bokeh-dof' },
+    { label: '色调映射 vs 双重 Kawase 辉光', label_en: 'Tonemapping vs dual Kawase bloom', leftId: 'post-processing/tonemapping-lut', rightId: 'post-processing/dual-kawase-bloom' },
+    { label: 'SSAO/GTAO vs Bokeh 景深', label_en: 'SSAO/GTAO vs bokeh DoF', leftId: 'post-processing/ssao-gtao', rightId: 'post-processing/bokeh-dof' },
   ],
   terrain: [
-    { label: '线性 Splat vs 高度混合', leftId: 'terrain/linear-splatmap', rightId: 'terrain/height-blend-terrain' },
-    { label: '高度混合 vs 三平面悬崖', leftId: 'terrain/height-blend-terrain', rightId: 'terrain/triplanar-cliff-terrain' },
+    { label: '线性 Splat vs 高度混合', label_en: 'Linear splat vs height blend', leftId: 'terrain/linear-splatmap', rightId: 'terrain/height-blend-terrain' },
+    { label: '高度混合 vs 三平面悬崖', label_en: 'Height blend vs triplanar cliffs', leftId: 'terrain/height-blend-terrain', rightId: 'terrain/triplanar-cliff-terrain' },
   ],
   foliage: [
-    { label: 'Alpha 卡片 vs 几何草叶', leftId: 'foliage/alpha-card-grass', rightId: 'foliage/instanced-blade-grass' },
-    { label: '草海 vs 可踩踏的草海', leftId: 'foliage/instanced-blade-grass', rightId: 'foliage/interactive-trampling-wind' },
+    { label: 'Alpha 卡片 vs 几何草叶', label_en: 'Alpha cards vs geometry blades', leftId: 'foliage/alpha-card-grass', rightId: 'foliage/instanced-blade-grass' },
+    { label: '草海 vs 可踩踏的草海', label_en: 'Grass field vs trampleable grass', leftId: 'foliage/instanced-blade-grass', rightId: 'foliage/interactive-trampling-wind' },
   ],
   navigation: [
-    { label: '网格 A* vs NavMesh 漏斗', leftId: 'navigation/grid-astar-jps', rightId: 'navigation/navmesh-funnel' },
-    { label: '流场 vs ORCA 避障', leftId: 'navigation/flow-field-crowd', rightId: 'navigation/orca-rvo2-avoidance' },
+    { label: '网格 A* vs NavMesh 漏斗', label_en: 'Grid A* vs NavMesh funnel', leftId: 'navigation/grid-astar-jps', rightId: 'navigation/navmesh-funnel' },
+    { label: '流场 vs ORCA 避障', label_en: 'Flow field vs ORCA avoidance', leftId: 'navigation/flow-field-crowd', rightId: 'navigation/orca-rvo2-avoidance' },
   ],
   water: [
-    { label: 'Fresnel 水面 vs 深度折射', leftId: 'water/mobile-fresnel-water', rightId: 'water/depth-refraction-caustics' },
-    { label: '深度折射 vs Gerstner 海浪', leftId: 'water/depth-refraction-caustics', rightId: 'water/gerstner-planar-ocean' },
+    { label: 'Fresnel 水面 vs 深度折射', label_en: 'Fresnel water vs depth refraction', leftId: 'water/mobile-fresnel-water', rightId: 'water/depth-refraction-caustics' },
+    { label: '深度折射 vs Gerstner 海浪', label_en: 'Depth refraction vs Gerstner ocean', leftId: 'water/depth-refraction-caustics', rightId: 'water/gerstner-planar-ocean' },
   ],
   'gi-reflections': [
-    { label: '盒投影 CubeMap vs SSR', leftId: 'gi-reflections/box-projected-cubemap', rightId: 'gi-reflections/screen-space-reflections' },
-    { label: '球谐探针 vs 半分辨率 SSGI', leftId: 'gi-reflections/spherical-harmonics-gi', rightId: 'gi-reflections/screen-space-gi' },
+    { label: '盒投影 CubeMap vs SSR', label_en: 'Box-projected cubemap vs SSR', leftId: 'gi-reflections/box-projected-cubemap', rightId: 'gi-reflections/screen-space-reflections' },
+    { label: '球谐探针 vs 半分辨率 SSGI', label_en: 'SH probes vs half-res SSGI', leftId: 'gi-reflections/spherical-harmonics-gi', rightId: 'gi-reflections/screen-space-gi' },
   ],
   'sky-clouds': [
-    { label: '艺术渐变 vs 物理散射天空', leftId: 'sky-clouds/procedural-gradient-sky', rightId: 'sky-clouds/rayleigh-mie-sky' },
-    { label: '单散射 vs Hillaire 2020 LUT', leftId: 'sky-clouds/rayleigh-mie-sky', rightId: 'sky-clouds/hillaire-atmosphere-lut' },
+    { label: '艺术渐变 vs 物理散射天空', label_en: 'Artistic gradient vs scattering sky', leftId: 'sky-clouds/procedural-gradient-sky', rightId: 'sky-clouds/rayleigh-mie-sky' },
+    { label: '单散射 vs Hillaire 2020 LUT', label_en: 'Single scattering vs Hillaire 2020 LUT', leftId: 'sky-clouds/rayleigh-mie-sky', rightId: 'sky-clouds/hillaire-atmosphere-lut' },
   ],
 };
+
+export function localizedCompare(compare: CuratedCompare, lang: 'zh' | 'en'): CuratedCompare {
+  if (lang !== 'en') return compare;
+  return {
+    ...compare,
+    kicker: compare.kicker_en ?? compare.kicker,
+    title: compare.title_en ?? compare.title,
+    note: compare.note_en ?? compare.note,
+    leftLabel: compare.leftLabel_en ?? compare.leftLabel,
+    rightLabel: compare.rightLabel_en ?? compare.rightLabel,
+  };
+}
+
+export function localizedQuickCompareLabel(compare: QuickCompare, lang: 'zh' | 'en'): string {
+  return lang === 'en' ? compare.label_en ?? compare.label : compare.label;
+}

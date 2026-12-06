@@ -18,6 +18,7 @@ import type {
   TechniqueRuntime,
 } from '@shared/types/technique';
 import { loadTechniqueFactory } from '../registry/demos';
+import { useI18n } from '../i18n';
 import { getApiBadgeClass, getMobileBadgeMeta } from '../utils/badges';
 import { ConstraintPanel } from './ConstraintPanel';
 import { SpecInspector } from './SpecInspector';
@@ -44,7 +45,9 @@ function ExternalOnlyCard({
   onSwitchFallback?: (fallbackId: string) => void;
   compact?: boolean;
 }) {
-  const mobileBadge = getMobileBadgeMeta(tech.mobile.suitability);
+  const { t, lang, tech: techText } = useI18n();
+  const text = techText(tech);
+  const mobileBadge = getMobileBadgeMeta(tech.mobile.suitability, lang);
   return (
     <div
       className={`flex h-full w-full flex-col items-center overflow-y-auto bg-[#12100d]/95 px-5 pt-14 pb-16 text-center backdrop-blur-sm ${
@@ -55,7 +58,7 @@ function ExternalOnlyCard({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-md border border-orange-500/40 bg-orange-500/15 px-2 py-0.5 text-[11px] font-semibold text-orange-300">
             <AlertTriangle className="h-3.5 w-3.5" />
-            引擎专属方案（浏览器无实时 Demo）
+            {t('ext.badge')}
           </span>
           <div className="flex gap-1.5">
             <span className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${getApiBadgeClass(tech.backend.min_api)}`}>
@@ -68,29 +71,29 @@ function ExternalOnlyCard({
         </div>
 
         <div>
-          <h3 className="text-base font-bold text-slate-50">{tech.title}</h3>
+          <h3 className="text-base font-bold text-slate-50">{text.title}</h3>
           <p className="mt-1 text-xs leading-relaxed text-slate-400">
-            {tech.demo.preview_note ?? tech.summary}
+            {text.previewNote || text.summary}
           </p>
         </div>
 
         <div className="space-y-1.5 rounded-lg border border-slate-800 bg-[#0d0b08] p-3 text-xs">
           <div>
-            <span className="font-semibold text-emerald-300">获得：</span>
-            <span className="text-slate-300">{tech.tradeoffs.gains}</span>
+            <span className="font-semibold text-emerald-300">{t('ext.gains')}</span>
+            <span className="text-slate-300">{text.gains}</span>
           </div>
           <div>
-            <span className="font-semibold text-rose-300">牺牲：</span>
-            <span className="text-slate-300">{tech.tradeoffs.sacrifices}</span>
+            <span className="font-semibold text-rose-300">{t('ext.sacrifice')}</span>
+            <span className="text-slate-300">{text.sacrifices}</span>
           </div>
         </div>
 
-        {tech.demo.external_repos.length > 0 && (
+        {text.externalRepos.length > 0 && (
           <div className="space-y-1.5">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              外部引擎参考工程与文档
+              {t('ext.repos')}
             </div>
-            {tech.demo.external_repos.map((repo) => (
+            {text.externalRepos.map((repo) => (
               <a
                 key={repo.url}
                 href={repo.url}
@@ -115,7 +118,7 @@ function ExternalOnlyCard({
             onClick={() => onSwitchFallback(tech.tradeoffs.fallback_to!)}
             className="w-full rounded-lg bg-cyan-500/15 py-2 text-xs font-semibold text-cyan-200 ring-1 ring-cyan-500/40 transition hover:bg-cyan-500/25"
           >
-            切换到可实时预览的降级方案 ({tech.tradeoffs.fallback_to})
+            {t('ext.switch', { id: tech.tradeoffs.fallback_to })}
           </button>
         )}
       </div>
@@ -134,6 +137,7 @@ function StatsBadgeStrip({
   stats: RuntimeStats | null;
   accent: 'cyan' | 'indigo';
 }) {
+  const { t, tech: techText } = useI18n();
   const mali = tech.static_analysis?.malioc;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-800/90 bg-[#0d0b08]/90 px-3 py-1.5 text-[11px] backdrop-blur-md">
@@ -142,7 +146,7 @@ function StatsBadgeStrip({
           {label}
         </span>
       )}
-      <span className="font-medium text-slate-100">{tech.title}</span>
+      <span className="font-medium text-slate-100">{techText(tech).title}</span>
       {stats ? (
         stats.cpuStepMs !== undefined ? (
           <>
@@ -167,12 +171,12 @@ function StatsBadgeStrip({
             )}
             {stats.activeAgents !== undefined && (
               <span className="font-mono text-slate-400">
-                实体 <strong className="text-cyan-300">{stats.activeAgents}</strong>
+                {t('stats.agents')} <strong className="text-cyan-300">{stats.activeAgents}</strong>
               </span>
             )}
             {stats.cpuOpsLabel && (
               <span className="font-mono text-slate-400">
-                负载 <strong className="text-indigo-300">{stats.cpuOpsLabel}</strong>
+                {t('stats.load')} <strong className="text-indigo-300">{stats.cpuOpsLabel}</strong>
               </span>
             )}
           </>
@@ -185,7 +189,8 @@ function StatsBadgeStrip({
               DC <strong className="text-slate-200">{stats.drawCalls}</strong>
             </span>
             <span className="font-mono text-slate-400">
-              RT带宽 <strong className={stats.estimatedRtBandwidthMb > 0 ? 'text-amber-300' : 'text-emerald-300'}>
+              {t('stats.rtBandwidth')}{' '}
+              <strong className={stats.estimatedRtBandwidthMb > 0 ? 'text-amber-300' : 'text-emerald-300'}>
                 {stats.estimatedRtBandwidthMb.toFixed(2)} MB/f
               </strong>
             </span>
@@ -197,7 +202,7 @@ function StatsBadgeStrip({
           </>
         )
       ) : (
-        <span className="font-mono text-orange-300">External-Only</span>
+        <span className="font-mono text-orange-300">{t('stats.external')}</span>
       )}
       {mali && (
         <span className="font-mono text-slate-400">
@@ -220,6 +225,7 @@ export const LabViewport: React.FC<LabViewportProps> = ({
   onChangeLayoutMode,
   onChangeConstraints,
 }) => {
+  const { t, lang, category: categoryText, tech: techText } = useI18n();
   const canvasHostRef = React.useRef<HTMLDivElement | null>(null);
   const engineRef = React.useRef<CompareEngine | null>(null);
   const leftRuntimeRef = React.useRef<TechniqueRuntime | null>(null);
@@ -382,7 +388,7 @@ export const LabViewport: React.FC<LabViewportProps> = ({
                   }`}
                 >
                   <Square className="h-3 w-3" />
-                  单视图
+                  {t('lab.single')}
                 </button>
                 <button
                   onClick={() => onChangeLayoutMode('split')}
@@ -391,7 +397,7 @@ export const LabViewport: React.FC<LabViewportProps> = ({
                   }`}
                 >
                   <ArrowLeftRight className="h-3 w-3" />
-                  卷帘对比
+                  {t('lab.split')}
                 </button>
                 <button
                   onClick={() => onChangeLayoutMode('side-by-side')}
@@ -400,28 +406,28 @@ export const LabViewport: React.FC<LabViewportProps> = ({
                   }`}
                 >
                   <Columns2 className="h-3 w-3" />
-                  并排双视口
+                  {t('lab.sbs')}
                 </button>
               </div>
 
               {/* Technique A selector (grouped by category) */}
               <div className="flex items-center gap-1.5">
                 <span className="rounded bg-cyan-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold text-cyan-300">
-                  {isComparing ? 'A' : '方案'}
+                  {isComparing ? 'A' : t('lab.technique')}
                 </span>
                 <select
                   value={leftId}
                   onChange={(e) => onChangeLeftId(e.target.value)}
-                  aria-label="方案 A"
+                  aria-label={t('lab.selectA')}
                   className="max-w-[70vw] rounded-lg border border-slate-700 bg-[#0d0b08] px-2.5 py-1 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none sm:max-w-none"
                 >
                   {categories.map((cat) => (
-                    <optgroup key={cat.id} label={`${cat.title} (${cat.title_en})`}>
+                    <optgroup key={cat.id} label={`${categoryText(cat).title} (${lang === 'en' ? cat.title : cat.title_en})`}>
                       {techniques
-                        .filter((t) => t.category === cat.id)
-                        .map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.title} ({t.backend.min_api})
+                        .filter((tech) => tech.category === cat.id)
+                        .map((tech) => (
+                          <option key={tech.id} value={tech.id}>
+                            {techText(tech).title} ({tech.backend.min_api})
                           </option>
                         ))}
                     </optgroup>
@@ -438,14 +444,14 @@ export const LabViewport: React.FC<LabViewportProps> = ({
                   <select
                     value={rightId}
                     onChange={(e) => onChangeRightId(e.target.value)}
-                    aria-label="方案 B"
+                    aria-label={t('lab.selectB')}
                     className="max-w-[70vw] rounded-lg border border-slate-700 bg-[#0d0b08] px-2.5 py-1 text-xs text-slate-100 focus:border-indigo-500 focus:outline-none sm:max-w-none"
                   >
                     {techniques
-                      .filter((t) => t.demo.scene === leftTech.demo.scene)
-                      .map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.title} ({t.backend.min_api})
+                      .filter((tech) => tech.demo.scene === leftTech.demo.scene)
+                      .map((tech) => (
+                        <option key={tech.id} value={tech.id}>
+                          {techText(tech).title} ({tech.backend.min_api})
                         </option>
                       ))}
                   </select>
@@ -455,14 +461,14 @@ export const LabViewport: React.FC<LabViewportProps> = ({
 
             <div className="flex items-center gap-2">
               <span className="hidden font-mono text-[11px] text-slate-500 sm:inline">
-                PC参考帧率: {fps} FPS (不代表移动端)
+                {t('lab.fps', { n: fps })}
               </span>
               <button
                 onClick={() => engineRef.current?.resetCamera()}
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-[#0d0b08] px-2.5 py-1 text-xs text-slate-300 transition hover:border-cyan-500/50 hover:text-cyan-200"
               >
                 <RotateCcw className="h-3 w-3" />
-                重置视角
+                {t('lab.reset')}
               </button>
             </div>
           </div>
@@ -502,7 +508,7 @@ export const LabViewport: React.FC<LabViewportProps> = ({
                 onPointerDown={startSplitDrag}
                 style={{ left: `${splitRatio * 100}%` }}
                 className="group absolute inset-y-0 z-30 -ml-3 flex w-6 cursor-ew-resize items-center justify-center select-none"
-                title="拖动卷帘对比左右方案"
+                title={t('lab.dragTitle')}
               >
                 <div className="h-full w-[2px] bg-cyan-400/90 shadow-[0_0_12px_rgba(217,152,99,0.85)]" />
                 <div className="absolute flex items-center gap-0.5 rounded-full border border-cyan-300/80 bg-[#0d0b08]/95 px-2 py-1 text-[10px] font-semibold text-cyan-200 shadow-lg transition group-hover:scale-105">
@@ -520,7 +526,7 @@ export const LabViewport: React.FC<LabViewportProps> = ({
             <div className="pointer-events-none absolute top-3 left-3 z-20 hidden max-w-[calc(50%-1.25rem)] items-center gap-2 rounded-lg border border-cyan-500/30 bg-[#0d0b08]/85 px-2.5 py-1 text-xs backdrop-blur-md sm:flex">
               <span className="h-2 w-2 shrink-0 rounded-full bg-cyan-400" />
               <span className="min-w-0 truncate font-semibold text-slate-100">
-                {isComparing ? `A · ${leftTech.title}` : leftTech.title}
+                {isComparing ? `A · ${techText(leftTech).title}` : techText(leftTech).title}
               </span>
               <span className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] ${getApiBadgeClass(leftTech.backend.min_api)}`}>
                 {leftTech.backend.min_api}
@@ -530,7 +536,7 @@ export const LabViewport: React.FC<LabViewportProps> = ({
             {isComparing && (
               <div className="pointer-events-none absolute top-3 right-3 z-20 hidden max-w-[calc(50%-1.25rem)] items-center gap-2 rounded-lg border border-indigo-500/30 bg-[#0d0b08]/85 px-2.5 py-1 text-xs backdrop-blur-md sm:flex">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-indigo-400" />
-                <span className="min-w-0 truncate font-semibold text-slate-100">B · {rightTech.title}</span>
+                <span className="min-w-0 truncate font-semibold text-slate-100">B · {techText(rightTech).title}</span>
                 <span className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] ${getApiBadgeClass(rightTech.backend.min_api)}`}>
                   {rightTech.backend.min_api}
                 </span>
@@ -561,12 +567,12 @@ export const LabViewport: React.FC<LabViewportProps> = ({
           activeScene={activeScene}
           constraints={constraints}
           onChangeConstraints={onChangeConstraints}
-          leftTitle={leftTech.title}
+          leftTitle={techText(leftTech).title}
           leftControls={leftControls}
           leftParams={leftParams}
           onLeftParamChange={handleLeftParam}
           showRight={isComparing}
-          rightTitle={rightTech.title}
+          rightTitle={techText(rightTech).title}
           rightControls={rightControls}
           rightParams={rightParams}
           onRightParamChange={handleRightParam}

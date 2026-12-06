@@ -71,6 +71,8 @@ export interface ConstraintPreset {
   id: string;
   label: string;
   description: string;
+  label_en?: string;
+  description_en?: string;
   patch: Partial<GlobalConstraints>;
 }
 
@@ -79,24 +81,32 @@ export const CONSTRAINT_PRESETS: ConstraintPreset[] = [
     id: 'mobile-low',
     label: '中低端手游',
     description: '512 ShadowMap · 低采样档位（快速暴露分辨率锯齿与噪点）',
+    label_en: 'Budget mobile',
+    description_en: '512 shadow map · low sampling tier (quickly exposes resolution aliasing and noise)',
     patch: { shadowMapSize: 512, qualityTier: 'low' },
   },
   {
     id: 'mobile-mid',
     label: '主流移动机',
     description: '1024 ShadowMap · 中采样档位',
+    label_en: 'Mainstream mobile',
+    description_en: '1024 shadow map · medium sampling tier',
     patch: { shadowMapSize: 1024, qualityTier: 'medium' },
   },
   {
     id: 'desktop-high',
     label: 'PC / 主机高配',
     description: '2048 ShadowMap · 高采样档位',
+    label_en: 'High-end PC / console',
+    description_en: '2048 shadow map · high sampling tier',
     patch: { shadowMapSize: 2048, qualityTier: 'high' },
   },
   {
     id: 'extreme-low',
     label: '极限 256 压力',
     description: '256 ShadowMap · 用于直观观察锯齿与滤波半径放大效应',
+    label_en: 'Extreme 256 stress',
+    description_en: '256 shadow map · for seeing aliasing and magnified filter radius up close',
     patch: { shadowMapSize: 256, qualityTier: 'low' },
   },
 ];

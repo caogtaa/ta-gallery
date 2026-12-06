@@ -1,0 +1,89 @@
+{
+  "category": {
+    "title": "Foliage & Grass Sea Rendering",
+    "description": "Six core techniques behind modern open-world and mobile vegetation: the legacy alpha-test card baseline that exposes Early-Z breakage and overdraw, zero-discard instanced grass at tens of thousands of blades, persistent trail-RT trampling with wind, spherical normal transfer and backlit translucency for canopies, runtime-baked octahedral impostors for distant forests, and GPU-driven compute culling with micro-polygon foliage."
+  },
+  "techniques": {
+    "foliage/alpha-card-grass": {
+      "summary": "The classic GLES 2.0 crossed-quad grass billboard with alpha-test (discard) cutouts. Kept as the baseline for this discipline because it makes the classic mobile TBDR traps visible: discard disables Early-Z (Late-ZS) and stacked transparent pixels explode into overdraw.",
+      "mobileTier": "Only for sparse flower or shrub accents, or for ancient vertex-starved GLES 2.0 hardware. Modern large-scale grass should switch to instanced geometric blades, which stop the GPU from wasting 60%+ of its fill rate on transparent pixels.",
+      "tbdrNotes": "Fragment discard sets Arm Mali's has_late_zs_update, disabling hardware Early-ZS and hidden-surface removal. When near-field grass stacks 6-12 layers deep, even fully discarded pixels still pay for the texture fetch and branch, so overdraw tanks the frame rate. Turn on the overdraw heat map and it is immediately obvious.",
+      "textureTaps": "1 (alpha-cutout grass texture), but stacked overdraw often makes a single screen pixel execute 6-15 times.",
+      "memoryNotes": "Each clump is only 4-6 triangles, so geometry memory is tiny. The real pain is fill rate and mipmap alpha decay: a distant mip averages below the cutoff and the grass simply vanishes.",
+      "gains": "Very low vertex count (4-6 triangles per clump), fully compatible with GLES 2.0 and non-instanced legacy pipelines, and one hand-painted clump texture gives an instant mixed grass silhouette.",
+      "sacrifices": "Discard breaks mobile Early-Z (late ZS). Layers of empty transparent pixels cause severe overdraw. Shallow or grazing view angles expose the stiff crossed-card seam. With plain mipmaps, the average alpha of distant mips drops below the cutoff and grass thins out into nothing.",
+      "bestFor": "Sparse weeds and flowers on very low-end devices, and as the performance and quality baseline for geometric grass.",
+      "avoidWhen": "Large dense meadows, or first-person and low-angle grass on mobile. Upgrade to instanced geometric blades instead."
+    },
+    "foliage/instanced-blade-grass": {
+      "summary": "A single GPU instancing draw renders 16k-48k independent quadratically-bent bezier blades. No alpha-test discard at all, so mobile Early-Z survives and empty transparent pixels cost nothing. Adds view-dependent width preservation, cylindrical blade normals, and rolling gust highlights.",
+      "mobileTier": "The de facto standard for modern mid-to-high-end mobile and console/PC open-world grass (the core idea behind Ghost of Tsushima, Breath of the Wild, and Genshin). Zero discard, zero texture taps, low register pressure; with a 5-vertex/3-vertex distance LOD and compute density thinning it renders tens of thousands of blades smoothly on mobile.",
+      "tbdrNotes": "Completely removes the alpha-test Early-Z penalty and the 60%+ empty-transparent overdraw. The price is more vertex work, so on mobile degrade distant blades to a 3-vertex single triangle and fade height into the terrain color beyond 25-40 m to avoid sub-pixel micro-triangles.",
+      "textureTaps": "0 (fully procedural root-to-tip gradient fused with the terrain color, so zero fragment texture bandwidth).",
+      "memoryNotes": "The whole meadow shares one tiny 7-vertex / 5-triangle blade template plus 2x vec4 of per-blade instance data (32,000 blades cost about 1.0 MB), with no offscreen RTs.",
+      "gains": "Zero discard preserves hardware Early-Z. Zero empty-transparent overdraw. View-dependent widening eliminates thin-line shimmer. Every blade bends independently along a quadratic bezier in the wind, so backlit translucency and material response leave crossed cards far behind.",
+      "sacrifices": "Far more triangles than crossed cards (32,000 blades x 5 triangles = 160k), so low-end vertex throughput and distant micro-triangles are a concern; mid and far ranges need the 3-vertex LOD, density thinning, or a fallback to terrain color. Suited to slender blades and wheat, not to complex serrated broadleaf ferns.",
+      "bestFor": "Large meadows, wheat fields, reed marshes, and any mid-to-high-end mobile or PC open world, stylized or realistic.",
+      "avoidWhen": "Very low-end GLES 2.0 devices without instancing, or shrubs and flowers that need complex multi-lobed broadleaf silhouettes."
+    },
+    "foliage/interactive-trampling-wind": {
+      "summary": "A persistent 256x256 ping-pong trample-field RT stores world-space bend vectors and elastic recovery trails as characters or rolling props cross the meadow, while the vertex stage bends blades by angle with strict arc-length preservation. A zero-RT analytic sphere mode can be toggled on the same screen to compare mobile costs.",
+      "mobileTier": "The standard grass interaction for mainstream open-world mobile games (Genshin, Wuthering Waves, Zelda). The trail RT is only 256x256 RGBA16F (1 MB for both buffers, one very cheap full-screen decay pass), which avoids RGBA8 exponential-decay quantization lock-up at 60/120 FPS and still supports dozens of characters, mounts, ability shockwaves, and wheel ruts. Devices without half-float render targets can fall back to a linear RGBA8 accumulator (512 KB for both), and very low-end hardware can use the built-in mode 1, a zero-RT analytic sphere uniform that supports 1-4 heroes brushing grass.",
+      "tbdrNotes": "The trail RT is tiny (256x256 RGBA16F is 512 KB per buffer, RGBA8 256 KB), so external bandwidth pressure is negligible. On large open worlds it must follow the hero as a sliding window snapped to whole texels, with an edge fade to avoid stretched sampling. Under URP 6 RenderGraph, manage the persistent double buffer through a custom RTHandle, inject at BeforeRenderingShadows, and disable pass culling.",
+      "textureTaps": "1 (vertex-stage trail-RT sample) + 0 (fully procedural fragment stage).",
+      "memoryNotes": "Prefer the double-buffered 256x256 RGBA16F ping-pong pair (1 MB total) to eliminate exponential-decay quantization lock-up at 60/120 FPS. If VRAM is critical, fall back to RGBA8 (512 KB total) but switch to a quantization-safe linear recovery accumulator instead of a per-frame multiplier. RGB stores world-space bend direction (dirX*0.5+0.5, dirZ*0.5+0.5) and crush weight in [0..1].",
+      "gains": "Any number of colliders, abilities, or wheel ruts can leave marks that recover elastically over time. Blades bend by rigid pitch so arc length never stretches. Zero discard keeps Early-Z intact.",
+      "sacrifices": "One extra 256x256 offscreen update pass and one vertex texture fetch compared with pure analytic spheres. Large worlds also need a hero-centred sliding-window UV scroll with texel snapping to stop the trail from jittering.",
+      "bestFor": "Action RPGs and open worlds with running heroes parting grass, ability shockwaves, and hoof or tire ruts.",
+      "avoidWhen": "Ultra-light projects with no trails that only need one hero brushing grass. Use the built-in zero-RT analytic mode instead."
+    },
+    "foliage/stylized-tree-foliage": {
+      "summary": "Transfers the messy flat normals of crossed leaf cards onto a spherical canopy normal, instantly killing the shredded-paper dark patches and producing the fluffy volume of a Ghibli or Zelda tree. Combines camera-facing fluffiness, three-level wind, and backlit subsurface transmission.",
+      "mobileTier": "The best value in canopy rendering for mobile and cross-platform 3D (standard in Breath of the Wild, Genshin, and Fortnite). Spherical normal transfer can be baked into vertex normals offline at zero runtime cost, and it works on GLES 2.0 hardware.",
+      "tbdrNotes": "Leaf clusters still need discard, so some Late-ZS cost and intra-cluster overdraw remain. On mobile, tighten the polygon around the leaf texture to cut empty area, and place an opaque dark-green core sphere inside the canopy to reject 50% of back-facing leaf pixels early.",
+      "textureTaps": "1 (leaf-cluster alpha texture with RGB color dilation).",
+      "memoryNotes": "After offline baking there is almost no extra VRAM or vertex data. This demo carries an extra aCanopyCenter attribute so the normal transfer can be scrubbed live from 0% to 100%.",
+      "gains": "Eliminates the noisy light and dark shards and black corners of crossed-card canopies, delivering a round, painterly, Ghibli-like volume in one step. View-dependent fluffiness closes the gaps seen from the side, and backlight makes the canopy rim glow warm.",
+      "sacrifices": "Leaf cards still alpha-test and canopies still overdraw. If the transfer is 100% with no inner-core AO the tree can look like a plastic ball, so keep 15-20% of the original leaf normal perturbation plus a radial core AO.",
+      "bestFor": "Stylized, anime, Ghibli or picture-book looks, and hero trees and shrubs in mid-ground semi-realistic forests.",
+      "avoidWhen": "Distant forests beyond 40-80 m, which should switch seamlessly to the 2-triangle octahedral impostor."
+    },
+    "foliage/foliage-lod-impostor": {
+      "summary": "Bakes a 3D hero tree from 64 views of an 8x8 hemi-octahedron into an unlit albedo plus tree-local normal/AO atlas. Each distant tree then uses only 2 triangles, blends three neighbouring views by barycentric weights, and still responds to the dynamic sun. A 4x4 Bayer dither gives a seamless, sort-free cross-fade between LODs.",
+      "mobileTier": "The mobile and console sweet spot for medium and large forests with hundreds to tens of thousands of trees (Fortnite, UE5, Unity Amplify Impostors). Two triangles per distant tree cuts the geometry cost of a 10,000-tree forest by 99% while keeping 360-degree parallax and dynamic lighting.",
+      "tbdrNotes": "The atlas can be baked offline into a single 1024 or 2048 ASTC texture; this demo bakes it at runtime on the first frame. On mobile the distant impostor can drop to a 1-frame nearest lookup with only 2 taps instead of the 6-tap 3-frame blend, at the cost of a slight frame-to-frame pop when orbiting fast.",
+      "textureTaps": "6 (3-frame smooth blend: 3x albedo + 3x normal/AO) or 2 (mobile 1-frame fast path).",
+      "memoryNotes": "No extra runtime RT after offline baking. One 1024 atlas pair per species (about 1.0 MB at ASTC 6x6) is enough for an entire forest of that species.",
+      "gains": "Two triangles per distant tree, a 99% vertex reduction versus a 3D hero tree, seamless 360-degree and top-down parallax, and response to sun direction and color temperature. Bayer dithering avoids the depth-sorting flicker of alpha-blended LOD transitions.",
+      "sacrifices": "Close inspection reveals pixelation and a slight three-frame ghost; it is strictly a mid-to-far technique. Offline authoring needs an octahedral bake pipeline. Strong canopy sway in a static atlas can only approximate motion, never per-leaf flutter. Fragments still discard to cut the silhouette.",
+      "bestFor": "Open-world distant forests, mountain horizons, and massive tree counts seen from flight or high vantage points.",
+      "avoidWhen": "Hero trees closer than 15 m, which should use the real 3D mesh from stylized tree foliage."
+    },
+    "foliage/gpu-driven-nanite-foliage": {
+      "summary": "Compute shaders perform six-plane frustum culling, previous-frame Hi-Z occlusion, and distance-based stochastic density thinning (with area-preserving widening) for millions of plants, then draw through DrawMeshInstancedIndirect with no CPU involvement. Opaque micro-polygon leaves remove alpha-test entirely.",
+      "mobileTier": "Flagship mobile (Vulkan, Metal, Unity 6 GPU Resident Drawer) already ships compute frustum culling, distance thinning, and indirect draws for 100k-500k blades. UE5 Nanite-class software rasterization and fully occluded Hi-Z leaf clusters remain PC/console next-gen territory.",
+      "tbdrNotes": "GPU culling rejects 75-90% of instances outside the frustum or behind hills before the vertex shader, greatly reducing TBDR tiler vertex pressure. On mobile, never stall the main thread reading back depth to build the Hi-Z pyramid on GLES 3.1/Vulkan; use last frame's completed pyramid and pad bounding spheres conservatively to avoid popping on fast turns.",
+      "textureTaps": "0 (compute culling costs 1-4 Hi-Z pyramid queries per instance; the main pass adds no fragment cost).",
+      "memoryNotes": "Raw buffers for a million grass instances take only 16-32 MB (16-32 compressed bytes each). The visible list is compacted per frame by compute atomics into LOD0/LOD1 visible buffers and indirect args.",
+      "gains": "Removes the CPU frustum traversal and upload bottleneck for millions of plants. Hi-Z occlusion skips everything hidden behind hills or buildings. Distance thinning with area-preserving widening cuts 75% of distant micro-triangles and their shimmer, and Nanite leaves eliminate transparent-card overdraw entirely.",
+      "sacrifices": "High pipeline complexity: maintain the Hi-Z pyramid, reset indirect args and UAV barriers every frame, and handle disocclusion pops on fast camera turns. Enabling Nanite world-position-offset wind across a whole tree greatly raises software-raster and shadow-page invalidation cost, so WPO disable distances are mandatory.",
+      "bestFor": "Huge open worlds with millions of grass blades and entire mountain forests that need automatic multi-LOD dispatch.",
+      "avoidWhen": "Small fixed levels where tens of thousands of blades are simpler and more robust with one instanced draw plus coarse tile culling.",
+      "previewNote": "Million-instance GPU-driven culling and Nanite micro-polygon canopies depend on compute-shader atomic visible-list compaction, previous-frame Hi-Z occlusion, Graphics.RenderMeshIndirect / ExecuteIndirect, and engine-level Nanite software rasterization with shadow-page invalidation. None of that can truly run in a lightweight WebGL2 sandbox, so this entry provides the complete architecture spec, a portable core/gpu-foliage-cull.compute.hlsl.txt for Unity 6 URP RenderGraph, and links to the official engine docs.",
+      "externalRepos": [
+        {
+          "title": "UE5 Nanite Foliage & World Position Offset (WPO) Distance Reference",
+          "notes": "How opaque micro-polygon leaves remove alpha-test overdraw, how WPO disable distances work, and how to manage virtual shadow map page invalidation."
+        },
+        {
+          "title": "Unity GPU Resident Drawer & RenderMeshIndirect Compute Culling",
+          "notes": "Building a zero-CPU grass and forest culling pipeline with Unity 6 RenderGraph AddComputePass plus GraphicsBuffer.IndirectDrawIndexedArgs."
+        },
+        {
+          "title": "Procedural Grass in Ghost of Tsushima & Horizon Forbidden West GPU Foliage Talks",
+          "notes": "The industry bible for compute-generated open-world grass, frustum/Hi-Z culling, LOD0/LOD1 dispatch, and area-preserving distance thinning."
+        }
+      ]
+    }
+  }
+}

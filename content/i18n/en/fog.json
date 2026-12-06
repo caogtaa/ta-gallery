@@ -1,0 +1,74 @@
+{
+  "category": {
+    "title": "Fog & Atmospheric Scattering",
+    "description": "The full ladder, from GLES 2.0 distance fog and the analytic height fog that carries open worlds, through screen-space raymarched volumetric fog, to modern 3D froxel volumes and next-gen heterogeneous multiple scattering."
+  },
+  "techniques": {
+    "fog/distance-exp-fog": {
+      "summary": "Computes a linear or exponential-squared fog weight from the camera-to-fragment distance directly inside the forward surface shader. No extra pass, no depth sampling — the baseline for hiding the far clip plane on the weakest hardware.",
+      "mobileTier": "Usable on every mobile tier, including ancient GLES 2.0 / WebGL1 minigames, with essentially zero extra power draw or bandwidth.",
+      "tbdrNotes": "Inlined at the end of the forward opaque shader. No depth prepass, no depth-texture copy, no full-screen post pass, so tile memory sees no extra pressure.",
+      "textureTaps": "0",
+      "memoryNotes": "No extra VRAM. Computing the fog factor per vertex and interpolating it can shave a few ALU ops on low-end devices, at the cost of smoothness across very large triangles.",
+      "gains": "Zero extra passes, zero render-target bandwidth, minimal ALU (a handful of instructions), correct on transparent objects, and compatible with any GLES 2.0 hardware.",
+      "sacrifices": "No altitude stratification: a peak and a valley floor at the same distance receive the same fog, which can wash out distant ridges. No sun occlusion or god rays. Every material shader in the scene has to inline the same fog function.",
+      "bestFor": "Low-end mobile titles, fading the far plane in indoor or flat levels, stylized color-block depth.",
+      "avoidWhen": "Open worlds that need fog pooling in valleys while peaks stay clear, or atmospheric scenes where sunlight must cut through architecture as visible shafts."
+    },
+    "fog/analytical-height-fog": {
+      "summary": "Integrates an exponentially height-decaying density field along the view ray in closed form. It produces a convincing 'thick valley, clear summit' sense of depth with no march loop and no extra render target — the workhorse for mobile open worlds.",
+      "mobileTier": "The default choice for mobile open worlds and cross-platform 3D projects. Runs smoothly on the whole GLES 2.0/3.0 range with an excellent quality-to-cost ratio.",
+      "tbdrNotes": "Can be inlined forward (no extra RT or bandwidth, works with transparents) or applied as a depth-reconstructed post pass (one depth sample, covers every opaque material uniformly). Prefer forward inlining on mobile to avoid the depth-copy cost.",
+      "textureTaps": "0 (forward inline) or 1 (full-screen depth post)",
+      "memoryNotes": "No extra VRAM. Costs roughly one extra exp() and one horizon-ray Taylor guard against division by zero compared with distance fog.",
+      "gains": "Physically consistent vertical stratification (fog collects low, peaks stay clear), no marching bands or noise, zero extra RT bandwidth, and it responds to camera altitude while supporting directional sun glow.",
+      "sacrifices": "Density varies along a single height axis only, so local fog banks are impossible. Buildings and hills cannot occlude the light: sun scattering passes through solid arches, so there are no true god rays.",
+      "bestFor": "Open-world mobile games (Genshin, Wuthering Waves, MMO terrain), canyons and floating islands with strong elevation change, and cross-platform baseline atmosphere.",
+      "avoidWhen": "The art direction depends on solid volumetric shafts through interiors, forests, or arches, or on localized drifting smoke."
+    },
+    "fog/raymarched-volumetric-fog": {
+      "summary": "Reconstructs the view ray from scene depth in a full-screen post pass, marching the main-light shadow map and a height density field, then applies a Henyey-Greenstein phase function for true god rays.",
+      "mobileTier": "Strongly discouraged on low- and mid-range mobile. If it must ship on a flagship, march at half or quarter resolution, upsample with a bilateral filter, denoise temporally with TAA, and cap the step count at 12-16.",
+      "tbdrNotes": "Adds a full-screen color+depth capture (extra load/store bandwidth) and 16-64 long-range shadow-map taps per pixel, which collapses mobile texture-cache hit rates and causes serious thermal throttling.",
+      "textureTaps": "18-66 (scene color/depth + 16-64 shadow-map steps)",
+      "memoryNotes": "Cost scales linearly with screen pixels times step count; at 2K/4K it easily becomes the dominant fragment bottleneck.",
+      "gains": "Pixel-accurate volumetric shadow boundaries (no voxel light leaks through thin walls or poles), straightforward to implement, no 3D voxel grid or reprojection pipeline to maintain, and it produces dramatic god rays out of the box.",
+      "sacrifices": "Tap count explodes with resolution times steps. Low step counts produce visible banding or high-frequency noise, so it needs IGN/blue-noise plus TAA or a bilateral denoiser. Scales poorly to multiple lights.",
+      "bestFor": "PC hero shots with a single directional light, rapid prototyping of volumetric lighting, and custom half-resolution plus bilateral pipelines.",
+      "avoidWhen": "Full-resolution mobile open worlds, scenes with many point or spot lights inside the volume, or any budget without denoising."
+    },
+    "fog/froxel-volumetric-fog": {
+      "summary": "Decouples volumetric lighting and view-ray integration from screen resolution into a low-resolution, frustum-aligned 3D voxel grid with exponential depth slices. The full-screen composite then costs O(1) trilinear lookups per pixel — the modern AAA default.",
+      "mobileTier": "Viable on high-end flagships (Vulkan/Metal plus compute, e.g. a 64x36x32 grid with temporal reprojection). Low-end GLES 2.0/3.0 devices should still fall back to analytical height fog.",
+      "tbdrNotes": "Moves high-frequency shadow and multi-light sampling from millions of screen pixels into tens of thousands of voxels, relieving the full-screen fragment bottleneck. The composite costs O(1) per pixel and can shade transparents directly. The main cost shifts to 3D RGBA16F volume read/write and compute dispatch.",
+      "textureTaps": "4 at composite (scene color/depth + 2 bilinear) or 10 (bicubic B-spline 8 taps + 2); injection additionally runs 4x4 PCF at voxel resolution.",
+      "memoryNotes": "Two 64x36x32 RGBA16F volumes total about 1.1 MB. A native compute implementation accumulates each (x,y) column in a single forward sweep over Z slices, O(W x H x D).",
+      "gains": "The composite drops to O(1), decoupled from resolution and step count. Transparent objects and many local lights are supported naturally, and there is no full-screen marching grain, so the image stays smooth and stable.",
+      "sacrifices": "Limited voxel resolution causes voxel stair-stepping and light leaks at thin walls, poles, and sharp shadow edges. The pipeline is more complex than screen-space marching (exponential slice mapping, cross-slice sampling guards, production temporal reprojection). Footprint PCF plus B-spline upsampling raises composite taps from 2 to 8 by default.",
+      "bestFor": "Unified full-scene volumetric fog in modern PC/console AAA and high-end mobile flagships — the same family as UE5, Frostbite, and Unity HDRP.",
+      "avoidWhen": "Very low-end GLES 2.0/3.0 phones, or close-ups where even slight edge leaking is unacceptable."
+    },
+    "fog/heterogeneous-volumetric-fog": {
+      "summary": "A high-end pipeline driven by sparse 3D voxels (Sparse Voxel Tree / OpenVDB), Beer-Powder multiple-scattering approximations, and cached self-shadow transmittance, coupling local smoke, fire, and cloud volumes seamlessly.",
+      "mobileTier": "Not suitable for mobile: sparse 3D voxel memory, per-frame transmittance construction, and multi-stage compute marching blow past the mobile power budget. Targets PC / PS5 / Xbox Series.",
+      "tbdrNotes": "Depends on large 3D volume streaming, two-pass multiple scattering (light-direction self-shadow plus view-direction integration), and cross-frame temporal reprojection. Bandwidth and ALU both exceed mobile budgets by a wide margin.",
+      "textureTaps": "24-96 (sparse page-table lookup + view/self-shadow passes + history reprojection)",
+      "memoryNotes": "A typical VDB animation plus transmittance cache and temporal history occupies 64-256 MB of VRAM, often overlapped with async compute to hide GPU time.",
+      "gains": "Supports arbitrary fluid simulations and OpenVDB smoke or explosion volumes, true volumetric self-shadowing, and soft multiple scattering inside thick fog (silver lining, powdery translucency) for a cinematic look.",
+      "sacrifices": "Extreme asset streaming and VRAM pressure, a very complex sparse-voxel addressing and shadow-cache pipeline, and ghosting during fast camera motion or rapidly changing smoke.",
+      "bestFor": "Next-gen AAA cinematics and boss-fight smoke, high-detail cloud volumes coupled with global froxel fog (UE5 Heterogeneous Volumes, Unity HDRP Local Volumetric Fog).",
+      "avoidWhen": "Mobile or web projects, ordinary global atmosphere, and teams without an offline fluid pipeline (Houdini / EmberGen VDB).",
+      "previewNote": "Heterogeneous multiple scattering depends on OpenVDB / sparse volume texture streaming, baked self-shadow transmittance volumes, multi-octave scattering approximations, and temporal 3D reprojection. It cannot host tens-of-megabytes fluid assets in a lightweight browser library, so this repo keeps the full architecture spec, the multi-scattering HLSL core, and links to engine projects.",
+      "externalRepos": [
+        {
+          "title": "UE5 Heterogeneous Volumes & Sparse Volume Textures",
+          "notes": "The industry benchmark: OpenVDB sparse volume import, self-shadow rasterization, Beer-Powder multiple scattering, and coupling with global volumetric fog."
+        },
+        {
+          "title": "Unity HDRP Local Volumetric Fog & Volumetric Clouds",
+          "notes": "A reference architecture for local heterogeneous volumes built on 3D density masks and froxel temporal reprojection."
+        }
+      ]
+    }
+  }
+}
