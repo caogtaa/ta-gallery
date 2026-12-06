@@ -8,6 +8,12 @@
 
 [English](#english) · [中文](#中文)
 
+<p align="center">
+  <a href="https://caogtaa.github.io/ta-gallery/"><b>▶ Live gallery · 在线体验</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://caogtaa.github.io/ta-gallery/?lang=en">English view</a>
+</p>
+
 ![techniques](https://img.shields.io/badge/techniques-61-B4462F?style=flat-square)
 ![fields](https://img.shields.io/badge/fields-10-1C1814?style=flat-square)
 ![live demos](https://img.shields.io/badge/live%20demos-51-5B6B4A?style=flat-square)
@@ -106,9 +112,12 @@ pnpm run shots
 pnpm run build
 ```
 
+Pushing to `master` runs the same build in GitHub Actions and publishes `dist/` to GitHub Pages at **https://caogtaa.github.io/ta-gallery/**.
+
 ### Repository layout
 
 ```text
+.github/workflows/      GitHub Pages build and deploy
 schema/                 JSON Schema for categories and techniques
 scripts/                validate / build-index / malioc-bench / capture-shots
 agent/                  SKILL.md protocol + generated index.json router
@@ -205,9 +214,12 @@ pnpm run shots
 pnpm run build
 ```
 
+推送到 `master` 后，GitHub Actions 会执行同一套构建并把 `dist/` 发布到 **https://caogtaa.github.io/ta-gallery/**。
+
 ### 目录结构
 
 ```text
+.github/workflows/      GitHub Pages 构建与部署
 schema/                 分类与技巧的 JSON Schema 强校验定义
 scripts/                validate / build-index / malioc-bench / capture-shots
 agent/                  SKILL.md 协议 + 自动生成的 index.json 路由索引
