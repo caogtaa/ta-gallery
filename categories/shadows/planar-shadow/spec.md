@@ -30,8 +30,9 @@ P_proj.x = P.x - L.x * rayT;
 P_proj.y = h + uPlaneOffset;                 // 极小正偏移避免与地面 Z-Fighting
 P_proj.z = P.z - L.z * rayT;
 
-// 按投影射线长度做距离柔和衰减，避免日落低角度拉出硬黑长条
-float distFade = clamp(1.0 - rayT / uFadeDistance, 0.0, 1.0);
+// 配合 Stencil (NotEqual 1 / Replace) 使用全局统一不透明度：
+// 同一地面像素上重叠的压扁三角形必须输出一致的 alpha，避免按源顶点高度衰减引发面片级绘制顺序接缝
+fragColor = vec4(uShadowColor, clamp(uOpacity, 0.0, 1.0));
 ```
 
 ---
@@ -39,7 +40,7 @@ float distFade = clamp(1.0 - rayT / uFadeDistance, 0.0, 1.0);
 ## 4. 移动端与后端边界
 
 - **GLES 2.0 兼容性**：完美支持，只需 Framebuffer 带 Stencil（`D24S8`）。
-- **精度划分**：顶点空间位置与射线求交用 `highp`；片元仅有单色 + 距离衰减，全片元 `mediump`（`half`）即可。
+- **精度划分**：顶点空间位置与射线求交用 `highp`；片元仅输出全局统一阴影色与不透明度（零 Varying、零纹理采样），全片元 `mediump`（`half`）即可。
 - **TBDR 特性**：Stencil 驻留在片上 Tile Memory 中，不触发额外的外部显存 Load/Store，因此在 Mali / Adreno 上远比 1024+ ShadowMap 省带宽。
 - **顶点瓶颈规避**：高模角色（如 3 万面）做 Planar Shadow 会让顶点量翻倍，实战中应为角色挂一份 `10%~20%` 面数的 Proxy Mesh 专跑 Planar Shadow Pass。
 
@@ -51,7 +52,7 @@ float distFade = clamp(1.0 - rayT / uFadeDistance, 0.0, 1.0);
 2. **`flattened_mesh_winding_cull_off`**：网格沿光线压扁到平面后，原本朝向背面或被折叠的三角形绕序会翻转，因此必须关闭背面剔除（`Cull Off` / `THREE.DoubleSide`），否则阴影会出现破洞。
 3. **`ground_plane_z_fighting_offset`**：若 `uPlaneOffset` 过小会与地面闪烁；Unity URP 下可同时在 ShaderLab 加 `Offset -1, -1`（注意 DirectX/Metal Reversed-Z 平台符号验证）。
 4. **`alpha_blend_overdraw`**：如果忘记开启 Stencil Mask，只要把 Demo 面板中的“Stencil 防叠黑”关闭，就能立刻看到角色/拱门重叠处的明显叠黑块。
-5. **`srp_batcher_cbuffer`**：移植到 Unity URP 时，把 `_PlaneY`、`_PlaneOffset`、`_ShadowColor`、`_FadeDistance` 全部放入 `CBUFFER_START(UnityPerMaterial)`，避免破坏 SRP Batcher；多 Pass 在 URP 中可通过 `LightMode = "PlanarShadow"` 配合 `RenderObjects` RendererFeature 触发。
+5. **`srp_batcher_cbuffer`**：移植到 Unity URP 时，把 `_PlaneY`、`_PlaneOffset`、`_ShadowColor`、`_Opacity` 全部放入 `CBUFFER_START(UnityPerMaterial)`，避免破坏 SRP Batcher；多 Pass 在 URP 中可通过 `LightMode = "PlanarShadow"` 配合 `RenderObjects` RendererFeature 触发。
 
 ---
 
@@ -60,5 +61,6 @@ float distFade = clamp(1.0 - rayT / uFadeDistance, 0.0, 1.0);
 | 视觉现象 | 根因 | 调整方向 |
 | :--- | :--- | :--- |
 | 阴影重叠处明显更黑 | Stencil 未生效或 Framebuffer 未分配 Stencil 通道 | 检查 Canvas/URP DepthStencil 格式是否为 `D24S8` 及 Stencil `Comp NotEqual / Pass Replace` |
+| 阴影开启 Stencil 仍出现面片级明暗分块 | 片元透明度依赖原 3D 顶点高度（如按 `rayT` 逐顶点衰减），导致重叠面片按绘制顺序呈现不同 alpha | 改用全局统一不透明度（或严格基于地面 2D 坐标计算衰减），保证同像素重叠面片输出一致 alpha |
 | 阴影与斜坡/台阶相交处被切掉或穿模 | 算法本质局限（仅投射至单一 `y = h` 平面） | 起伏地形请升级至 `shadows/pcf-shadow` |
-| 低仰角太阳下阴影拉得过长且僵硬 | `L.y` 过小导致 `rayT` 巨大 | 调小 `uFadeDistance`；`L.y` 下限统一为 `0.12`（Demo 的太阳仰角被钳制在 `>= 8°`，即 `L.y >= 0.139`，该下限仅作除零保险） |
+| 低仰角太阳下阴影拉得过长 | `L.y` 过小导致 `rayT` 巨大 | `L.y` 下限统一为 `0.12`（Demo 的太阳仰角被钳制在 `>= 14°`，即 `L.y >= 0.24`，该下限作除零保险）；如需远距淡出应在 2D 平面坐标上统一衰减 |

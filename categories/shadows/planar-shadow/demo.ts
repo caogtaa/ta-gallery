@@ -79,7 +79,6 @@ export function createPlanarShadowRuntime(): TechniqueRuntime {
   const params: Record<string, number | boolean | string> = {
     opacity: 0.52,
     planeOffset: 0.008,
-    fadeDistance: 12.0,
     enableStencilMask: true,
   };
 
@@ -132,7 +131,6 @@ export function createPlanarShadowRuntime(): TechniqueRuntime {
         uLightDir: { value: lightDir.clone() },
         uPlaneY: { value: 0.0 },
         uPlaneOffset: { value: 0.008 },
-        uFadeDistance: { value: 12.0 },
         uShadowColor: { value: new THREE.Color('#131926') },
         uOpacity: { value: 0.52 },
       },
@@ -149,7 +147,6 @@ export function createPlanarShadowRuntime(): TechniqueRuntime {
   const controls: TechniqueControlDef[] = [
     { key: 'opacity', label: '阴影不透明度', type: 'number', min: 0.15, max: 0.85, step: 0.05, defaultValue: 0.52 },
     { key: 'planeOffset', label: '防闪烁抬升偏移', type: 'number', min: 0.0, max: 0.05, step: 0.002, defaultValue: 0.008 },
-    { key: 'fadeDistance', label: '距离衰减长度', type: 'number', min: 4.0, max: 24.0, step: 1.0, defaultValue: 12.0 },
     { key: 'enableStencilMask', label: '开启 Stencil 防叠黑', type: 'boolean', defaultValue: true },
   ];
 
@@ -171,14 +168,12 @@ export function createPlanarShadowRuntime(): TechniqueRuntime {
 
       const opacity = Number(params.opacity);
       const planeOffset = Number(params.planeOffset);
-      const fadeDistance = Number(params.fadeDistance);
       const useStencil = Boolean(params.enableStencilMask);
 
       for (const c of clones) {
         c.material.uniforms.uModel.value.copy(c.sourceMesh.matrixWorld);
         c.material.uniforms.uLightDir.value.copy(lightDir);
         c.material.uniforms.uPlaneOffset.value = planeOffset;
-        c.material.uniforms.uFadeDistance.value = fadeDistance;
         c.material.uniforms.uOpacity.value = opacity;
         c.material.stencilWrite = useStencil;
         c.material.stencilFunc = useStencil ? THREE.NotEqualStencilFunc : THREE.AlwaysStencilFunc;
@@ -189,6 +184,7 @@ export function createPlanarShadowRuntime(): TechniqueRuntime {
       // Zero offscreen shadow map passes
     },
     renderViewport: (renderer, camera, _viewport: ViewportRect, _constraints: GlobalConstraints) => {
+      camera.updateMatrixWorld();
       viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       for (const c of clones) {
         c.material.uniforms.uViewProj.value.copy(viewProj);

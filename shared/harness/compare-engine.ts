@@ -132,6 +132,7 @@ export class CompareEngine {
     this.controls.maxDistance = 55.0;
     this.controls.maxPolarAngle = Math.PI * 0.495;
     this.controls.update();
+    this.camera.updateMatrixWorld();
 
     this.resizeObserver = new ResizeObserver(() => {
       requestAnimationFrame(() => this.handleResize());
@@ -163,6 +164,7 @@ export class CompareEngine {
     this.camera.position.set(...cfg.pos);
     this.controls.target.set(...cfg.target);
     this.controls.update();
+    this.camera.updateMatrixWorld();
   }
 
   public setLayoutMode(mode: CompareLayoutMode) {
@@ -198,6 +200,7 @@ export class CompareEngine {
       this.rafId = requestAnimationFrame(tick);
 
       this.controls.update();
+      this.camera.updateMatrixWorld();
 
       if (this.constraints.animate) {
         this.pausedElapsed = (now - this.startTime) / 1000;
