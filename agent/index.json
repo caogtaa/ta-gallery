@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-06T03:55:46.524Z",
+  "generated_at": "2026-12-06T13:33:23.133Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -215,9 +215,9 @@
       "title_en": "Post-Processing & HDR Pipeline",
       "decision_guide": [
         {
-          "scenario": "所有现代 HDR 管线必备最后一环（合入 Uber-Post 零额外 Pass）",
+          "scenario": "所有现代 HDR 管线必备最后一环 + 电影/风格化色彩调整（合入 Uber-Post 零额外 Pass）",
           "recommended_id": "post-processing/tonemapping-lut",
-          "reason": "用 AgX / ACES 解决高光硬裁切与色偏，并通过 3D LUT 赋予美术统一电影调色控制"
+          "reason": "用 AgX / ACES 解决高光色偏，通过 3D LUT 与 XPL 色彩调整子类（Bleach Bypass / Lens Filter / 白平衡 / Technicolor）统一画面影调"
         },
         {
           "scenario": "移动端与 PC 通用高品质宽范围发光辉光（《使命召唤》/ URP 标配）",
@@ -230,9 +230,29 @@
           "reason": "GTAO 在同等采样预算下比传统半球 SSAO 物理更准、噪点更低，配双边滤波保边降噪"
         },
         {
-          "scenario": "过场剧情特写、拍照模式与微距虚化散景（PC / 主机 / 旗舰特写）",
-          "recommended_id": "post-processing/bokeh-dof",
-          "reason": "物理 CoC 散景收集可把远景 HDR 光点放大为梦幻圆形光斑，但高半径采样不适合常规手游局内"
+          "scenario": "UI 虚化、大半径模糊、微缩移轴、速度线与过场物理散景景深（11 种模糊子类合一）",
+          "recommended_id": "post-processing/image-blur",
+          "reason": "收录浅墨十种图像模糊算法并合并原物理 Bokeh DoF：移动端大半径虚化首选 Dual Kawase，特写切物理 Bokeh DoF，技能冲刺切 Radial/Directional"
+        },
+        {
+          "scenario": "赛博朋克转场、黑客入侵、受击与信号干扰演出（10 种故障艺术合一）",
+          "recommended_id": "post-processing/glitch-art",
+          "reason": "完整收录浅墨十种故障艺术算法（RGB 分离、错位图块/线条、扫描线/波动抖动、模拟噪点等），单 Pass 1~3 taps 极低开销"
+        },
+        {
+          "scenario": "复古像素转场、六边形护盾视野、LED 巨幕与马赛克艺术滤镜（8 种像素化合一）",
+          "recommended_id": "post-processing/pixelize",
+          "reason": "单 Pass 单次采样的解析几何晶格映射（Quad / Hexagon / Grid / Diamond / Circle / LED / Triangle / Leaf），移动端全帧率运行"
+        },
+        {
+          "scenario": "赛博全息霓虹线框扫描、手绘轮廓提取与深度法线几何边缘对照（7 种边缘检测合一）",
+          "recommended_id": "post-processing/edge-detection",
+          "reason": "集成 Sobel / Roberts / Scharr 及其 Neon 变体与 Depth+Normal 几何轮廓对照，Unity 移植可直接参考 X-PostProcessing-Library"
+        },
+        {
+          "scenario": "电影暗角聚焦、低血量/极光氛围反馈与复古 CRT 老电视镜头（5 种渐晕合一）",
+          "recommended_id": "post-processing/vignette",
+          "reason": "集成 Rapid / Color / Aurora / Old TV CRT / Chromatic 渐晕，生产管线可直接并入 Uber-Post 实现近零额外带宽"
         },
         {
           "scenario": "延迟管线或无法开启硬件 MSAA 的低开销抗锯齿兜底（GLES 2.0/3.0）",
@@ -2147,8 +2167,8 @@
     },
     {
       "id": "post-processing/tonemapping-lut",
-      "title": "HDR 色调映射与 3D LUT 调色 (Tonemapping & LUT)",
-      "title_en": "HDR Tonemapping (ACES / AgX / Neutral) & 3D LUT Color Grading",
+      "title": "色彩调整与色调映射 (Color Adjustment, Tonemapping & LUT)",
+      "title_en": "Color Adjustment (XPL), HDR Tonemapping (ACES / AgX) & 3D LUT",
       "category": "post-processing",
       "tags": [
         "tonemapping",
@@ -2314,57 +2334,270 @@
       }
     },
     {
-      "id": "post-processing/bokeh-dof",
-      "title": "散景景深 (Bokeh Depth of Field)",
-      "title_en": "Thin-Lens CoC & Rotated Vogel-Disk Bokeh DoF",
+      "id": "post-processing/image-blur",
+      "title": "图像模糊型后处理与景深 (Image Blur & Bokeh DoF)",
+      "title_en": "Image Blur Suite (10+ Blur Algorithms & Depth-Aware Bokeh DoF)",
       "category": "post-processing",
       "tags": [
-        "dof",
-        "bokeh",
-        "circle-of-confusion",
-        "vogel-disk",
-        "depth",
-        "cinematic",
+        "blur",
+        "gaussian-blur",
+        "box-blur",
+        "kawase-blur",
+        "dual-blur",
+        "bokeh-dof",
+        "tilt-shift",
+        "iris-blur",
+        "grainy-blur",
+        "radial-blur",
+        "directional-blur",
+        "x-postprocessing",
         "gles3"
       ],
       "min_api": "GLES3",
       "webgl_support": "webgl2",
       "required_features": [
-        "depth_texture",
         "float_render_target_hdr",
-        "linear_filtering_on_hdr_rt"
+        "depth_texture",
+        "linear_filtering"
       ],
-      "mobile_suitability": "avoid",
+      "mobile_suitability": "conditional",
       "extra_passes": 3,
-      "texture_taps": "16 (Low) / 32 (Med) / 48 (High) Vogel Disk Taps + 2 (CoC Pass)",
-      "alu_level": "high",
-      "bandwidth_level": "very_high",
+      "texture_taps": "4~8 (Dual/Kawase/Box/Gaussian 每 Pass) | 16~40 (Bokeh/DoF/Radial/Directional)",
+      "alu_level": "medium",
+      "bandwidth_level": "medium",
       "malioc_gpu": "Mali-G78",
-      "malioc_longest_bound": "arith_fma (dynamic-loop/iter)",
+      "malioc_longest_bound": "texture (dynamic-loop/iter)",
       "cpu_level": null,
       "cpu_complexity": null,
       "gc_alloc_bytes": null,
       "multithreading_friendly": null,
       "cpu_bench_500_ms": null,
-      "gains": "真实的光学焦平面过渡、远景高光点自然扩散为明亮圆形散景光斑（Bokeh Disc），前景物体在合焦主体边缘柔和虚化，显著增强镜头纵深与电影感",
-      "sacrifices": "大核 Gather 采样带宽极高；单 Pass Gather 在极近前景与极远背景交界处仍可能存在轻微硬边（完整电影级需拆分 Near/Far 双层 + Dilate CoC Pass，多增 3~4 个 RT）",
+      "gains": "在一个大类内覆盖从极省带宽的 Dual Kawase 金字塔模糊，到摄影级物理景深（Bokeh DoF）、微缩移轴（Tilt Shift）、速度线（Radial）与镜头眩光（Directional）全部核心模糊算法，便于横评带宽与视觉质感",
+      "sacrifices": "单 Pass 大核（Bokeh / Iris / Tilt Shift）存在高带宽与缓存抖动风险；Box / 单次 Kawase 在大半径下易产生方格或十字伪影；物理 DoF 单层 Gather 在极近前景边缘仍有轻微半透明边界误差",
       "fallback_to": "post-processing/dual-kawase-bloom",
       "upgrade_to": null,
       "porting_hazards": [
         "dof_foreground_bleed_coc_sign",
         "dof_coc_half_res_packing_bandwidth",
-        "ssao_view_space_reconstruction_reversed_z",
+        "reversed_z_depth_linearization",
         "double_gamma_encoding_in_urp",
-        "hdr_r11g11b10f_nan_clamping"
+        "urp_render_graph_mip_chain_management"
       ],
       "demo_mode": "webgl2",
       "paths": {
-        "meta": "categories/post-processing/bokeh-dof/meta.yaml",
-        "spec": "categories/post-processing/bokeh-dof/spec.md",
+        "meta": "categories/post-processing/image-blur/meta.yaml",
+        "spec": "categories/post-processing/image-blur/spec.md",
         "core_files": [
-          "categories/post-processing/bokeh-dof/core/bokeh-dof.frag.glsl",
-          "categories/post-processing/bokeh-dof/core/coc-pass.frag.glsl",
-          "categories/post-processing/bokeh-dof/core/fullscreen.vert.glsl"
+          "categories/post-processing/image-blur/core/blur-pyramid.frag.glsl",
+          "categories/post-processing/image-blur/core/bokeh-dof.frag.glsl",
+          "categories/post-processing/image-blur/core/coc-pass.frag.glsl",
+          "categories/post-processing/image-blur/core/fullscreen.vert.glsl",
+          "categories/post-processing/image-blur/core/image-blur-resolve.frag.glsl"
+        ]
+      }
+    },
+    {
+      "id": "post-processing/glitch-art",
+      "title": "故障艺术型后处理 (Glitch Art Suite)",
+      "title_en": "Glitch Art Suite (10 Cyberpunk Screen Distortion Algorithms)",
+      "category": "post-processing",
+      "tags": [
+        "glitch",
+        "cyberpunk",
+        "rgb-split",
+        "image-block",
+        "scanline-jitter",
+        "analog-noise",
+        "screen-shake",
+        "wave-jitter",
+        "x-postprocessing",
+        "gles2"
+      ],
+      "min_api": "GLES2",
+      "webgl_support": "webgl1",
+      "required_features": [
+        "basic_texture_sampling"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 1,
+      "texture_taps": "1~3 (单次或 RGB 三通道分离采样)",
+      "alu_level": "low",
+      "bandwidth_level": "low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "极低 GPU 代价（单 Pass 1~3 taps）即可营造极强的赛博朋克冲击力、信号干扰与受击反馈；10 种算法覆盖图块、线条、色散、模拟信号与镜头抖动全维度",
+      "sacrifices": "全屏剧烈抖动/高频闪屏容易引起部分玩家视觉疲劳（须提供无障碍减弱开关）；若拆为独立后处理 Pass 而未合入 Uber-Post 会多一次全屏带宽读写",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [
+        "double_gamma_encoding_in_urp",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/post-processing/glitch-art/meta.yaml",
+        "spec": "categories/post-processing/glitch-art/spec.md",
+        "core_files": [
+          "categories/post-processing/glitch-art/core/fullscreen.vert.glsl",
+          "categories/post-processing/glitch-art/core/glitch-art.frag.glsl"
+        ]
+      }
+    },
+    {
+      "id": "post-processing/pixelize",
+      "title": "像素化型后处理 (Pixelize Suite)",
+      "title_en": "Geometric Pixelize Suite (Quad / Hex / Diamond / LED / Triangle / Leaf)",
+      "category": "post-processing",
+      "tags": [
+        "pixelize",
+        "mosaic",
+        "hexagon-grid",
+        "led-matrix",
+        "retro",
+        "stylized",
+        "x-postprocessing",
+        "gles2"
+      ],
+      "min_api": "GLES2",
+      "webgl_support": "webgl1",
+      "required_features": [
+        "basic_texture_sampling"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 1,
+      "texture_taps": "1 (按晶格中心量化后的单次屏幕采样)",
+      "alu_level": "very_low",
+      "bandwidth_level": "low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "每像素仅 1 次纹理采样，缓存命中率极高；仅靠晶格坐标量化即可衍生出六边形蜂窝、LED 子像素点阵、波普圆点、三角形拼贴等丰富视觉语言",
+      "sacrifices": "仅基于单点中心采样在动态相机移动时晶格边界可能出现轻微闪烁（如需抗闪烁可对前序缓冲做一次 1/2 降采样或在晶格内取 4 点均值）；过度像素化会降低文字与精细 UI 可读性",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [
+        "double_gamma_encoding_in_urp",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/post-processing/pixelize/meta.yaml",
+        "spec": "categories/post-processing/pixelize/spec.md",
+        "core_files": [
+          "categories/post-processing/pixelize/core/fullscreen.vert.glsl",
+          "categories/post-processing/pixelize/core/pixelize.frag.glsl"
+        ]
+      }
+    },
+    {
+      "id": "post-processing/edge-detection",
+      "title": "边缘检测型后处理 (Edge Detection Suite)",
+      "title_en": "Edge Detection & Neon Contour Suite (Sobel / Roberts / Scharr / Depth-Normal)",
+      "category": "post-processing",
+      "tags": [
+        "edge-detection",
+        "sobel",
+        "roberts",
+        "scharr",
+        "neon-outline",
+        "depth-normal-edge",
+        "stylized",
+        "x-postprocessing",
+        "gles2"
+      ],
+      "min_api": "GLES2",
+      "webgl_support": "webgl1",
+      "required_features": [
+        "basic_texture_sampling"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 1,
+      "texture_taps": "4 (Roberts) | 8 (Sobel / Scharr) | 9 (Depth+Normal)",
+      "alu_level": "low",
+      "bandwidth_level": "low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "零模型拓扑改动、单 Pass 全局轮廓提取；Scharr 改善了 Sobel 在 45° 对角线上的梯度衰减；Neon 模式一键产出赛博扫描/战术视野视觉",
+      "sacrifices": "纯颜色算子（Sobel/Roberts/Scharr）无法区分物体几何边界与高频贴图图案（如右侧棋盘格板会被全部描黑）；而 Depth+Normal 虽抗贴图干扰但需要额外的 DepthNormals Prepass",
+      "fallback_to": null,
+      "upgrade_to": "npr/screen-space-outline",
+      "porting_hazards": [
+        "reversed_z_depth_linearization",
+        "urp_depth_normals_prepass_input",
+        "double_gamma_encoding_in_urp",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/post-processing/edge-detection/meta.yaml",
+        "spec": "categories/post-processing/edge-detection/spec.md",
+        "core_files": [
+          "categories/post-processing/edge-detection/core/edge-detection.frag.glsl",
+          "categories/post-processing/edge-detection/core/fullscreen.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "post-processing/vignette",
+      "title": "渐晕与暗角型后处理 (Vignette Suite)",
+      "title_en": "Vignette & Lens Framing Suite (Rapid / Color / Aurora / Old TV CRT)",
+      "category": "post-processing",
+      "tags": [
+        "vignette",
+        "aurora-vignette",
+        "old-tv",
+        "crt",
+        "chromatic-aberration",
+        "lens-framing",
+        "x-postprocessing",
+        "gles2"
+      ],
+      "min_api": "GLES2",
+      "webgl_support": "webgl1",
+      "required_features": [
+        "basic_texture_sampling"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 1,
+      "texture_taps": "1 (Rapid / Color / Aurora / Old TV) | 3 (Chromatic Lens)",
+      "alu_level": "very_low",
+      "bandwidth_level": "low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "构图聚焦与情绪引导性价比最高（低血量红晕、潜行暗角、极光梦幻氛围、复古监控 CRT 一键成型），ALU 成本几乎可以忽略不计",
+      "sacrifices": "若在管线中拆成独立全屏 Pass 会白白多花一轮全屏读写带宽；CRT 桶形畸变在极端强度下会裁切画面四角 UI/边缘信息",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [
+        "double_gamma_encoding_in_urp",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/post-processing/vignette/meta.yaml",
+        "spec": "categories/post-processing/vignette/spec.md",
+        "core_files": [
+          "categories/post-processing/vignette/core/fullscreen.vert.glsl",
+          "categories/post-processing/vignette/core/vignette.frag.glsl"
         ]
       }
     },

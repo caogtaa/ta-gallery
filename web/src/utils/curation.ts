@@ -141,8 +141,9 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
     { label: '赛璐璐角色 vs 油画滤镜', label_en: 'Cel character vs painterly filter', leftId: 'npr/anime-character-npr', rightId: 'npr/kuwahara-painterly' },
   ],
   'post-processing': [
-    { label: '色调映射 vs 双重 Kawase 辉光', label_en: 'Tonemapping vs dual Kawase bloom', leftId: 'post-processing/tonemapping-lut', rightId: 'post-processing/dual-kawase-bloom' },
-    { label: 'SSAO/GTAO vs Bokeh 景深', label_en: 'SSAO/GTAO vs bokeh DoF', leftId: 'post-processing/ssao-gtao', rightId: 'post-processing/bokeh-dof' },
+    { label: '色彩映射 vs 双重 Kawase 辉光', label_en: 'Tonemapping vs dual Kawase bloom', leftId: 'post-processing/tonemapping-lut', rightId: 'post-processing/dual-kawase-bloom' },
+    { label: 'SSAO/GTAO vs 图像模糊与景深', label_en: 'SSAO/GTAO vs image blur & DoF', leftId: 'post-processing/ssao-gtao', rightId: 'post-processing/image-blur' },
+    { label: '故障艺术 vs 边缘检测霓虹', label_en: 'Glitch art vs neon edge detection', leftId: 'post-processing/glitch-art', rightId: 'post-processing/edge-detection' },
   ],
   terrain: [
     { label: '线性 Splat vs 高度混合', label_en: 'Linear splat vs height blend', leftId: 'terrain/linear-splatmap', rightId: 'terrain/height-blend-terrain' },

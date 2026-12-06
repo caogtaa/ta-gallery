@@ -1,6 +1,6 @@
 id: post-processing/tonemapping-lut
-title: HDR 色调映射与 3D LUT 调色 (Tonemapping & LUT)
-title_en: HDR Tonemapping (ACES / AgX / Neutral) & 3D LUT Color Grading
+title: 色彩调整与色调映射 (Color Adjustment, Tonemapping & LUT)
+title_en: Color Adjustment (XPL), HDR Tonemapping (ACES / AgX) & 3D LUT
 category: post-processing
 order: 1
 tags:
@@ -15,8 +15,7 @@ tags:
     gles2,
     uber-post
   ]
-summary: 将无界 Linear HDR 辐射亮度压缩至显示器 LDR 色域，对比 Linear 裁切、Reinhard、ACES Filmic、AgX
-  与 PBR Neutral 的高光色相保真度，并叠加 3D LUT 电影调色。
+summary: 将无界 Linear HDR 辐射亮度经 AgX / ACES / PBR Neutral / Reinhard 色调映射压缩至 LDR，并融合 16³ 3D LUT 与 X-PostProcessing-Library 色彩调整大类（对比度、饱和度、色相、Bleach Bypass 漂白、Lens Filter、白平衡与 Technicolor）。
 
 backend:
   min_api: GLES2
@@ -56,17 +55,17 @@ static_analysis:
     compiler_version: v7.6.0
     shader_file: core/tonemapping-lut.frag.glsl
     work_registers: 32
-    uniform_registers: 68
+    uniform_registers: 100
     stack_spilling: false
     has_late_zs_update: false
     shortest_path_cycles:
-      arithmetic: 0.68
+      arithmetic: 0.91
       load_store: 0
       texture: 0.75
       varying: 0.25
-      bound: texture
+      bound: arith_fma
     longest_path_cycles:
-      arithmetic: 1.46
+      arithmetic: 2.39
       load_store: 0
       texture: 0.75
       varying: 0.25
@@ -93,4 +92,8 @@ demo:
   mode: webgl2
   scene: post-stage
   entry: ./demo.ts
-  external_repos: []
+  external_repos:
+    - engine: Unity (PPS v2 / URP Reference)
+      title: QianMo/X-PostProcessing-Library — ColorAdjustment Effects (Unity 原工程直接参考)
+      url: https://github.com/QianMo/X-PostProcessing-Library
+      notes: "包含 BleachBypass、Brightness、Contrast、Hue、Saturation、LensFilter、WhiteBalance、Tint 等完整 Unity 色彩调整实现；HDR Tonemapping 与 3D LUT 可直接复用 Unity URP 内置 ColorGradingLut + UberPost。"

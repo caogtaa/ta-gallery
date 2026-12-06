@@ -84,9 +84,25 @@ const DEMO_LOADERS: Record<string, () => Promise<TechniqueFactory>> = {
     const mod = await import('@categories/post-processing/ssao-gtao/demo');
     return mod.createSsaoGtaoRuntime;
   },
-  'post-processing/bokeh-dof': async () => {
-    const mod = await import('@categories/post-processing/bokeh-dof/demo');
-    return mod.createBokehDofRuntime;
+  'post-processing/image-blur': async () => {
+    const mod = await import('@categories/post-processing/image-blur/demo');
+    return mod.createImageBlurRuntime;
+  },
+  'post-processing/glitch-art': async () => {
+    const mod = await import('@categories/post-processing/glitch-art/demo');
+    return mod.createGlitchArtRuntime;
+  },
+  'post-processing/pixelize': async () => {
+    const mod = await import('@categories/post-processing/pixelize/demo');
+    return mod.createPixelizeRuntime;
+  },
+  'post-processing/edge-detection': async () => {
+    const mod = await import('@categories/post-processing/edge-detection/demo');
+    return mod.createEdgeDetectionRuntime;
+  },
+  'post-processing/vignette': async () => {
+    const mod = await import('@categories/post-processing/vignette/demo');
+    return mod.createVignetteRuntime;
   },
   'post-processing/fxaa-smaa-aa': async () => {
     const mod = await import('@categories/post-processing/fxaa-smaa-aa/demo');

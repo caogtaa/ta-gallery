@@ -2,7 +2,7 @@ id: post-processing/taa-and-upscaling
 title: 时域抗锯齿与超分管线 (TAA / FSR 2 / TSR / DLSS)
 title_en: Temporal Anti-Aliasing & Temporal Super-Resolution (TAA / FSR 2 / TSR)
 category: post-processing
-order: 6
+order: 10
 tags: [taa, tsr, fsr2, dlss, temporal, motion-vectors, halton-jitter, upscaling, engine-only]
 summary: 通过跨帧 Halton (2,3) 亚像素相机抖动、每顶点蒙皮 Motion Vector 历史重投影、5-Tap Catmull-Rom 锐化采样与 YCoCg 邻域方差裁剪，将多帧子像素样本累积为高分辨率清晰画面，并自然演进为 FSR 2 / TSR / DLSS 时域超分。
 

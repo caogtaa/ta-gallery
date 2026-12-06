@@ -145,7 +145,11 @@ function pickPrimaryFragmentShader(coreDir: string): string | null {
       f.includes('tonemapping-lut') ||
       f.includes('bloom-upsample') ||
       f.includes('ssao-gtao') ||
-      f.includes('bokeh-dof') ||
+      f.includes('image-blur-resolve') ||
+      f.includes('glitch-art') ||
+      f.includes('pixelize') ||
+      f.includes('edge-detection') ||
+      f.includes('vignette') ||
       f === 'fxaa.frag.glsl' ||
       f.includes('linear-splat') ||
       f.includes('height-blend') ||

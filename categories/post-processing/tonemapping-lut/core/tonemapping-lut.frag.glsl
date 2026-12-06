@@ -1,18 +1,25 @@
 #version 300 es
 /*
- * Technique: HDR Tonemapping (Linear / Reinhard / ACES / AgX / PBR Neutral) & 3D Strip LUT - Fragment Shader
+ * Technique: Color Adjustment (X-PostProcessing-Library), HDR Tonemapping & 3D Strip LUT - Fragment Shader
+ * References:
+ *   - QianMo/X-PostProcessing-Library (Effects/ColorAdjustment*)
+ *   - Stephen Hill ACES Fit / Troy Sobotka AgX / Khronos PBR Neutral
  * Contract:
  *   Inputs:
- *     - vUv          (vec2): [0, 1] screen UV
+ *     - vUv             (vec2): [0, 1] screen UV
  *   Uniforms:
- *     - uSceneColor  (sampler2D): Linear HDR scene color (RGBA16F, radiance 0..20+)
- *     - uLutTex      (sampler2D): 16x16x16 3D LUT packed as 256x16 2D horizontal strip (LinearFilter)
- *     - uTonemapMode (int): 0=None(Clip), 1=Reinhard, 2=ACES Filmic, 3=AgX, 4=Khronos PBR Neutral
- *     - uExposureEV  (float): Photographic exposure compensation in stops (EV)
- *     - uLutStrength (float): Blend weight of 3D LUT color grading [0, 1]
- *     - uVignette    (float): Subtle lens vignette darkening [0, 0.8]
+ *     - uSceneColor     (sampler2D): Linear HDR scene color (RGBA16F)
+ *     - uLutTex         (sampler2D): 16x16x16 3D LUT packed as 256x16 2D strip
+ *     - uTonemapMode    (int): 0=None(Clip), 1=Reinhard, 2=ACES Filmic, 3=AgX, 4=Khronos PBR Neutral
+ *     - uColorAdjMode   (int): 0=Standard, 1=Bleach Bypass, 2=Lens Filter, 3=White Balance, 4=Technicolor, 5=Grayscale/Sepia
+ *     - uExposureEV     (float): Photographic exposure compensation in stops (EV)
+ *     - uContrast       (float): Perceptual contrast multiplier [0.5, 1.8]
+ *     - uSaturation     (float): Perceptual saturation multiplier [0.0, 2.0]
+ *     - uHueShift       (float): Hue rotation [-0.5, +0.5]
+ *     - uAdjIntensity   (float): ColorAdjustment effect blend [0, 1]
+ *     - uLutStrength    (float): 3D LUT blend weight [0, 1]
  *   Outputs:
- *     - fragColor    (vec4): Display-ready sRGB output
+ *     - fragColor       (vec4): Display-ready sRGB output
  */
 precision highp float;
 
@@ -21,18 +28,20 @@ in vec2 vUv;
 uniform sampler2D uSceneColor;
 uniform sampler2D uLutTex;
 uniform int uTonemapMode;
+uniform int uColorAdjMode;
 uniform float uExposureEV;
+uniform float uContrast;
+uniform float uSaturation;
+uniform float uHueShift;
+uniform float uAdjIntensity;
 uniform float uLutStrength;
-uniform float uVignette;
 
 out vec4 fragColor;
 
-// 1. Reinhard Extended
 vec3 tonemapReinhard(vec3 c) {
     return c / (vec3(1.0) + c);
 }
 
-// 2. ACES Filmic (Stephen Hill / BakingLab RRT+ODT analytical fit)
 vec3 rrtAndOdtFit(vec3 v) {
     vec3 a = v * (v + 0.0245786) - 0.000090537;
     vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081;
@@ -55,7 +64,6 @@ vec3 tonemapACES(vec3 color) {
     return clamp(acesOutput * v, 0.0, 1.0);
 }
 
-// 3. AgX Minimal (Troy Sobotka / Benjamín E. 6th-order polynomial approximation; returns sRGB-encoded [0,1])
 vec3 agxDefaultContrastApprox(vec3 x) {
     vec3 x2 = x * x;
     vec3 x4 = x2 * x2;
@@ -89,7 +97,6 @@ vec3 tonemapAgxSrgb(vec3 val) {
     return clamp(val, 0.0, 1.0);
 }
 
-// 4. Khronos PBR Neutral (faithful low/mid albedo color, smooth highlight compression)
 vec3 tonemapPbrNeutral(vec3 color) {
     const float startCompression = 0.8 - 0.04;
     const float desaturation = 0.15;
@@ -105,33 +112,74 @@ vec3 tonemapPbrNeutral(vec3 color) {
     return clamp(mix(color, vec3(newPeak), g), 0.0, 1.0);
 }
 
-// Sample 16x16x16 3D LUT packed into 256x16 2D strip with strict half-texel slice clamping
 vec3 applyStripLut16(vec3 srgbCol) {
     const float N = 16.0;
     const float maxIdx = N - 1.0;
     vec3 c = clamp(srgbCol, 0.0, 1.0);
-
     float bCoord = c.b * maxIdx;
     float s0 = floor(bCoord);
     float s1 = min(s0 + 1.0, maxIdx);
     float fracB = fract(bCoord);
-
-    // Half-texel inset within each 16px slice prevents red=1 from bleeding into next blue slice!
     float localU = (c.r * maxIdx + 0.5) / N;
     float v = (c.g * maxIdx + 0.5) / N;
-
     vec3 col0 = texture(uLutTex, vec2((s0 + localU) / N, v)).rgb;
     vec3 col1 = texture(uLutTex, vec2((s1 + localU) / N, v)).rgb;
     return mix(col0, col1, fracB);
 }
 
+vec3 rotateHue(vec3 col, float shift) {
+    const vec3 k = vec3(0.57735, 0.57735, 0.57735);
+    float ang = shift * 6.2831853;
+    float cosA = cos(ang);
+    return col * cosA + cross(k, col) * sin(ang) + k * dot(k, col) * (1.0 - cosA);
+}
+
+vec3 applyXplColorAdjustment(vec3 srgb) {
+    vec3 c = srgb;
+    // Universal Contrast, Saturation & Hue Shift (XPL Contrast / Saturation / Hue)
+    float luma = dot(c, vec3(0.299, 0.587, 0.114));
+    c = mix(vec3(luma), c, uSaturation);
+    c = (c - 0.5) * uContrast + 0.5;
+    if (abs(uHueShift) > 0.001) {
+        c = rotateHue(c, uHueShift);
+    }
+    c = clamp(c, 0.0, 1.0);
+
+    if (uColorAdjMode == 1) {
+        // XPL Bleach Bypass (high-contrast silver-retention overlay blend)
+        float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        vec3 base = vec3(lum);
+        vec3 lo = 2.0 * c * base;
+        vec3 hi = 1.0 - 2.0 * (1.0 - c) * (1.0 - base);
+        vec3 bypassed = mix(lo, hi, smoothstep(0.45, 0.55, lum));
+        c = mix(c, bypassed, uAdjIntensity);
+    } else if (uColorAdjMode == 2) {
+        // XPL Lens Filter (warm amber photographic gel filter)
+        vec3 filterTint = vec3(1.0, 0.78, 0.42);
+        c = mix(c, c * filterTint * 1.18, uAdjIntensity);
+    } else if (uColorAdjMode == 3) {
+        // XPL White Balance (cool cyan shadows / warm golden highlights split-tone)
+        vec3 balanced = c * vec3(1.12, 1.01, 0.86) + vec3(-0.02, 0.0, 0.04) * (1.0 - dot(c, vec3(0.333)));
+        c = mix(c, clamp(balanced, 0.0, 1.0), uAdjIntensity);
+    } else if (uColorAdjMode == 4) {
+        // XPL Technicolor (classic two-strip red-cyan film process)
+        vec3 tech = vec3(
+            c.r * 1.15 - (c.g + c.b) * 0.12,
+            (c.g + c.b) * 0.54,
+            (c.g + c.b) * 0.58
+        );
+        c = mix(c, clamp(tech, 0.0, 1.0), uAdjIntensity);
+    } else if (uColorAdjMode == 5) {
+        // XPL Grayscale / Vintage Sepia
+        float lum = dot(c, vec3(0.299, 0.587, 0.114));
+        vec3 sepia = vec3(lum * 1.12, lum * 0.96, lum * 0.74);
+        c = mix(c, clamp(sepia, 0.0, 1.0), uAdjIntensity);
+    }
+    return clamp(c, 0.0, 1.0);
+}
+
 void main() {
     vec3 hdr = texture(uSceneColor, vUv).rgb * exp2(uExposureEV);
-
-    // Subtle film vignette (folded into Uber-Post at near-zero cost)
-    vec2 centered = vUv * 2.0 - 1.0;
-    float vig = 1.0 - dot(centered, centered) * 0.28 * uVignette;
-    hdr *= max(vig, 0.15);
 
     vec3 srgb;
     if (uTonemapMode == 0) {
@@ -147,5 +195,6 @@ void main() {
     }
 
     vec3 graded = mix(srgb, applyStripLut16(srgb), clamp(uLutStrength, 0.0, 1.0));
+    graded = applyXplColorAdjustment(graded);
     fragColor = vec4(graded, 1.0);
 }

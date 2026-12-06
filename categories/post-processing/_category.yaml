@@ -1,7 +1,7 @@
 id: post-processing
 title: 后处理管线
 title_en: Post-Processing & HDR Pipeline
-description: 覆盖现代实时渲染 HDR 后处理栈的六大核心模块：色调映射与 3D LUT（ACES / AgX / Neutral）、Dual Kawase 级联辉光（Karis 防闪烁）、SSAO vs GTAO 环境光遮蔽、物理散景景深（Bokeh DoF）、屏幕空间形态抗锯齿（FXAA 3.11）以及时域抗锯齿与超分架构（TAA / FSR2）。
+description: 按后处理大类系统组织现代 HDR 管线与浅墨 X-PostProcessing-Library 经典特效族（小类全部内置于各条目定制参数中切换）：色彩调整与色调映射（Tonemapping / 3D LUT / ColorAdjustment）、Dual Kawase 级联辉光、SSAO/GTAO 环境光遮蔽、图像模糊型后处理（10 种模糊算法 + 物理 Bokeh DoF）、故障艺术型后处理（10 种赛博朋克 Glitch）、像素化型、边缘检测型、渐晕暗角型，以及屏幕空间/时域抗锯齿与超分（FXAA / TAA / FSR2）。
 default_scene: post-stage
 comparison_axes:
   - key: hdr_color_fidelity
@@ -17,18 +17,30 @@ comparison_axes:
     label: 边缘保形与细节损伤
     description: 景深前后景串色、AO 暗边光晕、以及抗锯齿对精细高频纹理的糊化代价
 decision_guide:
-  - scenario: 所有现代 HDR 管线必备最后一环（合入 Uber-Post 零额外 Pass）
+  - scenario: 所有现代 HDR 管线必备最后一环 + 电影/风格化色彩调整（合入 Uber-Post 零额外 Pass）
     recommended_id: post-processing/tonemapping-lut
-    reason: 用 AgX / ACES 解决高光硬裁切与色偏，并通过 3D LUT 赋予美术统一电影调色控制
+    reason: 用 AgX / ACES 解决高光色偏，通过 3D LUT 与 XPL 色彩调整子类（Bleach Bypass / Lens Filter / 白平衡 / Technicolor）统一画面影调
   - scenario: 移动端与 PC 通用高品质宽范围发光辉光（《使命召唤》/ URP 标配）
     recommended_id: post-processing/dual-kawase-bloom
     reason: 多级半分辨率金字塔用极少采样实现大半径柔光，Karis Average 根治高光萤火虫闪烁
   - scenario: 室内建筑角落、石阶与场景立体接触感强化（中高端移动/PC）
     recommended_id: post-processing/ssao-gtao
     reason: GTAO 在同等采样预算下比传统半球 SSAO 物理更准、噪点更低，配双边滤波保边降噪
-  - scenario: 过场剧情特写、拍照模式与微距虚化散景（PC / 主机 / 旗舰特写）
-    recommended_id: post-processing/bokeh-dof
-    reason: 物理 CoC 散景收集可把远景 HDR 光点放大为梦幻圆形光斑，但高半径采样不适合常规手游局内
+  - scenario: UI 虚化、大半径模糊、微缩移轴、速度线与过场物理散景景深（11 种模糊子类合一）
+    recommended_id: post-processing/image-blur
+    reason: 收录浅墨十种图像模糊算法并合并原物理 Bokeh DoF：移动端大半径虚化首选 Dual Kawase，特写切物理 Bokeh DoF，技能冲刺切 Radial/Directional
+  - scenario: 赛博朋克转场、黑客入侵、受击与信号干扰演出（10 种故障艺术合一）
+    recommended_id: post-processing/glitch-art
+    reason: 完整收录浅墨十种故障艺术算法（RGB 分离、错位图块/线条、扫描线/波动抖动、模拟噪点等），单 Pass 1~3 taps 极低开销
+  - scenario: 复古像素转场、六边形护盾视野、LED 巨幕与马赛克艺术滤镜（8 种像素化合一）
+    recommended_id: post-processing/pixelize
+    reason: 单 Pass 单次采样的解析几何晶格映射（Quad / Hexagon / Grid / Diamond / Circle / LED / Triangle / Leaf），移动端全帧率运行
+  - scenario: 赛博全息霓虹线框扫描、手绘轮廓提取与深度法线几何边缘对照（7 种边缘检测合一）
+    recommended_id: post-processing/edge-detection
+    reason: 集成 Sobel / Roberts / Scharr 及其 Neon 变体与 Depth+Normal 几何轮廓对照，Unity 移植可直接参考 X-PostProcessing-Library
+  - scenario: 电影暗角聚焦、低血量/极光氛围反馈与复古 CRT 老电视镜头（5 种渐晕合一）
+    recommended_id: post-processing/vignette
+    reason: 集成 Rapid / Color / Aurora / Old TV CRT / Chromatic 渐晕，生产管线可直接并入 Uber-Post 实现近零额外带宽
   - scenario: 延迟管线或无法开启硬件 MSAA 的低开销抗锯齿兜底（GLES 2.0/3.0）
     recommended_id: post-processing/fxaa-smaa-aa
     reason: 单 Pass 零历史帧消除几何阶梯锯齿，代价是会轻微糊化高频细碎纹理

@@ -299,8 +299,9 @@ float  viewZ    = LinearEyeDepth(rawDepth, _ZBufferParams);
   3. **半分辨率 `R8_UNorm` + 2×2 深度引导双边升采样**：AO 与双边滤波 RT 使用 `GraphicsFormat.R8_UNorm`（1 BPP，设备不支持时回退 `R8G8B8A8_UNorm`）并跑在 1/2 分辨率；双边滤波内直接用 `LinearEyeDepth(rawDepth, _ZBufferParams)` 替代 `mat4` 乘；合成 Pass 对 1/2 分辨率 AO 执行 4-tap 2×2 全分辨率深度引导双边升采样消除轮廓灰边。
   4. **剥离原型 AgX 与手动 Gamma**：移植 `ao-composite.frag.glsl` 时**务必删除**末尾的 `tonemapAgX(...)` 与 `pow(..., 1/2.2)`，保持 Linear HDR 输出给 URP 下游 Bloom / UberPost。
 
-#### E4. Bokeh 景深与 FXAA 3.11（`post-processing/bokeh-dof` & `post-processing/fxaa-smaa-aa`）
-- **Bokeh DoF**：`coc-pass` 用 `LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams)` 替换 WebGL2 深度公式；移动端务必把 `RGBA16F(hdrRGB, coc*0.5+0.5)` 降为 1/2 分辨率执行 Vogel Disk 汇聚，再做 3×3 Tent 后滤波与全分辨率合焦区合成；`[loop]` 标注防止 32/48 次循环完全展开撑爆指令缓存。
+#### E4. 图像模糊 / 景深、XPL 风格化后处理族与 FXAA 3.11（`post-processing/image-blur` · `glitch-art` · `pixelize` · `edge-detection` · `vignette` · `fxaa-smaa-aa`）
+- **Unity 原工程直接参考（X-PostProcessing-Library）**：图像模糊 10 种算法、10 种故障艺术（Glitch Art）、8 种几何像素化（Pixelize）、边缘检测（Sobel/Roberts/Scharr/Neon）、渐晕（Vignette）与风格化色彩调整均收录自浅墨开源项目 **[QianMo/X-PostProcessing-Library](https://github.com/QianMo/X-PostProcessing-Library)**，**移植到 Unity 时可直接参考原工程的 Shader 与 C# 源码**；在 Unity 6 URP 中仅需将 PPS v2 渲染壳迁移为 `FullScreenPassRendererFeature` 或 `RenderGraph` `AddBlitPass` 并去掉原型中手动的 AgX sRGB 编码。
+- **Bokeh DoF（合并于 `post-processing/image-blur`）**：`coc-pass` 用 `LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams)` 替换 WebGL2 深度公式；移动端务必把 `RGBA16F(hdrRGB, coc*0.5+0.5)` 降为 1/2 分辨率执行 Vogel Disk 汇聚，再做 3×3 Tent 后滤波与全分辨率合焦区合成；`[loop]` 标注防止 32/48 次循环完全展开撑爆指令缓存。
 - **FXAA 3.11**：必须安排在 `RenderPassEvent.AfterRenderingPostProcessing`（Tonemapping 之后、UI 之前），输入纹理显式设置 `FilterMode.Bilinear`（`sampler_LinearClamp`）；`core/fxaa.frag.glsl` 内部对水平/垂直对称步进，天然兼容 `UNITY_UV_STARTS_AT_TOP` 无需额外翻 Y。
 
 ---

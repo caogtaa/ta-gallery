@@ -1,0 +1,95 @@
+id: post-processing/glitch-art
+title: 故障艺术型后处理 (Glitch Art Suite)
+title_en: Glitch Art Suite (10 Cyberpunk Screen Distortion Algorithms)
+category: post-processing
+order: 5
+tags:
+  [
+    glitch,
+    cyberpunk,
+    rgb-split,
+    image-block,
+    scanline-jitter,
+    analog-noise,
+    screen-shake,
+    wave-jitter,
+    x-postprocessing,
+    gles2
+  ]
+summary: 完整收录浅墨《高品质后处理：十种故障艺术 (Glitch Art) 算法的总结与实现》与 X-PostProcessing-Library 的全部十种赛博朋克故障特效：RGB 颜色分离、错位图块、错位线条、图块抖动、扫描线抖动、数字条纹、模拟噪点、屏幕跳跃、屏幕震动与波动抖动。
+
+backend:
+  min_api: GLES2
+  webgl_support: webgl1
+  required_features:
+    - basic_texture_sampling
+  precision:
+    uv_distortion: highp
+    glitch_color: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "全部 10 种故障艺术均为单 Pass、仅 1~3 次屏幕纹理采样的轻量级后处理，低中高端移动机均可 60fps 流畅触发；非常适合赛博朋克转场、角色受击/黑客入侵反馈与 UI 故障动效"
+  tbdr_notes: "零深度依赖、零额外中间 RT；生产管线中应按需启用（非故障帧直接跳过 Pass），或将 RGB Split / Analog Noise 直接合入最终 Uber-Post 消除额外全屏拷贝"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 1
+  render_targets:
+    - name: scene_color_copy
+      scale: full
+      format: RGBA8 / RGBA16F
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: "1~3 (单次或 RGB 三通道分离采样)"
+  alu_level: low
+  bandwidth_level: low
+  memory_notes: "全程序化哈希噪声与三角函数驱动，零外部噪点贴图显存开销；如需美术自定义条纹/遮罩可挂载一张极小 128×128 R8 噪声图。"
+
+tradeoffs:
+  gains: "极低 GPU 代价（单 Pass 1~3 taps）即可营造极强的赛博朋克冲击力、信号干扰与受击反馈；10 种算法覆盖图块、线条、色散、模拟信号与镜头抖动全维度"
+  sacrifices: "全屏剧烈抖动/高频闪屏容易引起部分玩家视觉疲劳（须提供无障碍减弱开关）；若拆为独立后处理 Pass 而未合入 Uber-Post 会多一次全屏带宽读写"
+  best_for: "赛博朋克/科幻题材、黑客入侵与信号中断演出、受击/技能爆发瞬间镜头反馈、复古录像带/监控画面"
+  avoid_when: "需要长时间保持舒适阅读的静态界面或写实自然风景常驻开启"
+  fallback_to: null
+  upgrade_to: null
+
+porting_hazards:
+  - double_gamma_encoding_in_urp
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: post-stage
+  entry: ./demo.ts
+  external_repos:
+    - engine: Unity (PPS v2 / URP Reference)
+      title: QianMo/X-PostProcessing-Library — Glitch Effects (Unity 原工程直接参考)
+      url: https://github.com/QianMo/X-PostProcessing-Library
+      notes: "浅墨开源 Unity 高品质后处理库，包含全部 10 种故障艺术（GlitchRGBSplit、ImageBlock、LineBlock、TileJitter、ScanLineJitter、DigitalStripe、AnalogNoise、ScreenJump、ScreenShake、WaveJitter）的完整 Unity 实现；移植到 Unity 平台时请直接参考原工程！"
+    - engine: Article (Zhihu · 浅墨)
+      title: 高品质后处理：十种故障艺术 (Glitch Art) 算法的总结与实现
+      url: https://zhuanlan.zhihu.com/p/148256756
+      notes: "知乎原篇深度总结文章：系统拆解十种故障艺术后处理的数学生成原理、参数设计与 Unity Shader 实现。"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/glitch-art.frag.glsl
+    work_registers: 32
+    uniform_registers: 128
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 2.11
+      load_store: 0
+      texture: 0.25
+      varying: 0.25
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 4.13
+      load_store: 0
+      texture: 1
+      varying: 0.25
+      bound: arith_fma

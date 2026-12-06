@@ -1,0 +1,92 @@
+id: post-processing/edge-detection
+title: 边缘检测型后处理 (Edge Detection Suite)
+title_en: Edge Detection & Neon Contour Suite (Sobel / Roberts / Scharr / Depth-Normal)
+category: post-processing
+order: 7
+tags:
+  [
+    edge-detection,
+    sobel,
+    roberts,
+    scharr,
+    neon-outline,
+    depth-normal-edge,
+    stylized,
+    x-postprocessing,
+    gles2
+  ]
+summary: 收录 X-PostProcessing-Library 边缘检测与霓虹轮廓算法族，并补充 3D 深度+法线对照：通过参数切换 Sobel / Sobel Neon、Roberts / Roberts Neon、Scharr / Scharr Neon 与 Depth+Normal 几何边缘。
+
+backend:
+  min_api: GLES2
+  webgl_support: webgl1
+  required_features:
+    - basic_texture_sampling
+  precision:
+    depth_and_grad: highp
+    neon_color: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "颜色空间算子中 **Roberts（4 taps）** 性能最好、**Scharr（8 taps）** 旋转精度最高、**Sobel（8 taps）** 最均衡，均可在移动端 60fps 流畅运行；若项目需要纯 3D 几何描边不受贴图花纹干扰，请切换至 **Depth+Normal**（移动端需复用 URP 现有 `DepthNormals` Pass，避免重复重绘场景）"
+  tbdr_notes: "颜色边缘算子仅需单张屏幕 Color 缓冲（零深度/法线 Prepass 成本），局部 3×3 邻域采样 L1 缓存命中率极高；Neon 发光变体可配合后续 Bloom 产生赛博朋克全息线框观感"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 1
+  render_targets:
+    - name: scene_color_copy
+      scale: full
+      format: RGBA8 / RGBA16F
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: "4 (Roberts) | 8 (Sobel / Scharr) | 9 (Depth+Normal)"
+  alu_level: low
+  bandwidth_level: low
+  memory_notes: "颜色算子零额外 G-Buffer 显存；Depth+Normal 模式需复用引擎 DepthNormals 缓冲。"
+
+tradeoffs:
+  gains: "零模型拓扑改动、单 Pass 全局轮廓提取；Scharr 改善了 Sobel 在 45° 对角线上的梯度衰减；Neon 模式一键产出赛博扫描/战术视野视觉"
+  sacrifices: "纯颜色算子（Sobel/Roberts/Scharr）无法区分物体几何边界与高频贴图图案（如右侧棋盘格板会被全部描黑）；而 Depth+Normal 虽抗贴图干扰但需要额外的 DepthNormals Prepass"
+  best_for: "赛博扫描/黑客战术视野（Sobel/Scharr Neon）、手绘线稿转场、风格化漫画滤镜与无深度信息的纯图像边缘提取"
+  avoid_when: "需要严格区分角色/场景且抗高频贴图噪点的常驻动漫描边（应使用 Depth+Normal 屏幕空间描边或法线外扩 `npr/inverted-hull-outline`）"
+  fallback_to: null
+  upgrade_to: npr/screen-space-outline
+
+porting_hazards:
+  - reversed_z_depth_linearization
+  - urp_depth_normals_prepass_input
+  - double_gamma_encoding_in_urp
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: post-stage
+  entry: ./demo.ts
+  external_repos:
+    - engine: Unity (PPS v2 / URP Reference)
+      title: QianMo/X-PostProcessing-Library — EdgeDetection Effects (Unity 原工程直接参考)
+      url: https://github.com/QianMo/X-PostProcessing-Library
+      notes: "浅墨开源 Unity 高品质后处理库，包含 EdgeDetectionSobel、SobelNeon、Roberts、RobertsNeon、Scharr、ScharrNeon 等完整 Unity 实现；移植到 Unity 平台时请直接参考原工程！"
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/edge-detection.frag.glsl
+    work_registers: 64
+    uniform_registers: 70
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 1.8
+      load_store: 0
+      texture: 2.5
+      varying: 0.25
+      bound: texture
+    longest_path_cycles:
+      arithmetic: 10.25
+      load_store: 0
+      texture: 2.25
+      varying: 0.25
+      bound: arith_fma

@@ -116,10 +116,14 @@ export function createTonemappingLutRuntime(): TechniqueRuntime {
 
   const params: Record<string, number | boolean | string> = {
     tonemapMode: '3',
+    colorAdjMode: '0',
     exposureEV: 0.0,
     lutPreset: 'neutral',
     lutStrength: 0.85,
-    vignette: 0.22,
+    contrast: 1.0,
+    saturation: 1.0,
+    hueShift: 0.0,
+    adjIntensity: 0.75,
   };
 
   const postGeo = new THREE.PlaneGeometry(2, 2);
@@ -133,9 +137,13 @@ export function createTonemappingLutRuntime(): TechniqueRuntime {
       uSceneColor: { value: null },
       uLutTex: { value: luts.neutral },
       uTonemapMode: { value: 3 },
+      uColorAdjMode: { value: 0 },
       uExposureEV: { value: 0.0 },
+      uContrast: { value: 1.0 },
+      uSaturation: { value: 1.0 },
+      uHueShift: { value: 0.0 },
+      uAdjIntensity: { value: 0.75 },
       uLutStrength: { value: 0.85 },
-      uVignette: { value: 0.22 },
     },
   });
   const postQuad = new THREE.Mesh(postGeo, postMat);
@@ -160,6 +168,20 @@ export function createTonemappingLutRuntime(): TechniqueRuntime {
       ],
       defaultValue: '3',
     },
+    {
+      key: 'colorAdjMode',
+      label: '色彩调整子类 (X-PostProcessing-Library)',
+      type: 'select',
+      options: [
+        { label: '标准调色 (Exposure / Contrast / Saturation / Hue)', value: '0' },
+        { label: '漂白滤镜 (Bleach Bypass · 银盐高反差)', value: '1' },
+        { label: '暖色镜头滤镜 (Lens Filter)', value: '2' },
+        { label: '白平衡冷暖分离 (White Balance)', value: '3' },
+        { label: '复古双色电影 (Technicolor)', value: '4' },
+        { label: '怀旧棕褐胶片 (Grayscale / Sepia)', value: '5' },
+      ],
+      defaultValue: '0',
+    },
     { key: 'exposureEV', label: '曝光补偿 (EV)', type: 'number', min: -2.5, max: 2.5, step: 0.1, defaultValue: 0.0 },
     {
       key: 'lutPreset',
@@ -174,7 +196,10 @@ export function createTonemappingLutRuntime(): TechniqueRuntime {
       defaultValue: 'neutral',
     },
     { key: 'lutStrength', label: 'LUT 混合权重', type: 'number', min: 0.0, max: 1.0, step: 0.05, defaultValue: 0.85 },
-    { key: 'vignette', label: '电影暗角强度', type: 'number', min: 0.0, max: 0.8, step: 0.05, defaultValue: 0.22 },
+    { key: 'contrast', label: '对比度 (Contrast)', type: 'number', min: 0.5, max: 1.8, step: 0.05, defaultValue: 1.0 },
+    { key: 'saturation', label: '饱和度 (Saturation)', type: 'number', min: 0.0, max: 2.0, step: 0.05, defaultValue: 1.0 },
+    { key: 'hueShift', label: '色相偏移 (Hue Shift)', type: 'number', min: -0.5, max: 0.5, step: 0.02, defaultValue: 0.0 },
+    { key: 'adjIntensity', label: '色彩滤镜子类强度', type: 'number', min: 0.0, max: 1.0, step: 0.05, defaultValue: 0.75 },
   ];
 
   return {
@@ -196,9 +221,13 @@ export function createTonemappingLutRuntime(): TechniqueRuntime {
       const preset = String(params.lutPreset) as LutPreset;
       postMat.uniforms.uLutTex.value = luts[preset] ?? luts.neutral;
       postMat.uniforms.uTonemapMode.value = parseInt(String(params.tonemapMode), 10);
+      postMat.uniforms.uColorAdjMode.value = parseInt(String(params.colorAdjMode), 10);
       postMat.uniforms.uExposureEV.value = Number(params.exposureEV);
+      postMat.uniforms.uContrast.value = Number(params.contrast);
+      postMat.uniforms.uSaturation.value = Number(params.saturation);
+      postMat.uniforms.uHueShift.value = Number(params.hueShift);
+      postMat.uniforms.uAdjIntensity.value = Number(params.adjIntensity);
       postMat.uniforms.uLutStrength.value = Number(params.lutStrength);
-      postMat.uniforms.uVignette.value = Number(params.vignette);
     },
     prepareFrame: () => {},
     renderViewport: (renderer, camera, viewport: ViewportRect, _constraints: GlobalConstraints) => {

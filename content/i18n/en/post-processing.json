@@ -1,19 +1,25 @@
 {
   "category": {
     "title": "Post-Processing & HDR Pipeline",
-    "description": "The six core modules of a modern real-time HDR post stack: tonemapping and 3D LUT grading (ACES / AgX / Neutral), Dual Kawase cascaded bloom with Karis firefly suppression, SSAO versus GTAO ambient occlusion, physically based bokeh depth of field, single-pass FXAA 3.11, and temporal anti-aliasing with super-resolution (TAA / FSR 2 / TSR)."
+    "description": "Ten major post-processing families unifying modern HDR pipelines with QianMo's X-PostProcessing-Library (sub-algorithms switched via technique controls): Color Adjustment & Tonemapping/LUT, Dual Kawase Bloom, SSAO/GTAO, Image Blur & Bokeh DoF (11 modes), Glitch Art (10 cyberpunk modes), Geometric Pixelize (8 modes), Edge Detection & Neon Contours (7 modes), Vignette & CRT Framing (5 modes), FXAA 3.11, and TAA/FSR2."
   },
   "techniques": {
     "post-processing/tonemapping-lut": {
-      "summary": "Compresses unbounded linear HDR radiance into the display's LDR gamut, comparing the highlight hue fidelity of linear clipping, Reinhard, ACES Filmic, AgX, and PBR Neutral, then layers a 3D LUT cinematic grade on top.",
-      "mobileTier": "A mandatory final composite pass for every modern 3D mobile and cross-platform project. In production, bloom, vignette, and chromatic aberration are packed into the same Uber-Post pass to save TBDR bandwidth.",
-      "tbdrNotes": "One full-screen HDR read plus a tiny 256x16 (16-cubed) 3D LUT lookup; the LUT stays resident in L1 texture cache at close to 100% hit rate. Never split exposure, tonemap, and LUT into three separate post passes.",
+      "summary": "Compresses unbounded linear HDR radiance via AgX, ACES Filmic, PBR Neutral, or Reinhard, then layers 16-cubed 3D LUT grading and X-PostProcessing-Library ColorAdjustment sub-modes (Contrast/Saturation/Hue, Bleach Bypass, Lens Filter, White Balance, Technicolor, Sepia).",
+      "mobileTier": "A mandatory final composite pass for every modern 3D mobile and cross-platform project. Pack tonemapping, LUT, bloom composite, and color adjustment into one Uber-Post pass to save TBDR bandwidth.",
+      "tbdrNotes": "One full-screen HDR read plus a tiny 256x16 (16-cubed) 3D LUT lookup that stays resident in L1 texture cache. Never split exposure, tonemap, LUT, and color adjustment into separate passes.",
       "textureTaps": "2-3 (scene HDR plus a 16-cubed 2D-strip LUT with dual-slice interpolation, or one native Texture3D sample).",
-      "memoryNotes": "A 16x16x16 3D LUT is only 16 KB uncompressed (32-cubed is 128 KB). Bake the ACES/AgX curve into a log-space LUT offline and runtime curve evaluation costs nothing.",
-      "gains": "Eliminates the blocky hue distortion caused by clipping bright emissives and metal highlights. AgX fixes the hue shift that turns intense orange fire or neon yellow under ACES. A 3D LUT gives artists DaVinci Resolve-level grading with no code.",
-      "sacrifices": "Depends on an HDR render target (RGBA16F or R11G11B10F). An LDR 3D LUT must be sampled after tonemapping; to grade HDR directly before the tonemap curve, use a Log-C or ACEScct encoded HDR LUT so highlights are not truncated.",
+      "memoryNotes": "A 16x16x16 3D LUT is only 16 KB uncompressed. Bake tonemapping and color adjustments into an internal log-space LUT in Unity URP for zero runtime curve ALU.",
+      "gains": "Eliminates highlight clipping and ACES orange-to-yellow hue shift (via AgX), while uniting 3D LUT grading and classic XPL ColorAdjustment filters inside a single pass.",
+      "sacrifices": "Depends on an HDR render target (RGBA16F or R11G11B10F). LDR 3D LUTs and stylized sRGB adjustments must run after tonemapping unless using Log-C/ACEScct HDR LUTs.",
       "bestFor": "The final Uber-Post composite stage of any modern PBR or stylized HDR pipeline.",
-      "avoidWhen": "Ultra-light hyper-casual titles that are memory-bound and stay entirely in LDR RGBA8. Fall back to a simplified Reinhard or an inline approximation in the surface shader."
+      "avoidWhen": "Ultra-light hyper-casual titles that stay strictly in LDR RGBA8.",
+      "externalRepos": [
+        {
+          "title": "QianMo/X-PostProcessing-Library — ColorAdjustment Effects (Direct Unity Reference)",
+          "notes": "Complete Unity shaders and C# implementations for BleachBypass, Contrast, Saturation, Hue, LensFilter, WhiteBalance, and Tint. Reference the original Unity repo directly when porting to Unity."
+        }
+      ]
     },
     "post-processing/dual-kawase-bloom": {
       "summary": "Uses a soft-knee threshold plus Karis average to suppress firefly flicker on highlights, then builds a multi-level downsample/upsample pyramid for wide, soft, cinematic HDR bloom from very few samples. A mobile and PC standard.",
@@ -37,16 +43,98 @@
       "bestFor": "Mid-to-high-end mobile realistic and semi-realistic scenes, indoor architectural corners, and grounding dynamic props.",
       "avoidWhen": "Low-end devices or projects whose bandwidth is already saturated. Prefer static baked AO plus blob or contact shadows under dynamic objects."
     },
-    "post-processing/bokeh-dof": {
-      "summary": "Uses a physically based thin-lens model to compute a signed circle of confusion, packs HDR color and CoC into a single RGBA16F target, then gathers samples with a golden-angle rotated Vogel disk. Includes foreground/background bleed guards and round highlight bokeh.",
-      "mobileTier": "A full-screen bokeh gather costs 24-48 taps per pixel, which easily blows the bandwidth budget and drops frames in regular mobile gameplay. Use it only for cutscenes, character showcase or wardrobe screens, or fall back to a half-resolution separable Gaussian DoF.",
-      "tbdrNotes": "Large-radius bokeh sampling (12-22 px) causes very high texture-cache miss rates. Always downsample and pack CoC plus color at half resolution first; never run the large gather kernel at full resolution.",
-      "textureTaps": "16 (low) / 32 (medium) / 48 (high) Vogel disk taps + 2 (CoC pass).",
-      "memoryNotes": "Packing HDR RGB and the encoded signed CoC into one RGBA16F target means each iteration of the inner Vogel loop needs one texture sample instead of two, halving bandwidth.",
-      "gains": "A real optical focal-plane transition. Distant highlights spread naturally into bright round bokeh discs, and foreground objects soften gently around the in-focus subject, adding strong depth and a cinematic feel.",
-      "sacrifices": "The large-kernel gather is extremely bandwidth heavy. A single-pass gather can still show a slight hard edge where very near foreground meets very far background; full cinematic quality needs a separate near/far two-layer pipeline plus a CoC dilate pass, adding three or four render targets.",
-      "bestFor": "Cutscenes, character showrooms, photo mode, and mid-to-high-end PC and console gameplay.",
-      "avoidWhen": "The main combat loop on mid/low-end mobile, where high bandwidth easily triggers thermal throttling. Degrade to a quarter-resolution Dual Kawase blur blended by CoC as fake DoF."
+    "post-processing/image-blur": {
+      "summary": "Unifies QianMo's 10 classic real-time image blur algorithms and X-PostProcessing-Library Blur suite with physically based depth-aware Bokeh DoF inside one major category: switch live between Depth Bokeh DoF, Dual Kawase, Kawase, Separable Gaussian, Box, Full-Screen Bokeh, Tilt Shift, Iris, Grainy, Radial, and Directional Blur.",
+      "mobileTier": "Prefer Dual Kawase Blur for mobile UI backgrounds and large-radius blur (pyramid area < 1/3 screen). Radial, Directional, and Grainy blurs work great for brief skill/impact feedback. Keep full-kernel Bokeh DoF at half resolution or limit to cutscenes and character showcases.",
+      "tbdrNotes": "Multi-pass pyramid blurs (Dual Kawase / Kawase / Separable Gaussian) run cheaply on half-res R11G11B10F targets. Wide single-pass gathers (Bokeh / Tilt Shift / Iris) thrash the L1 texture cache and should run at half resolution with <= 16 taps on mobile.",
+      "textureTaps": "4-8 per pass (Dual / Kawase / Box / Gaussian) | 16-40 (Bokeh DoF / Radial / Directional).",
+      "memoryNotes": "The Dual Kawase mip pyramid uses less than 1/3 of full-screen memory. Bokeh DoF packs HDR RGB and signed CoC into a single RGBA16F target to halve inner-loop bandwidth.",
+      "gains": "Direct side-by-side access to 11 production blur and depth-of-field modes in one unified framework, from ultra-cheap Dual Kawase pyramids to optical Bokeh DoF, Tilt Shift miniatures, and radial speed bursts.",
+      "sacrifices": "Single-pass wide gathers (Bokeh / Iris / Tilt Shift) carry heavy bandwidth cost; single-pass Box or low-iteration Kawase can show square artifacts at large radii.",
+      "bestFor": "UI background blur (Dual Kawase), cutscene depth of field (Bokeh DoF), dash/impact feedback (Radial Blur), and miniature tilt-shift framing.",
+      "avoidWhen": "Running full-resolution 32-48 tap Bokeh continuously during mobile combat gameplay (degrade to quarter-res Dual Kawase blended by CoC).",
+      "externalRepos": [
+        {
+          "title": "QianMo/X-PostProcessing-Library — Blur Effects (Direct Unity Reference)",
+          "notes": "Complete Unity shaders and C# implementations for all 10+ blur algorithms. Reference the original Unity repository directly when porting to Unity."
+        },
+        {
+          "title": "QianMo (Zhihu) — Summary & Implementation of 10 Image Blur Algorithms",
+          "notes": "Comprehensive breakdown and benchmark comparison of Gaussian, Box, Kawase, Dual, Bokeh, Tilt Shift, Iris, Grainy, Radial, and Directional blurs."
+        }
+      ]
+    },
+    "post-processing/glitch-art": {
+      "summary": "Complete WebGL2 suite of all 10 cyberpunk Glitch Art post-processing algorithms from QianMo's Zhihu deep dive (p/148256756) and X-PostProcessing-Library: RGB Split, Image Block, Line Block, Tile Jitter, Scan Line Jitter, Digital Stripe, Analog Noise, Screen Jump, Screen Shake, and Wave Jitter.",
+      "mobileTier": "All 10 modes are single-pass shaders with only 1-3 texture fetches per pixel, running smoothly at 60 fps across low- to high-end mobile GPUs. Ideal for transitions, hit reactions, and hacker/cyberpunk moments.",
+      "tbdrNotes": "Zero depth dependency and zero intermediate targets. Bypass the pass completely when intensity == 0, or fold RGB Split / Analog Noise directly into Uber-Post for zero extra bandwidth.",
+      "textureTaps": "1-3 (single distorted sample or 3-channel RGB chromatic split).",
+      "memoryNotes": "Fully driven by procedural hashes and trigonometric waves with zero noise texture VRAM.",
+      "gains": "Instant cyberpunk distortion, digital corruption, and impact punch at minimal GPU cost across 10 distinct stylized glitch modes.",
+      "sacrifices": "Sustained violent screen shake or flashing can cause visual fatigue (always wrap in short bursts and provide an accessibility toggle).",
+      "bestFor": "Cyberpunk/sci-fi transitions, hack/signal-loss cinematics, brief hit-impact feedback, and VHS/CRT playback.",
+      "avoidWhen": "Always-on overlays over text-heavy interfaces or calm realistic vistas.",
+      "externalRepos": [
+        {
+          "title": "QianMo/X-PostProcessing-Library — Glitch Effects (Direct Unity Reference)",
+          "notes": "Complete Unity implementation of all 10 Glitch Art shaders. Reference the original Unity repository directly when porting to Unity."
+        },
+        {
+          "title": "QianMo (Zhihu p/148256756) — Summary & Implementation of 10 Glitch Art Algorithms",
+          "notes": "Original in-depth article analyzing the math, parameters, and Unity shader code of all 10 cyberpunk glitch effects."
+        }
+      ]
+    },
+    "post-processing/pixelize": {
+      "summary": "Geometric pixelation post-processing suite from X-PostProcessing-Library: switches live across 8 analytic lattice mosaics in a single 1-tap pass — Quad, Hexagon, Hexagon Grid, Diamond, Circle, LED Matrix, Triangle, and Leaf.",
+      "mobileTier": "Ultra-light single-pass, single-tap stylized filter that runs at full frame rate on every mobile tier. Great for retro transitions, LED/HUD screens, and artistic mosaics.",
+      "tbdrNotes": "Zero depth dependency and very high L1 texture cache hit rate because all pixels inside a mosaic cell sample the same quantized center UV.",
+      "textureTaps": "1 (quantized lattice-center sample).",
+      "memoryNotes": "Pure analytic lattice math with zero extra texture memory.",
+      "gains": "Single texture fetch per pixel yields 8 rich geometric aesthetics from classic 8-bit quads to glowing RGB LED boards and hexagonal visors.",
+      "sacrifices": "Single-point center sampling can shimmer slightly on sub-cell highlights during slow camera motion unless preceded by a half-res downsample or mipmap fetch.",
+      "bestFor": "Retro transitions, sci-fi hex visors, LED display monitors, and stylized mosaic effects.",
+      "avoidWhen": "Always-on over competitive gameplay requiring crisp distant silhouette reading.",
+      "externalRepos": [
+        {
+          "title": "QianMo/X-PostProcessing-Library — Pixelize Effects (Direct Unity Reference)",
+          "notes": "Complete Unity implementation of PixelizeQuad, Hexagon, HexagonGrid, Diamond, Circle, LED, Triangle, and Leaf. Reference the original Unity repo directly when porting to Unity."
+        }
+      ]
+    },
+    "post-processing/edge-detection": {
+      "summary": "Edge detection and stylized neon contour suite from X-PostProcessing-Library plus a 3D Depth+Normal baseline: switches live across Sobel, Sobel Neon, Roberts, Roberts Neon, Scharr, Scharr Neon, and Depth+Normal geometry outlines.",
+      "mobileTier": "Color-space kernels need no depth/normal prepass: Roberts (4 taps) is fastest, Scharr (8 taps) offers the best diagonal accuracy, and Sobel (8 taps) is the classic baseline. Use Depth+Normal only when reusing an existing DepthNormals prepass.",
+      "tbdrNotes": "Tight 2x2 or 3x3 local taps keep L1 cache hit rates high. Neon variants pair naturally with downstream Bloom for holographic scanlines.",
+      "textureTaps": "4 (Roberts) | 8 (Sobel / Scharr) | 9 (Depth+Normal).",
+      "memoryNotes": "Color-space edge operators need zero extra G-Buffer memory; Depth+Normal reuses DepthNormals.",
+      "gains": "Zero geometry changes needed for full-screen contours; Scharr fixes Sobel's diagonal attenuation at the same tap count; Neon modes produce instant sci-fi wireframe scans.",
+      "sacrifices": "Pure color operators cannot distinguish 3D silhouettes from high-frequency albedo textures (such as the right-side checkerboard), whereas Depth+Normal requires an extra normal buffer.",
+      "bestFor": "Sci-fi tactical/holographic scanner vision (Sobel/Scharr Neon), comic ink transitions, and image-space outline filters.",
+      "avoidWhen": "Always-on anime character outlining over busy textures (prefer Depth+Normal screen-space outline or inverted hull).",
+      "externalRepos": [
+        {
+          "title": "QianMo/X-PostProcessing-Library — EdgeDetection Effects (Direct Unity Reference)",
+          "notes": "Complete Unity implementation of Sobel, Roberts, Scharr, and Neon variants. Reference the original Unity repository directly when porting to Unity."
+        }
+      ]
+    },
+    "post-processing/vignette": {
+      "summary": "Vignette and lens framing suite from X-PostProcessing-Library: switches live across Rapid Vignette, Rapid Color Vignette, flowing Aurora Vignette, Rapid Old TV CRT Vignette (barrel curve + scanlines), and Chromatic Lens Vignette.",
+      "mobileTier": "Negligible ALU cost; always fold Rapid, Color, and Aurora vignettes into the final Uber-Post pass in production so they add zero full-screen RT bandwidth.",
+      "tbdrNotes": "1 tap per pixel for Rapid/Color/Aurora/Old TV (3 taps for Chromatic Lens). Never allocate a standalone full-screen blit pass on mobile just to darken corners.",
+      "textureTaps": "1 (Rapid / Color / Aurora / Old TV) | 3 (Chromatic Lens).",
+      "memoryNotes": "Pure analytic radial/barrel math with zero extra texture memory; zero extra RTs when merged into Uber-Post.",
+      "gains": "Highest visual framing and gameplay-status feedback per ALU cycle (low-HP pulse, stealth darkness, dreamy aurora, retro CRT television).",
+      "sacrifices": "Splitting vignette into its own full-screen pass wastes mobile memory bandwidth; heavy CRT barrel distortion crops extreme screen corners.",
+      "bestFor": "Cinematic focal framing, low-HP/frost/poison HUD feedback, aurora dream states, and retro CRT monitors.",
+      "avoidWhen": "Running as a standalone full-screen pass instead of folding into Uber-Post.",
+      "externalRepos": [
+        {
+          "title": "QianMo/X-PostProcessing-Library — Vignette Effects (Direct Unity Reference)",
+          "notes": "Complete Unity implementation of RapidVignette, AuroraVignette, and RapidOldTVVignette. Reference the original Unity repository directly when porting to Unity."
+        }
+      ]
     },
     "post-processing/fxaa-smaa-aa": {
       "summary": "A single-pass edge-search anti-aliasing pass (FXAA 3.11 Quality) driven by post-tonemapping LDR perceptual luma stored in alpha, plus a systematic breakdown of MSAA, FXAA, SMAA, and TAA quality, bandwidth, and mobile architecture trade-offs.",

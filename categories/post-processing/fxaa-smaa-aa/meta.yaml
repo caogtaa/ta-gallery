@@ -2,7 +2,7 @@ id: post-processing/fxaa-smaa-aa
 title: 屏幕空间抗锯齿 (FXAA 3.11 / SMAA)
 title_en: Fast Approximate & Subpixel Morphological AA (FXAA 3.11 / SMAA)
 category: post-processing
-order: 5
+order: 9
 tags:
   [
     fxaa,

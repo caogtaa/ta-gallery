@@ -1,4 +1,6 @@
-# HDR 色调映射与 3D LUT 调色 (Tonemapping & LUT)
+# 色彩调整与色调映射 (Color Adjustment, Tonemapping & LUT)
+
+> **Unity 平台移植指引**：HDR 色调映射与 3D LUT 建议直接复用 Unity URP 内置 `Tonemapping` / `ColorLookup`（合入 `ColorGradingLut` + `UberPost`）；风格化色彩滤镜子类（Bleach Bypass、Lens Filter、White Balance、Technicolor、Contrast/Saturation/Hue）收录自 **[QianMo/X-PostProcessing-Library](https://github.com/QianMo/X-PostProcessing-Library)**，**移植到 Unity 时可直接参考原工程 `ColorAdjustment/*` 实现**（或将其逻辑预烘焙进 3D LUT 零额外运行时开销）。
 
 ## 1. 核心原理与定位
 
@@ -58,9 +60,10 @@ vec3 sampleLutStrip(sampler2D lutTex, vec3 srgbCol, float lutSize) {
 | 参数名 | 含义 | 默认值 | 典型范围 |
 | :--- | :--- | :--- | :--- |
 | `uTonemapMode` | `0=None, 1=Reinhard, 2=ACES, 3=AgX, 4=PBR Neutral` | `3` (`AgX`) | `0..4` |
+| `uColorAdjMode` | `0=Standard, 1=BleachBypass, 2=LensFilter, 3=WhiteBalance, 4=Technicolor, 5=Sepia` | `0` | `0..5` |
 | `uExposureEV` | 曝光档位（EV） | `0.0` | `-2.5 ~ +2.5` |
 | `uLutStrength` | 3D LUT 调色混合强度 | `0.85` | `0.0 ~ 1.0` |
-| `uVignette` | 电影暗角强度（顺带合并进 Uber-Post 零开销） | `0.22` | `0.0 ~ 0.8` |
+| `uContrast / uSaturation / uHueShift` | 对比度 / 饱和度 / 色相旋转 | `1.0 / 1.0 / 0.0` | 连续可调 |
 
 ---
 
