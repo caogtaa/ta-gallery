@@ -160,6 +160,7 @@ function pickPrimaryFragmentShader(coreDir: string): string | null {
       f.includes('blade-grass') ||
       f.includes('trampling-grass') ||
       f.includes('tree-canopy') ||
+      f.includes('pixel-grass') ||
       f.includes('octahedral-impostor') ||
       f.includes('mobile-water') ||
       f.includes('depth-water') ||

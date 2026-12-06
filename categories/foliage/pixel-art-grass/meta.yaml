@@ -1,0 +1,112 @@
+id: foliage/pixel-art-grass
+title: 实时 3D 像素风草地与旋转防抖管线 (t3ssel8r Pixel Art Grass)
+title_en: t3ssel8r Real-Time 3D Pixel Art Grass & Rotation-Stable Texel Snapping
+category: foliage
+order: 5
+tags:
+  [
+    foliage,
+    pixel-art,
+    t3ssel8r,
+    texel-snapping,
+    subpixel-camera,
+    billboard-grass,
+    sharp-bilinear,
+    orthographic,
+    gles3
+  ]
+summary: 收录独立技术美术开发者 t3ssel8r 标志性的实时 3D
+  像素草地与像素防抖管线：通过低分辨率离屏渲染、地形静态法线与四阶卡通色板继承（V2 方案消除 GrabPass 闪烁）、GPU 实例化 1:1
+  像素锁草簇公告牌，并系统性解决 3D 像素风在相机平移与旋转时的像素爬行与抖动（Texel 网格吸附、亚像素平滑补偿、15° 离散角与
+  Texel-Space 锐利双线性抗蠕动滤波）。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - instanced_drawing
+    - depth_texture
+    - derivative_fwidth
+  precision:
+    world_pos_and_texel_snap: highp
+    palette_and_upscale: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "极度适合移动端与独立 3D 像素风游戏（如《A Short Hike》《t3ssel8r 风格原型》）：主 3D
+    场景直接渲染在极低分辨率 RT（如 320×180 或 480×270，像素量不到 1080p 的 1/16！），即使草簇使用 Alpha-Test
+    裁剪，总片元填充量也极其低廉，中低端手机可轻松满帧"
+  tbdr_notes: "低分辨率 RT（例如 322×182 RGBA8+D24 仅 468 KB）带宽不到全屏 1080p 的 3%；Pass 2
+    放大阶段仅做 1 次硬件双线性锐利采样 + 4 邻域深度轮廓检测，对 TBDR 极为友好"
+  early_z_impact: alpha_test_break
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 1
+  render_targets:
+    - name: lowres_pixel_color_depth
+      scale: quarter_res_padded
+      format: RGBA8_D24
+      bytes_per_pixel: 8
+  texture_taps_per_pixel: "6 (放大合成 Pass：1×Sharp-Bilinear 颜色 + 5×低分深度描边；低分草地 Pass 仅 1×32×8 精灵图集)"
+  alu_level: low
+  bandwidth_level: very_low
+  memory_notes: "322×182 RGBA8+D24 低分 RT 仅占 0.45 MB，32×8 像素精灵图集仅 1 KB；6,500
+    株实例化草簇仅占约 200 KB 实例缓冲。"
+
+tradeoffs:
+  gains: "极低填充率成本换取高度辨识度的手绘 3D 像素画质感；V2 地形静态法线继承使草海与山坡浑然一体且零逐帧闪烁；正交 Texel 网格吸附 +
+    亚像素补偿 + 1:1 草簇锚点锁 + Sharp-Bilinear 滤波联手大幅驯服平移与相机旋转时的 Mixel 畸变与像素沸腾"
+  sacrifices: "严格的像素防抖强依赖正交投影（透视投影因深度视差不同无法用全局单步吸附锁死全屏像素）；连续任意角度自由旋转在斜向几何边缘仍不可避免存\
+    在轻微光栅化阶梯变化（需配合 Sharp-Bilinear AA 或 15°/45° 离散角步进折中）；低分 RT 下细小远景结构易丢失细节"
+  best_for: "复古 3D 像素风 RPG/探索游戏、等距/正交视角独立游戏、需要极低 GPU 填充率的高风格化草地场景"
+  avoid_when: "追求写实高清纵深透视的第一人称 3A 写实场景（请使用零 Discard 几何实例化草海）"
+  fallback_to: foliage/alpha-card-grass
+  upgrade_to: foliage/instanced-blade-grass
+
+porting_hazards:
+  - foliage_pixel_grass_rotation_mixel_boiling
+  - foliage_pixel_ortho_texel_snap_subpixel_blit
+  - foliage_pixel_v2_terrain_normal_inheritance
+  - foliage_pixel_sharp_bilinear_linear_filter
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: foliage-meadow
+  entry: ./demo.ts
+  external_repos:
+    - engine: Unity / Devlog
+      title: t3ssel8r — Creating a Pixel Art Scene in Realtime 3D (Imgur Devlog)
+      url: https://imgur.com/gallery/creating-pixel-art-scene-realtime-3d-qwhbHQq
+      notes: t3ssel8r 本人的核心渲染管线拆解日志：低分辨率 RT、法线/深度像素轮廓与高光描边、四阶卡通色板与正交像素锁架构
+    - engine: Unity / Video
+      title: t3ssel8r — Pixel Art Grass Shader V2 (YouTube Showcase)
+      url: https://www.youtube.com/watch?v=thUXblUXKeU
+      notes: t3ssel8r 像素草 V2 展示：放弃屏幕空间 GrabPass，改用 GPU Instancing +
+        静态世界地形法线/位置继承与多变体像素草簇，彻底消除逐帧跳闪
+    - engine: Tutorial / Video
+      title: 3D 像素风草地与防抖流程复刻教学 (Bilibili)
+      url: https://b23.tv/yYv15FU
+      notes: 社区整理的 t3ssel8r 风格像素草与 3D 像素化管线完整复刻教学流程
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/pixel-grass.frag.glsl
+    work_registers: 29
+    uniform_registers: 48
+    stack_spilling: false
+    has_late_zs_update: true
+    shortest_path_cycles:
+      arithmetic: 0.02
+      load_store: 0
+      texture: 0.25
+      varying: 0.25
+      bound: varying/texture
+    longest_path_cycles:
+      arithmetic: 1.34
+      load_store: 0
+      texture: 0.25
+      varying: 1.13
+      bound: arith_fma

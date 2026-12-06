@@ -2,7 +2,7 @@ id: foliage/foliage-lod-impostor
 title: 远景八面体代理与抖动淡入 (Octahedral Impostor & Dithered LOD)
 title_en: Hemi-Octahedral Multi-View Impostor & Bayer Dithered Cross-Fade
 category: foliage
-order: 5
+order: 6
 tags:
   [
     foliage,

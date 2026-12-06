@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-06T17:30:31.410Z",
+  "generated_at": "2026-12-06T17:51:19.638Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -70,6 +70,11 @@
           "scenario": "吉卜力/二次元/半写实英雄树冠（消除平片碎叶黑斑，营造蓬松体积云感）",
           "recommended_id": "foliage/stylized-tree-foliage",
           "reason": "球形法线迁移把杂乱卡片法线重塑为柔和体积光影，叠加三级层级风动与逆光次表面透光"
+        },
+        {
+          "scenario": "复古 3D 像素风草海与独立游戏（t3ssel8r 风格，需解决相机旋转像素抖动与 Mixel 沸腾）",
+          "recommended_id": "foliage/pixel-art-grass",
+          "reason": "低分 RT + 地形静态法线继承（V2）+ 正交 Texel 网格吸附/亚像素补偿 + 1:1 草簇锚点锁与 Sharp-Bilinear 滤波，以极低填充率换取稳定手绘像素质感"
         },
         {
           "scenario": "大片远景森林（百棵~万棵树、360° 无跳变视差、极低三角形预算）",
@@ -915,6 +920,66 @@
         "core_files": [
           "categories/foliage/stylized-tree-foliage/core/tree-canopy.frag.glsl",
           "categories/foliage/stylized-tree-foliage/core/tree-canopy.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "foliage/pixel-art-grass",
+      "title": "实时 3D 像素风草地与旋转防抖管线 (t3ssel8r Pixel Art Grass)",
+      "title_en": "t3ssel8r Real-Time 3D Pixel Art Grass & Rotation-Stable Texel Snapping",
+      "category": "foliage",
+      "tags": [
+        "foliage",
+        "pixel-art",
+        "t3ssel8r",
+        "texel-snapping",
+        "subpixel-camera",
+        "billboard-grass",
+        "sharp-bilinear",
+        "orthographic",
+        "gles3"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "instanced_drawing",
+        "depth_texture",
+        "derivative_fwidth"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 1,
+      "texture_taps": "6 (放大合成 Pass：1×Sharp-Bilinear 颜色 + 5×低分深度描边；低分草地 Pass 仅 1×32×8 精灵图集)",
+      "alu_level": "low",
+      "bandwidth_level": "very_low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "极低填充率成本换取高度辨识度的手绘 3D 像素画质感；V2 地形静态法线继承使草海与山坡浑然一体且零逐帧闪烁；正交 Texel 网格吸附 + 亚像素补偿 + 1:1 草簇锚点锁 + Sharp-Bilinear 滤波联手大幅驯服平移与相机旋转时的 Mixel 畸变与像素沸腾",
+      "sacrifices": "严格的像素防抖强依赖正交投影（透视投影因深度视差不同无法用全局单步吸附锁死全屏像素）；连续任意角度自由旋转在斜向几何边缘仍不可避免存在轻微光栅化阶梯变化（需配合 Sharp-Bilinear AA 或 15°/45° 离散角步进折中）；低分 RT 下细小远景结构易丢失细节",
+      "fallback_to": "foliage/alpha-card-grass",
+      "upgrade_to": "foliage/instanced-blade-grass",
+      "porting_hazards": [
+        "foliage_pixel_grass_rotation_mixel_boiling",
+        "foliage_pixel_ortho_texel_snap_subpixel_blit",
+        "foliage_pixel_v2_terrain_normal_inheritance",
+        "foliage_pixel_sharp_bilinear_linear_filter",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/foliage/pixel-art-grass/meta.yaml",
+        "spec": "categories/foliage/pixel-art-grass/spec.md",
+        "core_files": [
+          "categories/foliage/pixel-art-grass/core/pixel-grass.frag.glsl",
+          "categories/foliage/pixel-art-grass/core/pixel-grass.vert.glsl",
+          "categories/foliage/pixel-art-grass/core/pixel-terrain.frag.glsl",
+          "categories/foliage/pixel-art-grass/core/pixel-terrain.vert.glsl",
+          "categories/foliage/pixel-art-grass/core/pixel-upscale.frag.glsl",
+          "categories/foliage/pixel-art-grass/core/pixel-upscale.vert.glsl"
         ]
       }
     },

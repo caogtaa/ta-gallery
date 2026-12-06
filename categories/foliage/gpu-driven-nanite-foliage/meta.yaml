@@ -2,7 +2,7 @@ id: foliage/gpu-driven-nanite-foliage
 title: GPU 驱动实例化裁剪与微多边形植被 (GPU-Driven & Nanite Foliage)
 title_en: Compute Frustum/Hi-Z Culling, Indirect Grass & Nanite Micro-Geometry Foliage
 category: foliage
-order: 6
+order: 7
 tags: [foliage, gpu-driven, compute-culling, hi-z, indirect-draw, nanite, density-thinning, open-world, engine-only]
 summary: 通过 Compute Shader 在 GPU 端完成百万级草木的 6 平面视锥裁剪、上一帧 Hi-Z 深度遮挡剔除与按距离随机密度稀释（带面积守恒加宽），经 `DrawMeshInstancedIndirect` 零 CPU 参与渲染，并结合不透明微多边形树叶彻底淘汰 Alpha-Test。
 

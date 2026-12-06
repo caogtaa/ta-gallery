@@ -1,7 +1,7 @@
 {
   "category": {
     "title": "Foliage & Grass Sea Rendering",
-    "description": "Six core techniques behind modern open-world and mobile vegetation: the legacy alpha-test card baseline that exposes Early-Z breakage and overdraw, zero-discard instanced grass at tens of thousands of blades, persistent trail-RT trampling with wind, spherical normal transfer and backlit translucency for canopies, runtime-baked octahedral impostors for distant forests, and GPU-driven compute culling with micro-polygon foliage."
+    "description": "Seven core techniques behind modern open-world and mobile vegetation: the legacy alpha-test card baseline that exposes Early-Z breakage and overdraw, zero-discard instanced grass at tens of thousands of blades, persistent trail-RT trampling with wind, spherical normal transfer and backlit translucency for canopies, t3ssel8r's real-time 3D pixel-art grass with rotation-stable texel snapping, runtime-baked octahedral impostors for distant forests, and GPU-driven compute culling with micro-polygon foliage."
   },
   "techniques": {
     "foliage/alpha-card-grass": {
@@ -47,6 +47,37 @@
       "sacrifices": "Leaf cards still alpha-test and canopies still overdraw. If the transfer is 100% with no inner-core AO the tree can look like a plastic ball, so keep 15-20% of the original leaf normal perturbation plus a radial core AO.",
       "bestFor": "Stylized, anime, Ghibli or picture-book looks, and hero trees and shrubs in mid-ground semi-realistic forests.",
       "avoidWhen": "Distant forests beyond 40-80 m, which should switch seamlessly to the 2-triangle octahedral impostor."
+    },
+    "foliage/pixel-art-grass": {
+      "summary": "Documents and reproduces indie TA t3ssel8r's signature real-time 3D pixel-art grass and pixel-stable rendering pipeline: low-resolution offscreen rendering, V2 static terrain normal & 4-band toon palette inheritance (eliminating GrabPass flicker), GPU-instanced 1:1 pixel-locked clump billboards, and a four-layer anti-jitter stack for both translation and camera rotation (orthographic texel-grid snapping, sub-pixel blit compensation, 15-degree discrete yaw option, and texel-space sharp-bilinear filtering).",
+      "mobileTier": "Extremely well suited to mobile and indie 3D pixel-art games (A Short Hike, t3ssel8r-style prototypes): because the 3D scene renders into a tiny low-res RT (such as 320x180 or 480x270, less than 1/16th the pixels of 1080p), total fragment fill cost remains tiny even with alpha-tested grass sprites, running effortlessly at full frame rate on low- and mid-end phones.",
+      "tbdrNotes": "The padded low-res RT (e.g. 322x182 RGBA8+D24 = 468 KB) uses under 3% of full-screen 1080p bandwidth. The final upscale pass performs just one hardware bilinear sharp-texel lookup plus a 4-neighbor low-res depth outline check, making it very TBDR-friendly.",
+      "textureTaps": "6 (upscale composite: 1 sharp-bilinear color tap + 5 low-res depth outline taps; low-res grass pass uses 1 tap into a 32x8 sprite atlas).",
+      "memoryNotes": "A 322x182 RGBA8+D24 low-res RT takes 0.45 MB, the 32x8 pixel-art sprite atlas is 1 KB, and 6,500 instanced grass clumps need roughly 200 KB of instance buffer memory.",
+      "gains": "Hand-crafted 3D pixel-art aesthetics at a fraction of full-res fill cost. V2 static terrain-normal inheritance seamlessly fuses grass into rolling hills with zero frame-to-frame lighting pop. Combining orthographic texel-grid snapping, sub-pixel blit error compensation, 1:1 grass anchor snapping, and texel-space sharp-bilinear filtering dramatically tames pixel boiling and mixel distortion during camera translation and rotation.",
+      "sacrifices": "Strict pixel-grid locking depends on orthographic projection (perspective depth parallax cannot be locked globally with one snap). Continuous free-angle rotation can still cause subtle rasterization stair-stepping along diagonal 3D edges (mitigated by sharp-bilinear AA or discrete 15/45-degree yaw snaps). Fine distant details disappear in low-res RTs.",
+      "bestFor": "Retro 3D pixel-art RPGs and exploration games, isometric or orthographic indie worlds, and highly stylized meadows on tight GPU fill budgets.",
+      "avoidWhen": "Photorealistic high-definition first-person perspective scenes (use zero-discard instanced geometric grass blades instead).",
+      "externalRepos": [
+        {
+          "title": "t3ssel8r — Creating a Pixel Art Scene in Realtime 3D (Imgur Devlog)",
+          "engine": "Unity / Devlog",
+          "url": "https://imgur.com/gallery/creating-pixel-art-scene-realtime-3d-qwhbHQq",
+          "notes": "t3ssel8r's original pipeline breakdown covering low-res RT rendering, depth/normal pixel outlines and edge highlights, quantized toon palettes, and orthographic texel snapping."
+        },
+        {
+          "title": "t3ssel8r — Pixel Art Grass Shader V2 (YouTube Showcase)",
+          "engine": "Unity / Video",
+          "url": "https://www.youtube.com/watch?v=thUXblUXKeU",
+          "notes": "Showcase of t3ssel8r's Pixel Art Grass V2: replaces screen-space GrabPass with GPU instancing, static terrain world-position/normal inheritance, and randomized sprite variants to eliminate popping."
+        },
+        {
+          "title": "3D Pixel Art Grass & Anti-Jitter Pipeline Tutorial (Bilibili)",
+          "engine": "Tutorial / Video",
+          "url": "https://b23.tv/yYv15FU",
+          "notes": "Community step-by-step video walkthrough reproducing the t3ssel8r 3D pixel-art grass shader and pixel-stabilized camera workflow."
+        }
+      ]
     },
     "foliage/foliage-lod-impostor": {
       "summary": "Bakes a 3D hero tree from 64 views of an 8x8 hemi-octahedron into an unlit albedo plus tree-local normal/AO atlas. Each distant tree then uses only 2 triangles, blends three neighbouring views by barycentric weights, and still responds to the dynamic sun. A 4x4 Bayer dither gives a seamless, sort-free cross-fade between LODs.",

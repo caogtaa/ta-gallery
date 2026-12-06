@@ -152,6 +152,7 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
   foliage: [
     { label: 'Alpha 卡片 vs 几何草叶', label_en: 'Alpha cards vs geometry blades', leftId: 'foliage/alpha-card-grass', rightId: 'foliage/instanced-blade-grass' },
     { label: '草海 vs 可踩踏的草海', label_en: 'Grass field vs trampleable grass', leftId: 'foliage/instanced-blade-grass', rightId: 'foliage/interactive-trampling-wind' },
+    { label: '几何草海 vs t3ssel8r 像素草', label_en: 'Geometry blades vs t3ssel8r pixel grass', leftId: 'foliage/instanced-blade-grass', rightId: 'foliage/pixel-art-grass' },
   ],
   navigation: [
     { label: '网格 A* vs NavMesh 漏斗', label_en: 'Grid A* vs NavMesh funnel', leftId: 'navigation/grid-astar-jps', rightId: 'navigation/navmesh-funnel' },

@@ -1,7 +1,7 @@
 id: foliage
 title: 植被与草海渲染
 title_en: Foliage & Grass Sea Rendering
-description: 覆盖现代开放世界与移动端植被系统的六大核心技术：传统 Alpha-Test 交叉草片基线（暴露 Early-Z 破坏与 Overdraw 陷阱）、零 Discard 几何实例化万级草海、持久化 Trail RT 动态压草与风场、树冠球形法线迁移与逆光次表面透光、运行时烘焙八面体远景 Impostor 森林，以及 GPU 驱动 Compute 裁剪与微多边形植被架构。
+description: 覆盖现代开放世界与移动端植被系统的七大核心技术：传统 Alpha-Test 交叉草片基线（暴露 Early-Z 破坏与 Overdraw 陷阱）、零 Discard 几何实例化万级草海、持久化 Trail RT 动态压草与风场、树冠球形法线迁移与逆光次表面透光、t3ssel8r 实时 3D 像素风草地与旋转防抖管线、运行时烘焙八面体远景 Impostor 森林，以及 GPU 驱动 Compute 裁剪与微多边形植被架构。
 default_scene: foliage-meadow
 comparison_axes:
   - key: overdraw_and_early_z
@@ -29,6 +29,9 @@ decision_guide:
   - scenario: 吉卜力/二次元/半写实英雄树冠（消除平片碎叶黑斑，营造蓬松体积云感）
     recommended_id: foliage/stylized-tree-foliage
     reason: 球形法线迁移把杂乱卡片法线重塑为柔和体积光影，叠加三级层级风动与逆光次表面透光
+  - scenario: 复古 3D 像素风草海与独立游戏（t3ssel8r 风格，需解决相机旋转像素抖动与 Mixel 沸腾）
+    recommended_id: foliage/pixel-art-grass
+    reason: 低分 RT + 地形静态法线继承（V2）+ 正交 Texel 网格吸附/亚像素补偿 + 1:1 草簇锚点锁与 Sharp-Bilinear 滤波，以极低填充率换取稳定手绘像素质感
   - scenario: 大片远景森林（百棵~万棵树、360° 无跳变视差、极低三角形预算）
     recommended_id: foliage/foliage-lod-impostor
     reason: 运行时/离线烘焙 8×8 半球八面体法线+反照率图集，2 三角形 Impostor 支持动态太阳打光与抖动无缝淡入
