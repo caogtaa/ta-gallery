@@ -11,7 +11,8 @@
     "validate": "tsx scripts/validate.ts",
     "build:index": "tsx scripts/build-index.ts",
     "bench:malioc": "tsx scripts/malioc-bench.ts",
-    "bench:cpu": "tsx scripts/cpu-bench.ts"
+    "bench:cpu": "tsx scripts/cpu-bench.ts",
+    "shots": "tsx scripts/capture-shots.ts"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",
@@ -28,6 +29,7 @@
     "@types/three": "^0.176.0",
     "@vitejs/plugin-react": "^4.5.2",
     "ajv": "^8.17.1",
+    "playwright-core": "1.58.0",
     "tailwindcss": "^4.1.8",
     "tsx": "^4.19.4",
     "typescript": "^5.8.3",

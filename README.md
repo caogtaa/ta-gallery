@@ -28,15 +28,20 @@ pnpm run bench:malioc -- --core Mali-G78 --write
 # 启动交互式画廊开发服务器
 pnpm run dev
 
+# （可选）从实时 Demo 重新截取首页缩略图；需要另开一个终端运行 pnpm run dev
+pnpm run shots
+
 # 静态生产构建（产物位于 dist/，可直接部署 GitHub Pages）
 pnpm run build
 ```
+
+首页、完整对比表、实验室分别对应 `/?view=home`（默认）、`/?view=table`、`/?view=lab&tech=shadows/pcf-shadow`。`?capture=1&tech=<id>` 会挂载无 UI 的全屏 Demo，供截图脚本使用。
 
 ## 目录结构
 
 ```text
 ├── schema/                 # category & technique JSON Schema 强校验定义
-├── scripts/                # validate.ts / build-index.ts / malioc-bench.ts
+├── scripts/                # validate.ts / build-index.ts / malioc-bench.ts / capture-shots.ts
 ├── agent/
 │   ├── SKILL.md            # 标准 AI Agent Skill 消费协议
 │   └── index.json          # 自动生成的极小路由索引

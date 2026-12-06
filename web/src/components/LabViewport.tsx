@@ -47,11 +47,11 @@ function ExternalOnlyCard({
   const mobileBadge = getMobileBadgeMeta(tech.mobile.suitability);
   return (
     <div
-      className={`flex h-full w-full flex-col items-center overflow-y-auto bg-[#0d111a]/95 px-5 pt-14 pb-16 text-center backdrop-blur-sm ${
+      className={`flex h-full w-full flex-col items-center overflow-y-auto bg-[#12100d]/95 px-5 pt-14 pb-16 text-center backdrop-blur-sm ${
         compact ? 'px-3.5' : 'justify-center'
       }`}
     >
-      <div className={`w-full max-w-lg space-y-3 rounded-2xl border border-orange-500/30 bg-[#121723] text-left shadow-2xl ${compact ? 'p-4' : 'p-6'}`}>
+      <div className={`w-full max-w-lg space-y-3 rounded-2xl border border-orange-500/30 bg-[#17150f] text-left shadow-2xl ${compact ? 'p-4' : 'p-6'}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-md border border-orange-500/40 bg-orange-500/15 px-2 py-0.5 text-[11px] font-semibold text-orange-300">
             <AlertTriangle className="h-3.5 w-3.5" />
@@ -74,7 +74,7 @@ function ExternalOnlyCard({
           </p>
         </div>
 
-        <div className="space-y-1.5 rounded-lg border border-slate-800 bg-[#0b0e14] p-3 text-xs">
+        <div className="space-y-1.5 rounded-lg border border-slate-800 bg-[#0d0b08] p-3 text-xs">
           <div>
             <span className="font-semibold text-emerald-300">获得：</span>
             <span className="text-slate-300">{tech.tradeoffs.gains}</span>
@@ -96,7 +96,7 @@ function ExternalOnlyCard({
                 href={repo.url}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-start justify-between gap-2 rounded-lg border border-slate-800 bg-[#0b0e14] p-2.5 text-xs transition hover:border-cyan-500/40"
+                className="flex items-start justify-between gap-2 rounded-lg border border-slate-800 bg-[#0d0b08] p-2.5 text-xs transition hover:border-cyan-500/40"
               >
                 <div>
                   <div className="font-medium text-cyan-300">
@@ -136,7 +136,7 @@ function StatsBadgeStrip({
 }) {
   const mali = tech.static_analysis?.malioc;
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-800/90 bg-[#0b0e14]/90 px-3 py-1.5 text-[11px] backdrop-blur-md">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-800/90 bg-[#0d0b08]/90 px-3 py-1.5 text-[11px] backdrop-blur-md">
       {label && (
         <span className={`font-semibold ${accent === 'cyan' ? 'text-cyan-300' : 'text-indigo-300'}`}>
           {label}
@@ -370,11 +370,11 @@ export const LabViewport: React.FC<LabViewportProps> = ({
       {/* Main Interactive Lab Grid */}
       <div className="grid min-h-[600px] grid-cols-1 lg:grid-cols-[1fr_320px]">
         {/* Left: Viewport Column */}
-        <div className="flex flex-col bg-[#0b0e14]">
+        <div className="flex flex-col bg-[#0d0b08]">
           {/* Viewport Top Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-800 bg-[#10141f] px-4 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-800 bg-[#1a1712] px-4 py-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-lg border border-slate-800 bg-[#0b0e14] p-0.5 text-xs">
+              <div className="inline-flex rounded-lg border border-slate-800 bg-[#0d0b08] p-0.5 text-xs">
                 <button
                   onClick={() => onChangeLayoutMode('single')}
                   className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition ${
@@ -412,7 +412,8 @@ export const LabViewport: React.FC<LabViewportProps> = ({
                 <select
                   value={leftId}
                   onChange={(e) => onChangeLeftId(e.target.value)}
-                  className="rounded-lg border border-slate-700 bg-[#0b0e14] px-2.5 py-1 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none"
+                  aria-label="方案 A"
+                  className="max-w-[70vw] rounded-lg border border-slate-700 bg-[#0d0b08] px-2.5 py-1 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none sm:max-w-none"
                 >
                   {categories.map((cat) => (
                     <optgroup key={cat.id} label={`${cat.title} (${cat.title_en})`}>
@@ -437,7 +438,8 @@ export const LabViewport: React.FC<LabViewportProps> = ({
                   <select
                     value={rightId}
                     onChange={(e) => onChangeRightId(e.target.value)}
-                    className="rounded-lg border border-slate-700 bg-[#0b0e14] px-2.5 py-1 text-xs text-slate-100 focus:border-indigo-500 focus:outline-none"
+                    aria-label="方案 B"
+                    className="max-w-[70vw] rounded-lg border border-slate-700 bg-[#0d0b08] px-2.5 py-1 text-xs text-slate-100 focus:border-indigo-500 focus:outline-none sm:max-w-none"
                   >
                     {techniques
                       .filter((t) => t.demo.scene === leftTech.demo.scene)
@@ -457,7 +459,7 @@ export const LabViewport: React.FC<LabViewportProps> = ({
               </span>
               <button
                 onClick={() => engineRef.current?.resetCamera()}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-[#0b0e14] px-2.5 py-1 text-xs text-slate-300 transition hover:border-cyan-500/50 hover:text-cyan-200"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-[#0d0b08] px-2.5 py-1 text-xs text-slate-300 transition hover:border-cyan-500/50 hover:text-cyan-200"
               >
                 <RotateCcw className="h-3 w-3" />
                 重置视角
@@ -466,7 +468,7 @@ export const LabViewport: React.FC<LabViewportProps> = ({
           </div>
 
           {/* 3D WebGL Canvas Stage */}
-          <div className="relative h-[540px] w-full flex-1 overflow-hidden bg-[#131722]">
+          <div className="relative min-h-[420px] w-full flex-1 overflow-hidden bg-[#17150f]">
             <div ref={canvasHostRef} className="h-full w-full" />
 
             {/* External-only Overlay for Single Mode */}
@@ -502,8 +504,8 @@ export const LabViewport: React.FC<LabViewportProps> = ({
                 className="group absolute inset-y-0 z-30 -ml-3 flex w-6 cursor-ew-resize items-center justify-center select-none"
                 title="拖动卷帘对比左右方案"
               >
-                <div className="h-full w-[2px] bg-cyan-400/90 shadow-[0_0_12px_rgba(56,189,248,0.85)]" />
-                <div className="absolute flex items-center gap-0.5 rounded-full border border-cyan-300/80 bg-[#0b0e14]/95 px-2 py-1 text-[10px] font-semibold text-cyan-200 shadow-lg transition group-hover:scale-105">
+                <div className="h-full w-[2px] bg-cyan-400/90 shadow-[0_0_12px_rgba(217,152,99,0.85)]" />
+                <div className="absolute flex items-center gap-0.5 rounded-full border border-cyan-300/80 bg-[#0d0b08]/95 px-2 py-1 text-[10px] font-semibold text-cyan-200 shadow-lg transition group-hover:scale-105">
                   <ArrowLeftRight className="h-3 w-3" />
                 </div>
               </div>
@@ -515,28 +517,28 @@ export const LabViewport: React.FC<LabViewportProps> = ({
             )}
 
             {/* Top Corner Floating Labels */}
-            <div className="pointer-events-none absolute top-3 left-3 z-20 flex items-center gap-2 rounded-lg border border-cyan-500/30 bg-[#0b0e14]/85 px-2.5 py-1 text-xs backdrop-blur-md">
-              <span className="h-2 w-2 rounded-full bg-cyan-400" />
-              <span className="font-semibold text-slate-100">
+            <div className="pointer-events-none absolute top-3 left-3 z-20 hidden max-w-[calc(50%-1.25rem)] items-center gap-2 rounded-lg border border-cyan-500/30 bg-[#0d0b08]/85 px-2.5 py-1 text-xs backdrop-blur-md sm:flex">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-cyan-400" />
+              <span className="min-w-0 truncate font-semibold text-slate-100">
                 {isComparing ? `A · ${leftTech.title}` : leftTech.title}
               </span>
-              <span className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${getApiBadgeClass(leftTech.backend.min_api)}`}>
+              <span className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] ${getApiBadgeClass(leftTech.backend.min_api)}`}>
                 {leftTech.backend.min_api}
               </span>
             </div>
 
             {isComparing && (
-              <div className="pointer-events-none absolute top-3 right-3 z-20 flex items-center gap-2 rounded-lg border border-indigo-500/30 bg-[#0b0e14]/85 px-2.5 py-1 text-xs backdrop-blur-md">
-                <span className="h-2 w-2 rounded-full bg-indigo-400" />
-                <span className="font-semibold text-slate-100">B · {rightTech.title}</span>
-                <span className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${getApiBadgeClass(rightTech.backend.min_api)}`}>
+              <div className="pointer-events-none absolute top-3 right-3 z-20 hidden max-w-[calc(50%-1.25rem)] items-center gap-2 rounded-lg border border-indigo-500/30 bg-[#0d0b08]/85 px-2.5 py-1 text-xs backdrop-blur-md sm:flex">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-indigo-400" />
+                <span className="min-w-0 truncate font-semibold text-slate-100">B · {rightTech.title}</span>
+                <span className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] ${getApiBadgeClass(rightTech.backend.min_api)}`}>
                   {rightTech.backend.min_api}
                 </span>
               </div>
             )}
 
-            {/* Bottom Architectural Cost HUD */}
-            <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex flex-wrap items-end justify-between gap-2">
+            {/* Bottom Architectural Cost HUD (desktop; the side panel repeats the numbers on small screens) */}
+            <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 hidden flex-wrap items-end justify-between gap-2 xl:flex">
               <div className="flex flex-wrap gap-2">
                 <StatsBadgeStrip label={isComparing ? 'A' : undefined} tech={leftTech} stats={leftStats} accent="cyan" />
                 {isComparing && (
@@ -545,7 +547,7 @@ export const LabViewport: React.FC<LabViewportProps> = ({
               </div>
 
               {leftStats?.note && layoutMode === 'single' && (
-                <div className="hidden items-center gap-1.5 rounded-lg border border-slate-800 bg-[#0b0e14]/85 px-2.5 py-1 text-[11px] text-slate-300 backdrop-blur-md xl:flex">
+                <div className="hidden items-center gap-1.5 rounded-lg border border-slate-800 bg-[#0d0b08]/85 px-2.5 py-1 text-[11px] text-slate-300 backdrop-blur-md xl:flex">
                   <Layers className="h-3 w-3 text-cyan-400" />
                   <span>{leftStats.note}</span>
                 </div>

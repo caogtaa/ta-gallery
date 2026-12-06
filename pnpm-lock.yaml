@@ -45,6 +45,9 @@ importers:
       ajv:
         specifier: ^8.17.1
         version: 8.20.0
+      playwright-core:
+        specifier: 1.58.0
+        version: 1.58.0
       tailwindcss:
         specifier: ^4.1.8
         version: 4.3.5
@@ -981,6 +984,11 @@ packages:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==, tarball: https://registry.npmmirror.com/picomatch/-/picomatch-4.0.7.tgz}
     engines: {node: '>=12'}
 
+  playwright-core@1.58.0:
+    resolution: {integrity: sha512-aaoB1RWrdNi3//rOeKuMiS65UCcgOVljU46At6eFcOFPFHWtd2weHRRow6z/n+Lec0Lvu0k9ZPKJSjPugikirw==, tarball: https://registry.npmmirror.com/playwright-core/-/playwright-core-1.58.0.tgz}
+    engines: {node: '>=18'}
+    hasBin: true
+
   postcss@8.5.34:
     resolution: {integrity: sha512-P1Qzj0XXZjMda74C7qiVnBG90UKNbyNUAOeQRBW8X63RsIMV57gevRqjnkELdwtZ/S2/uQFksJhmwuN8xShLPw==, tarball: https://registry.npmmirror.com/postcss/-/postcss-8.5.34.tgz}
     engines: {node: ^10 || ^12 || >=14}
@@ -1800,6 +1808,8 @@ snapshots:
   picocolors@1.1.1: {}
 
   picomatch@4.0.7: {}
+
+  playwright-core@1.58.0: {}
 
   postcss@8.5.34:
     dependencies:

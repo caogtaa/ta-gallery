@@ -55,7 +55,7 @@ function ParamControlList({
           return (
             <label
               key={ctrl.key}
-              className="flex cursor-pointer items-center justify-between rounded-lg border border-slate-800 bg-[#0b0e14] px-2.5 py-2 text-xs text-slate-200"
+              className="flex cursor-pointer items-center justify-between rounded-lg border border-slate-800 bg-[#0d0b08] px-2.5 py-2 text-xs text-slate-200"
             >
               <span>{ctrl.label}</span>
               <input
@@ -75,7 +75,7 @@ function ParamControlList({
               <select
                 value={String(value)}
                 onChange={(e) => onChange(ctrl.key, e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-2.5 py-1.5 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none"
+                className="w-full rounded-lg border border-slate-700 bg-[#0d0b08] px-2.5 py-1.5 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none"
               >
                 {ctrl.options.map((opt) => (
                   <option key={String(opt.value)} value={String(opt.value)}>
@@ -135,10 +135,10 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
   };
 
   return (
-    <aside className="flex h-full flex-col gap-4 overflow-y-auto border-l border-slate-800 bg-[#0e121b] p-4">
+    <aside className="flex h-full flex-col gap-4 overflow-y-auto border-l border-slate-800 bg-[#12100d] p-4">
       {/* NPR Character & Anti-Foot-Sliding Locomotion Controls */}
       {activeScene === 'npr-stage' && (
-        <section className="space-y-3 rounded-xl border border-indigo-500/30 bg-[#121726] p-3.5">
+        <section className="space-y-3 rounded-xl border border-indigo-500/30 bg-[#17150f] p-3.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-100">
               <User className="h-3.5 w-3.5 text-indigo-400" />
@@ -152,7 +152,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
             <select
               value={constraints.nprCharacter}
               onChange={(e) => update({ nprCharacter: e.target.value as NprCharacterSelection })}
-              className="w-full rounded-lg border border-slate-700 bg-[#0b0e14] px-2.5 py-1.5 text-xs text-slate-100 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-lg border border-slate-700 bg-[#0d0b08] px-2.5 py-1.5 text-xs text-slate-100 focus:border-indigo-500 focus:outline-none"
             >
               <option value="auto">自动匹配风格推荐模型 (默认)</option>
               <option value="xbot">锁定 Xbot (光滑人偶曲面)</option>
@@ -181,7 +181,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
                   className={`rounded-md py-1.5 text-[11px] font-medium transition ${
                     constraints.nprLocomotion === m.value
                       ? 'bg-indigo-500 font-semibold text-white'
-                      : 'bg-[#0b0e14] text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                      : 'bg-[#0d0b08] text-slate-400 hover:bg-slate-800 hover:text-slate-200'
                   }`}
                 >
                   {m.label}
@@ -206,7 +206,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
                   className={`rounded-md py-1 text-[11px] font-medium transition ${
                     constraints.nprGait === g.value
                       ? 'bg-cyan-500 font-semibold text-slate-950'
-                      : 'bg-[#0b0e14] text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                      : 'bg-[#0d0b08] text-slate-400 hover:bg-slate-800 hover:text-slate-200'
                   }`}
                 >
                   {g.label}
@@ -226,7 +226,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
 
       {/* Navigation & Crowd Avoidance Stress Controls (Synced to Side A & B) */}
       {activeScene === 'nav-arena' && (
-        <section className="space-y-3 rounded-xl border border-emerald-500/30 bg-[#101a20] p-3.5">
+        <section className="space-y-3 rounded-xl border border-emerald-500/30 bg-[#141611] p-3.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-100">
               <Compass className="h-3.5 w-3.5 text-emerald-400" />
@@ -251,7 +251,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
                   className={`rounded-md px-2.5 py-1.5 text-left text-[11px] font-medium transition ${
                     constraints.navScenario === sc.value
                       ? 'bg-emerald-500 font-semibold text-slate-950'
-                      : 'bg-[#0b0e14] text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                      : 'bg-[#0d0b08] text-slate-400 hover:bg-slate-800 hover:text-slate-200'
                   }`}
                 >
                   {sc.label}
@@ -276,7 +276,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
                   className={`rounded-md py-1 font-mono text-[11px] transition ${
                     constraints.navAgentCount === cnt
                       ? 'bg-cyan-500 font-semibold text-slate-950'
-                      : 'bg-[#0b0e14] text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                      : 'bg-[#0d0b08] text-slate-400 hover:bg-slate-800 hover:text-slate-200'
                   }`}
                 >
                   {cnt}
@@ -285,7 +285,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
             </div>
           </div>
 
-          <label className="flex cursor-pointer items-center justify-between rounded-lg border border-slate-800 bg-[#0b0e14] px-2.5 py-2 text-xs text-slate-200">
+          <label className="flex cursor-pointer items-center justify-between rounded-lg border border-slate-800 bg-[#0d0b08] px-2.5 py-2 text-xs text-slate-200">
             <span>启用中央窄门动态障碍</span>
             <input
               type="checkbox"
@@ -298,7 +298,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
       )}
 
       {/* Hardware Constraint Simulator */}
-      <section className="space-y-3 rounded-xl border border-slate-800/90 bg-[#121723] p-3.5">
+      <section className="space-y-3 rounded-xl border border-slate-800/90 bg-[#17150f] p-3.5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-100">
             <Gauge className="h-3.5 w-3.5 text-cyan-400" />
@@ -315,7 +315,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
                   key={preset.id}
                   onClick={() => update(preset.patch)}
                   title={preset.description}
-                  className="rounded-lg border border-slate-800 bg-[#0b0e14] px-2 py-1.5 text-left text-[11px] font-medium text-slate-300 transition hover:border-cyan-500/40 hover:text-cyan-200"
+                  className="rounded-lg border border-slate-800 bg-[#0d0b08] px-2 py-1.5 text-left text-[11px] font-medium text-slate-300 transition hover:border-cyan-500/40 hover:text-cyan-200"
                 >
                   {preset.label}
                 </button>
@@ -335,7 +335,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
                     className={`rounded-md py-1 font-mono text-[11px] transition ${
                       constraints.shadowMapSize === sz
                         ? 'bg-cyan-500 font-semibold text-slate-950'
-                        : 'bg-[#0b0e14] text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                        : 'bg-[#0d0b08] text-slate-400 hover:bg-slate-800 hover:text-slate-200'
                     }`}
                   >
                     {sz}
@@ -359,7 +359,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
                 className={`rounded-md py-1 text-[11px] font-medium transition ${
                   constraints.qualityTier === t.value
                     ? 'bg-cyan-500 font-semibold text-slate-950'
-                    : 'bg-[#0b0e14] text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                    : 'bg-[#0d0b08] text-slate-400 hover:bg-slate-800 hover:text-slate-200'
                 }`}
               >
                 {t.label}
@@ -370,7 +370,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
       </section>
 
       {/* Scene Light & Animation Controls */}
-      <section className="space-y-3 rounded-xl border border-slate-800/90 bg-[#121723] p-3.5">
+      <section className="space-y-3 rounded-xl border border-slate-800/90 bg-[#17150f] p-3.5">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-100">
           <Sun className="h-3.5 w-3.5 text-amber-400" />
           <span>光源与测试场控制</span>
@@ -406,7 +406,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
                 className={`rounded-md py-1 text-[10px] font-medium transition ${
                   Math.abs(constraints.lightElevationDeg - tod.el) <= 1
                     ? 'bg-amber-500 font-semibold text-slate-950'
-                    : 'bg-[#0b0e14] text-slate-400 hover:bg-slate-800 hover:text-amber-200'
+                    : 'bg-[#0d0b08] text-slate-400 hover:bg-slate-800 hover:text-amber-200'
                 }`}
               >
                 {tod.label}
@@ -434,7 +434,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
         <div className="flex gap-2 pt-1">
           <button
             onClick={() => update({ animate: !constraints.animate })}
-            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-[#0b0e14] py-1.5 text-xs font-medium text-slate-200 transition hover:border-cyan-500/50"
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-[#0d0b08] py-1.5 text-xs font-medium text-slate-200 transition hover:border-cyan-500/50"
           >
             {constraints.animate ? <Pause className="h-3.5 w-3.5 text-cyan-400" /> : <Play className="h-3.5 w-3.5 text-emerald-400" />}
             {constraints.animate ? '暂停动画' : '播放动画'}
@@ -444,7 +444,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
             className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
               constraints.showWireframe
                 ? 'border-cyan-500 bg-cyan-500/15 text-cyan-200'
-                : 'border-slate-700 bg-[#0b0e14] text-slate-400 hover:text-slate-200'
+                : 'border-slate-700 bg-[#0d0b08] text-slate-400 hover:text-slate-200'
             }`}
           >
             线框
@@ -453,14 +453,14 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
       </section>
 
       {/* Technique-Specific Parameters */}
-      <section className="space-y-3 rounded-xl border border-slate-800/90 bg-[#121723] p-3.5">
+      <section className="space-y-3 rounded-xl border border-slate-800/90 bg-[#17150f] p-3.5">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-100">
           <Sliders className="h-3.5 w-3.5 text-indigo-400" />
           <span>技巧专属参数</span>
         </div>
 
         {showRight && (
-          <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#0b0e14] p-1">
+          <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#0d0b08] p-1">
             <button
               onClick={() => setActiveParamSide('left')}
               className={`truncate rounded-md px-2 py-1 text-[11px] font-medium transition ${

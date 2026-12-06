@@ -56,9 +56,9 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
   const isCpuTech = Boolean(cpuProf || cpuBench);
 
   return (
-    <section className="border-t border-slate-800 bg-[#0d111a]">
+    <section className="border-t border-slate-800 bg-[#12100d]">
       {/* Tab Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-[#111622] px-5 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-[#1a1712] px-5 py-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
           {[
             { id: 'spec', label: '算法规约 (spec.md)', icon: FileText },
@@ -86,7 +86,7 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
         </div>
 
         {isComparing && rightTech && (
-          <div className="flex items-center gap-1 rounded-lg border border-slate-800 bg-[#0b0e14] p-0.5 text-xs">
+          <div className="flex items-center gap-1 rounded-lg border border-slate-800 bg-[#0d0b08] p-0.5 text-xs">
             <button
               onClick={() => setInspectSide('left')}
               className={`rounded-md px-2.5 py-1 font-medium transition ${
@@ -127,7 +127,7 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
                     className={`rounded-lg border px-2.5 py-1 font-mono text-xs transition ${
                       idx === activeFileIdx
                         ? 'border-cyan-500/50 bg-cyan-500/15 text-cyan-200'
-                        : 'border-slate-800 bg-[#121723] text-slate-400 hover:text-slate-200'
+                        : 'border-slate-800 bg-[#17150f] text-slate-400 hover:text-slate-200'
                     }`}
                   >
                     {file.filename}
@@ -138,7 +138,7 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
               {activeCoreFile && (
                 <button
                   onClick={() => copyText('core-code', activeCoreFile.content)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#121723] px-2.5 py-1 text-xs text-slate-300 transition hover:border-cyan-500/50 hover:text-cyan-200"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#17150f] px-2.5 py-1 text-xs text-slate-300 transition hover:border-cyan-500/50 hover:text-cyan-200"
                 >
                   {copiedId === 'core-code' ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
                   <span>{copiedId === 'core-code' ? '已复制着色器' : '复制当前源码'}</span>
@@ -147,8 +147,8 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
             </div>
 
             {activeCoreFile && (
-              <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#090c12]">
-                <div className="flex items-center justify-between border-b border-slate-800/80 bg-[#101521] px-4 py-2 font-mono text-[11px] text-slate-400">
+              <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#0a0806]">
+                <div className="flex items-center justify-between border-b border-slate-800/80 bg-[#1a1712] px-4 py-2 font-mono text-[11px] text-slate-400">
                   <span>
                     {activeTech.paths.core_dir}/{activeCoreFile.filename}
                   </span>
@@ -165,7 +165,7 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
         {tab === 'mobile' && (
           <div className="grid gap-4 lg:grid-cols-3">
             {/* Mobile & TBDR Assessment */}
-            <div className="space-y-3 rounded-xl border border-slate-800 bg-[#121723] p-4">
+            <div className="space-y-3 rounded-xl border border-slate-800 bg-[#17150f] p-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">移动端与 TBDR 评估</h3>
                 <span className={`rounded border px-2 py-0.5 text-[11px] font-medium ${mobileBadge.className}`}>
@@ -173,18 +173,18 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
                 </span>
               </div>
               <p className="text-xs leading-relaxed text-slate-200">{activeTech.mobile.tier_guidance}</p>
-              <div className="rounded-lg border border-slate-800 bg-[#0b0e14] p-3 text-xs leading-relaxed text-slate-400">
+              <div className="rounded-lg border border-slate-800 bg-[#0d0b08] p-3 text-xs leading-relaxed text-slate-400">
                 <div className="mb-1 font-semibold text-slate-300">TBDR 架构影响分析</div>
                 {activeTech.mobile.tbdr_notes}
               </div>
               <div className="grid grid-cols-2 gap-2 text-[11px]">
-                <div className="rounded-lg bg-[#0b0e14] p-2">
+                <div className="rounded-lg bg-[#0d0b08] p-2">
                   <div className="text-slate-500">最低后端 API</div>
                   <span className={`mt-1 inline-block rounded border px-1.5 py-0.5 font-mono text-[10px] ${getApiBadgeClass(activeTech.backend.min_api)}`}>
                     {activeTech.backend.min_api}
                   </span>
                 </div>
-                <div className="rounded-lg bg-[#0b0e14] p-2">
+                <div className="rounded-lg bg-[#0d0b08] p-2">
                   <div className="text-slate-500">Overdraw / Early-Z</div>
                   <div className="mt-1 font-mono text-slate-200">
                     {activeTech.mobile.overdraw_risk} / {activeTech.mobile.early_z_impact}
@@ -194,7 +194,7 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
             </div>
 
             {/* Mali Offline Compiler OR CPU Benchmark & Multi-Core Evaluation Card */}
-            <div className="space-y-3 rounded-xl border border-slate-800 bg-[#121723] p-4">
+            <div className="space-y-3 rounded-xl border border-slate-800 bg-[#17150f] p-4">
               {isCpuTech ? (
                 <>
                   <div className="flex items-center justify-between">
@@ -204,21 +204,21 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
 
                   {cpuProf && (
                     <div className="grid grid-cols-2 gap-2 text-[11px]">
-                      <div className="rounded-lg bg-[#0b0e14] p-2">
+                      <div className="rounded-lg bg-[#0d0b08] p-2">
                         <div className="text-[10px] text-slate-500">时间复杂度</div>
                         <div className="mt-0.5 font-mono text-cyan-300">{cpuProf.complexity_big_o}</div>
                       </div>
-                      <div className="rounded-lg bg-[#0b0e14] p-2">
+                      <div className="rounded-lg bg-[#0d0b08] p-2">
                         <div className="text-[10px] text-slate-500">500 实体内存 / 局部性</div>
                         <div className="mt-0.5 font-mono text-slate-200">
                           {cpuProf.memory_footprint_kb_at_500} KB · {cpuProf.cache_locality}
                         </div>
                       </div>
-                      <div className="rounded-lg bg-[#0b0e14] p-2">
+                      <div className="rounded-lg bg-[#0d0b08] p-2">
                         <div className="text-[10px] text-slate-500">多线程并行度</div>
                         <div className="mt-0.5 font-mono text-emerald-300">{cpuProf.multithreading_friendly}</div>
                       </div>
-                      <div className="rounded-lg bg-[#0b0e14] p-2">
+                      <div className="rounded-lg bg-[#0d0b08] p-2">
                         <div className="text-[10px] text-slate-500">帧同步确定性</div>
                         <div className="mt-0.5 font-mono text-amber-300">{cpuProf.determinism}</div>
                       </div>
@@ -236,7 +236,7 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
                       <div className="font-mono text-[10px] text-slate-400">
                         实测源码：{cpuBench.algorithm_file} · {cpuBench.runner}
                       </div>
-                      <table className="w-full border-collapse rounded-lg bg-[#0b0e14] font-mono text-[11px]">
+                      <table className="w-full border-collapse rounded-lg bg-[#0d0b08] font-mono text-[11px]">
                         <thead>
                           <tr className="border-b border-slate-800 text-[10px] text-slate-500">
                             <th className="px-2 py-1.5 text-left">规模</th>
@@ -279,20 +279,20 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
                         目标着色器：{mali.shader_file} ({mali.compiler_version})
                       </div>
                       <div className="grid grid-cols-3 gap-2 text-center">
-                        <div className="rounded-lg bg-[#0b0e14] p-2.5">
+                        <div className="rounded-lg bg-[#0d0b08] p-2.5">
                           <div className="text-[10px] text-slate-500">工作寄存器</div>
                           <div className="mt-0.5 font-mono text-base font-bold text-cyan-300">{mali.work_registers}</div>
                         </div>
-                        <div className="rounded-lg bg-[#0b0e14] p-2.5">
+                        <div className="rounded-lg bg-[#0d0b08] p-2.5">
                           <div className="text-[10px] text-slate-500">最长 ALU 周期</div>
                           <div className="mt-0.5 font-mono text-base font-bold text-amber-300">{mali.longest_path_cycles.arithmetic}</div>
                         </div>
-                        <div className="rounded-lg bg-[#0b0e14] p-2.5">
+                        <div className="rounded-lg bg-[#0d0b08] p-2.5">
                           <div className="text-[10px] text-slate-500">最长 Tex 周期</div>
                           <div className="mt-0.5 font-mono text-base font-bold text-indigo-300">{mali.longest_path_cycles.texture}</div>
                         </div>
                       </div>
-                      <div className="space-y-1 rounded-lg border border-slate-800 bg-[#0b0e14] p-2.5 font-mono text-[11px] text-slate-300">
+                      <div className="space-y-1 rounded-lg border border-slate-800 bg-[#0d0b08] p-2.5 font-mono text-[11px] text-slate-300">
                         <div>Bound Pipeline: <span className="text-cyan-300">{mali.longest_path_cycles.bound}</span></div>
                         <div>Load/Store: {mali.longest_path_cycles.load_store}c · Varying: {mali.longest_path_cycles.varying}c</div>
                         <div>Stack Spilling: {mali.stack_spilling ? 'YES (警告)' : 'No'} · Late ZS: {mali.has_late_zs_update ? 'YES' : 'No'}</div>
@@ -326,7 +326,7 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
             </div>
 
             {/* Porting Hazards */}
-            <div className="space-y-3 rounded-xl border border-slate-800 bg-[#121723] p-4">
+            <div className="space-y-3 rounded-xl border border-slate-800 bg-[#17150f] p-4">
               <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-300">
                 <ShieldAlert className="h-4 w-4" />
                 <span>跨引擎移植陷阱 (Porting Hazards)</span>
@@ -368,7 +368,7 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
                 <select
                   value={targetEngine}
                   onChange={(e) => setTargetEngine(e.target.value as 'unity-urp' | 'ue5' | 'godot4')}
-                  className="rounded-lg border border-slate-700 bg-[#0b0e14] px-2.5 py-1.5 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none"
+                  className="rounded-lg border border-slate-700 bg-[#0d0b08] px-2.5 py-1.5 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none"
                 >
                   <option value="unity-urp">Unity URP (首批完备手册)</option>
                   <option value="ue5">Unreal Engine 5 (基于通用约定)</option>
@@ -384,7 +384,7 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
               </div>
             </div>
 
-            <pre className="whitespace-pre-wrap break-words rounded-xl border border-slate-800 bg-[#090c12] p-4 font-mono text-xs leading-6 text-slate-200">
+            <pre className="whitespace-pre-wrap break-words rounded-xl border border-slate-800 bg-[#0a0806] p-4 font-mono text-xs leading-6 text-slate-200">
               <code>{promptText}</code>
             </pre>
           </div>

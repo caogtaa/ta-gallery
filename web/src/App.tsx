@@ -1,15 +1,19 @@
 import React from 'react';
-import { Bot, Cpu, FlaskConical, LayoutGrid } from 'lucide-react';
 import catalogJson from './generated/catalog.json';
 import { DEFAULT_CONSTRAINTS, SCENE_DEFAULT_LIGHTING } from '@shared/harness/constraints';
 import type { CompareLayoutMode } from '@shared/harness/compare-engine';
 import type { CatalogData, GlobalConstraints } from '@shared/types/technique';
-import { ComparisonMatrix } from './components/ComparisonMatrix';
+import { CaptureStage } from './components/CaptureStage';
+import { ComparisonTable } from './components/ComparisonTable';
+import { CompareTray } from './components/CompareTray';
+import { HomeGallery } from './components/HomeGallery';
 import { LabViewport } from './components/LabViewport';
 
 const catalog = catalogJson as unknown as CatalogData;
 
-type AppView = 'matrix' | 'lab';
+type AppView = 'home' | 'table' | 'lab';
+
+const initialParams = new URLSearchParams(window.location.search);
 
 function findDefaultPartner(techId: string): string {
   const tech = catalog.techniques.find((t) => t.id === techId);
@@ -26,16 +30,141 @@ function findDefaultPartner(techId: string): string {
   return sibling?.id ?? techId;
 }
 
-export function App() {
-  const [view, setView] = React.useState<AppView>('matrix');
-  const [selectedCompareIds, setSelectedCompareIds] = React.useState<string[]>([
-    'shadows/planar-shadow',
-    'shadows/pcf-shadow',
-  ]);
+function initialView(): AppView {
+  const view = initialParams.get('view');
+  if (view === 'lab' || view === 'table') return view;
+  return 'home';
+}
 
-  const [leftId, setLeftId] = React.useState<string>('shadows/pcf-shadow');
-  const [rightId, setRightId] = React.useState<string>('shadows/pcss-shadow');
-  const [layoutMode, setLayoutMode] = React.useState<CompareLayoutMode>('split');
+function initialLayoutMode(): CompareLayoutMode {
+  const mode = initialParams.get('mode');
+  if (mode === 'single' || mode === 'split' || mode === 'side-by-side') return mode;
+  return 'split';
+}
+
+const captureTechId = initialParams.get('capture') ? initialParams.get('tech') : null;
+const captureTech = captureTechId ? catalog.techniques.find((t) => t.id === captureTechId) : null;
+
+function SiteHeader({ view, onNavigate }: { view: AppView; onNavigate: (next: AppView) => void }) {
+  const isLab = view === 'lab';
+  const nav = [
+    { id: 'home' as const, label: '浏览图鉴' },
+    { id: 'table' as const, label: '对比表' },
+    { id: 'lab' as const, label: '实验室' },
+  ];
+
+  return (
+    <header
+      className={`sticky top-0 z-40 border-b backdrop-blur-md ${
+        isLab ? 'border-white/10 bg-[#141311]/95 text-[#f2ead9]' : 'border-rule bg-paper/92 text-ink'
+      }`}
+    >
+      <div className="mx-auto flex max-w-[1340px] flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-2.5 sm:px-8">
+        <button onClick={() => onNavigate('home')} className="group flex items-center gap-3 text-left">
+          <span className="flex h-8 w-8 items-center justify-center bg-rust font-display text-[13px] font-black tracking-tight text-paper">
+            TA
+          </span>
+          <span>
+            <span className="flex items-baseline gap-2">
+              <span className="font-display text-[15px] leading-none font-bold tracking-tight">TA Gallery</span>
+              <span className={`font-mono text-[8.5px] tracking-[0.16em] uppercase ${isLab ? 'text-white/45' : 'text-ink-3'}`}>
+                技术美术图鉴
+              </span>
+            </span>
+            <span className={`mt-0.5 block font-mono text-[8.5px] tracking-[0.1em] uppercase ${isLab ? 'text-white/35' : 'text-ink-3'}`}>
+              61 techniques / 10 fields
+            </span>
+          </span>
+        </button>
+
+        <nav className="order-3 flex w-full items-center gap-5 overflow-x-auto sm:order-none sm:w-auto">
+          {nav.map((item) => (
+            <button
+              key={item.id}
+              onClick={() => onNavigate(item.id)}
+              className={`relative shrink-0 py-1.5 text-[12.5px] transition ${
+                view === item.id
+                  ? isLab
+                    ? 'text-[#e8b48f]'
+                    : 'text-rust'
+                  : isLab
+                    ? 'text-white/55 hover:text-white'
+                    : 'text-ink-2 hover:text-ink'
+              }`}
+            >
+              {item.label}
+              {view === item.id && <span className="absolute inset-x-0 -bottom-[3px] h-px bg-current" />}
+            </button>
+          ))}
+        </nav>
+
+        <p className={`hidden text-right font-mono text-[9px] leading-relaxed tracking-[0.08em] md:block ${isLab ? 'text-white/35' : 'text-ink-3'}`}>
+          {isLab ? '暗房模式 / 实时 WebGL' : '同一测试场 · 同一束光 · 同一个相机'}
+        </p>
+      </div>
+    </header>
+  );
+}
+
+function SiteFooter({ onNavigate }: { onNavigate: (next: AppView) => void }) {
+  return (
+    <footer className="border-t border-rule bg-paper pb-24 sm:pb-16">
+      <div className="mx-auto grid max-w-[1340px] gap-8 px-5 py-10 sm:px-8 lg:grid-cols-12">
+        <div className="lg:col-span-5">
+          <div className="flex items-center gap-3">
+            <span className="flex h-7 w-7 items-center justify-center bg-rust font-display text-[11px] font-black text-paper">TA</span>
+            <span className="font-display text-[14px] font-bold text-ink">TA Gallery</span>
+          </div>
+          <p className="mt-4 max-w-[26rem] text-[12px] leading-[1.8] text-ink-2">
+            给人类看的渲染技巧图鉴，也给 AI Agent 用的移植素材库。所有 Demo 都在你的浏览器里实时运行，没有录屏，也没有概念图。
+          </p>
+        </div>
+
+        <div className="lg:col-span-3">
+          <p className="font-mono text-[9px] tracking-[0.18em] text-ink-3 uppercase">Browse</p>
+          <div className="mt-3 flex flex-col items-start gap-2 text-[12px] text-ink-2">
+            <button onClick={() => onNavigate('home')} className="hover:text-rust">
+              技术面图鉴
+            </button>
+            <button onClick={() => onNavigate('table')} className="hover:text-rust">
+              完整对比表
+            </button>
+            <button onClick={() => onNavigate('lab')} className="hover:text-rust">
+              卷帘实验室
+            </button>
+          </div>
+        </div>
+
+        <div className="lg:col-span-4">
+          <p className="font-mono text-[9px] tracking-[0.18em] text-ink-3 uppercase">Notes</p>
+          <p className="mt-3 font-mono text-[10px] leading-[1.9] text-ink-3">
+            Built with React · three.js · Vite
+            <br />
+            截图由无头浏览器从实时 Demo 截取
+            <br />
+            移动端结论来自 malioc 与 CPU 基准脚本，而非 PC 帧率
+          </p>
+        </div>
+      </div>
+      <div className="border-t border-rule/70">
+        <div className="mx-auto flex max-w-[1340px] flex-wrap items-center justify-between gap-2 px-5 py-4 font-mono text-[9px] tracking-[0.08em] text-ink-3 sm:px-8">
+          <span>TA Gallery · 2026</span>
+          <span>所有截图均为无头浏览器实时截帧 · 未做后期合成</span>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+export function App() {
+  const [view, setView] = React.useState<AppView>(initialView);
+  const [selectedCompareIds, setSelectedCompareIds] = React.useState<string[]>([]);
+
+  const [leftId, setLeftId] = React.useState<string>(initialParams.get('tech') ?? 'shadows/pcf-shadow');
+  const [rightId, setRightId] = React.useState<string>(
+    initialParams.get('right') ?? findDefaultPartner(initialParams.get('tech') ?? 'shadows/pcf-shadow')
+  );
+  const [layoutMode, setLayoutMode] = React.useState<CompareLayoutMode>(initialLayoutMode);
   const [constraints, setConstraints] = React.useState<GlobalConstraints>(DEFAULT_CONSTRAINTS);
 
   const applySceneLightingIfChanged = React.useCallback((prevTechId: string, nextTechId: string) => {
@@ -91,81 +220,66 @@ export function App() {
     setView('lab');
   };
 
-  const maliBenchCount = catalog.techniques.filter((t) => Boolean(t.static_analysis?.malioc)).length;
-  const cpuBenchCount = catalog.techniques.filter((t) => Boolean(t.static_analysis?.cpu_benchmark)).length;
+  // Keep the URL shareable and make the capture route deterministic.
+  React.useEffect(() => {
+    if (captureTechId) return;
+    const url = new URL(window.location.href);
+    if (view === 'home') url.searchParams.delete('view');
+    else url.searchParams.set('view', view);
+
+    if (view === 'lab') {
+      url.searchParams.set('tech', leftId);
+      if (rightId !== findDefaultPartner(leftId)) url.searchParams.set('right', rightId);
+      else url.searchParams.delete('right');
+      if (layoutMode === 'split') url.searchParams.delete('mode');
+      else url.searchParams.set('mode', layoutMode);
+    } else {
+      url.searchParams.delete('tech');
+      url.searchParams.delete('right');
+      url.searchParams.delete('mode');
+    }
+    window.history.replaceState(null, '', url);
+  }, [view, leftId, rightId, layoutMode]);
+
+  React.useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [view]);
+
+  if (captureTech) {
+    return <CaptureStage tech={captureTech} />;
+  }
+
+  const isLab = view === 'lab';
 
   return (
-    <div className="min-h-screen bg-[#0b0e14] text-slate-100">
-      {/* Top Studio Header */}
-      <header className="sticky top-0 z-40 border-b border-slate-800/90 bg-[#0b0e14]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1480px] flex-wrap items-center justify-between gap-3 px-5 py-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400 to-indigo-500 font-mono text-xs font-black text-slate-950 shadow-lg shadow-cyan-500/20">
-              TA
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-sm font-bold tracking-tight text-slate-50">TA Gallery</h1>
-                <span className="rounded border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-cyan-300">
-                  {catalog.categories.length} 技术面 · {catalog.techniques.length} 技巧
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-400">
-                实用渲染技巧选型基准 · 同场景卷帘对比 · AI Agent 跨引擎移植协议
-              </p>
-            </div>
-          </div>
+    <div className={`min-h-screen overflow-x-clip font-sans ${isLab ? 'bg-[#0d0b08] text-slate-100' : 'bg-paper text-ink'}`}>
+      <SiteHeader view={view} onNavigate={setView} />
 
-          <nav className="flex items-center gap-1 rounded-xl border border-slate-800 bg-[#10141e] p-1">
-            <button
-              onClick={() => setView('matrix')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
-                view === 'matrix'
-                  ? 'bg-cyan-500 text-slate-950'
-                  : 'text-slate-400 hover:bg-slate-800/80 hover:text-slate-100'
-              }`}
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-              横向对比矩阵
-            </button>
-            <button
-              onClick={() => setView('lab')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
-                view === 'lab'
-                  ? 'bg-cyan-500 text-slate-950'
-                  : 'text-slate-400 hover:bg-slate-800/80 hover:text-slate-100'
-              }`}
-            >
-              <FlaskConical className="h-3.5 w-3.5" />
-              交互对比实验室
-            </button>
-          </nav>
-
-          <div className="hidden items-center gap-3 text-[11px] text-slate-400 md:flex">
-            <span className="inline-flex items-center gap-1">
-              <Cpu className="h-3.5 w-3.5 text-cyan-400" />
-              Mali-G78: {maliBenchCount} · CPU基准: {cpuBenchCount}
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Bot className="h-3.5 w-3.5 text-indigo-400" />
-              Agent Skill: Unity URP / Burst Ready
-            </span>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Content */}
       <main>
-        {view === 'matrix' ? (
-          <ComparisonMatrix
+        {view === 'home' && (
+          <HomeGallery
             categories={catalog.categories}
             techniques={catalog.techniques}
             selectedCompareIds={selectedCompareIds}
             onToggleCompare={handleToggleCompare}
             onInspectSingle={handleInspectSingle}
             onLaunchCompare={handleLaunchCompare}
+            onOpenTable={() => setView('table')}
           />
-        ) : (
+        )}
+
+        {view === 'table' && (
+          <ComparisonTable
+            categories={catalog.categories}
+            techniques={catalog.techniques}
+            selectedCompareIds={selectedCompareIds}
+            onToggleCompare={handleToggleCompare}
+            onInspectSingle={handleInspectSingle}
+            onOpenGallery={() => setView('home')}
+          />
+        )}
+
+        {view === 'lab' && (
           <LabViewport
             categories={catalog.categories}
             techniques={catalog.techniques}
@@ -180,6 +294,17 @@ export function App() {
           />
         )}
       </main>
+
+      {!isLab && <SiteFooter onNavigate={setView} />}
+
+      {!isLab && (
+        <CompareTray
+          techniques={catalog.techniques}
+          selectedCompareIds={selectedCompareIds}
+          onToggleCompare={handleToggleCompare}
+          onLaunchCompare={handleLaunchCompare}
+        />
+      )}
     </div>
   );
 }
