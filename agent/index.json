@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-06T17:51:19.638Z",
+  "generated_at": "2026-12-06T18:25:06.826Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -386,6 +386,11 @@
           "scenario": "中低端手游 / 极低带宽湖泊河流 / 远景海面",
           "recommended_id": "water/mobile-fresnel-water",
           "reason": "零离屏 RT、零 CopyColor/CopyDepth，支持双层法线、Valve 双相位流向图与无脉动 Tiled Directional Flow，可在 GLES 2.0/3.0 稳定跑满帧"
+        },
+        {
+          "scenario": "卡通/赛璐璐/吉卜力风格化海域（《塞尔达：风之杖》风格，无需 CopyColor）",
+          "recommended_id": "water/wind-waker-toon-water",
+          "reason": "正弦 UV 扭曲 + 双层错位细胞网纹 + 硬边阶梯色带 + 可选深度岸线白环（支持退化为 0-RT GameCube 经典版），风格化辨识度极高且极其省电"
         },
         {
           "scenario": "开放世界手游高配 / 风格化清澈浅滩与礁石海湾",
@@ -3755,6 +3760,60 @@
         "core_files": [
           "categories/water/mobile-fresnel-water/core/mobile-water.frag.glsl",
           "categories/water/mobile-fresnel-water/core/mobile-water.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "water/wind-waker-toon-water",
+      "title": "塞尔达风之杖卡通水体 (Wind Waker Toon Water)",
+      "title_en": "Stylized Cel-Shaded Toon Ocean (The Wind Waker Dual-Web & Stepped Foam)",
+      "category": "water",
+      "tags": [
+        "water",
+        "stylized",
+        "toon",
+        "cel-shading",
+        "wind-waker",
+        "foam-web",
+        "depth-foam",
+        "mobile",
+        "gles2"
+      ],
+      "min_api": "GLES2",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "texture_2d",
+        "standard_alpha_blend"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 1,
+      "texture_taps": "3 (2×双层错位卡通网纹 + 1×可选深度白环；0-RT 模式下仅 2 次采样)",
+      "alu_level": "very_low",
+      "bandwidth_level": "low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "极高艺术辨识度与极低硬件成本（无需法线贴图、无需 CopyColor 折射、无需平面反射相机）；正弦 UV 扭曲 + 双层错位网纹自然打破平铺感；`fwidth` 抗锯齿硬边 `celStep` 既保持矢量卡通锐利感又消除远景闪烁；一键在 0-RT GameCube 经典模式与现代深度交互白环模式间切换",
+      "sacrifices": "纯粹的非真实感风格化表现，不含真实物理镜面反射、屏幕空间水底折射或水下投影焦散；若美术风格偏写实 PBR 场景会产生强烈割裂感",
+      "fallback_to": "water/mobile-fresnel-water",
+      "upgrade_to": "water/depth-refraction-caustics",
+      "porting_hazards": [
+        "water_toon_cel_step_fwidth_aa",
+        "water_reversed_z_depth_linearization",
+        "water_transparent_zwrite_sorting",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/water/wind-waker-toon-water/meta.yaml",
+        "spec": "categories/water/wind-waker-toon-water/spec.md",
+        "core_files": [
+          "categories/water/wind-waker-toon-water/core/wind-waker-water.frag.glsl",
+          "categories/water/wind-waker-toon-water/core/wind-waker-water.vert.glsl"
         ]
       }
     },

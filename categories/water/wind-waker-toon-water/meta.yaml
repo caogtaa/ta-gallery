@@ -1,0 +1,103 @@
+id: water/wind-waker-toon-water
+title: 塞尔达风之杖卡通水体 (Wind Waker Toon Water)
+title_en: Stylized Cel-Shaded Toon Ocean (The Wind Waker Dual-Web & Stepped Foam)
+category: water
+order: 2
+tags:
+  [
+    water,
+    stylized,
+    toon,
+    cel-shading,
+    wind-waker,
+    foam-web,
+    depth-foam,
+    mobile,
+    gles2
+  ]
+summary: 复刻《塞尔达传说：风之杖》经典非真实感卡通大洋：舍弃复杂物理反射与折射，以复合正弦顶点涌浪、正弦 UV
+  扭曲驱动的双层错位细胞网纹（前景亮白泡沫 + 暗蓝阴影底纹）、硬边二阶海面色带与硬件深度同心岸线白环，呈现出极低开销且永不过时的清新卡通海面。
+
+backend:
+  min_api: GLES2
+  webgl_support: webgl2
+  required_features:
+    - texture_2d
+    - standard_alpha_blend
+  precision:
+    world_pos_and_uv: highp
+    cel_shading: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "风格化/二次元/卡通手游的性价比之王：关闭硬件深度岸线开关即可退化为与原版 GameCube 一致的 0-RT
+    纯前向方案（GLES 2.0 满帧），开启深度开关后也仅需复用引擎已有的 DepthTexture（无需 CopyColor
+    抓屏），带宽不到写实折射水体的一半"
+  tbdr_notes: "0-RT 经典模式下零外部 RT 读写（每像素仅 2 次泡沫网纹采样）；开启硬件深度白环时仅需读取 DepthTexture（无需
+    CopyColor），在 URP 中若 SSAO/阴影/软粒子已开启深度图则几乎零额外带宽"
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 1
+  render_targets:
+    - name: opaque_depth_only_optional
+      scale: half_res_or_3q_res
+      format: D24
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: "3 (2×双层错位卡通网纹 + 1×可选深度白环；0-RT 模式下仅 2 次采样)"
+  alu_level: very_low
+  bandwidth_level: low
+  memory_notes: "仅需 1 张 256² 无缝卡通泡沫网纹贴图（ASTC 6x6 约 30 KB）；深度白环模式仅用深度缓冲、完全不需要
+    Opaque Color 抓屏。"
+
+tradeoffs:
+  gains: "极高艺术辨识度与极低硬件成本（无需法线贴图、无需 CopyColor 折射、无需平面反射相机）；正弦 UV 扭曲 +
+    双层错位网纹自然打破平铺感；`fwidth` 抗锯齿硬边 `celStep` 既保持矢量卡通锐利感又消除远景闪烁；一键在 0-RT GameCube
+    经典模式与现代深度交互白环模式间切换"
+  sacrifices: "纯粹的非真实感风格化表现，不含真实物理镜面反射、屏幕空间水底折射或水下投影焦散；若美术风格偏写实 PBR 场景会产生强烈割裂感"
+  best_for: "赛璐璐/二次元/吉卜力/《风之杖》风格开放海域、轻度手游湖泊溪流、对移动端续航与发热敏感的风格化项目"
+  avoid_when: "需要看清海底遗迹折射与焦散的写实海湾（请升级至深度折射焦散水体）或强镜面写实倒影（请升级至 Gerstner 平面反射）"
+  fallback_to: water/mobile-fresnel-water
+  upgrade_to: water/depth-refraction-caustics
+
+porting_hazards:
+  - water_toon_cel_step_fwidth_aa
+  - water_reversed_z_depth_linearization
+  - water_transparent_zwrite_sorting
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: water-cove
+  entry: ./demo.ts
+  external_repos:
+    - engine: Unity / Article
+      title: 知乎专栏 — 塞尔达风之杖卡通水体简易实现 (p/26551505)
+      url: https://www.zhihu.com/column/p/26551505
+      notes: 经典的中文入门实现参考：拆解了风之杖水面的顶点波浪、双层滚动泡沫网纹与岸线白边的基本着色器思路
+    - engine: Unity / URP
+      title: Roystan & Daniel Ilett — Toon / Wind Waker Water Shader Tutorials
+      url: https://roystan.net/articles/toon-water/
+      notes: 业界广为流传的 Unity 卡通水体深度相交泡沫、法线边缘判定与双层网纹实现教程
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/wind-waker-water.frag.glsl
+    work_registers: 32
+    uniform_registers: 120
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 4.03
+      load_store: 0
+      texture: 0.5
+      varying: 1
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 4.96
+      load_store: 1
+      texture: 0.75
+      varying: 1
+      bound: arith_fma

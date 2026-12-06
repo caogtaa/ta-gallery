@@ -2,7 +2,7 @@ id: water/depth-refraction-caustics
 title: 深度折射、Beer-Lambert 吸收与焦散 (Depth Refraction & Caustics)
 title_en: Hardware-Depth Beer-Lambert Absorption, Guarded Refraction & Projected Caustics
 category: water
-order: 2
+order: 3
 tags:
   [
     water,

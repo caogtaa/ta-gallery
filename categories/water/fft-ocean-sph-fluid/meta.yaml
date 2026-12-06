@@ -2,7 +2,7 @@ id: water/fft-ocean-sph-fluid
 title: 计算着色器 FFT 海面与 SPH/FLIP 粒子流体 (FFT Ocean & SPH Fluid)
 title_en: Cascaded Compute FFT Spectral Ocean (JONSWAP) & 3D PBD/SPH Particle Fluids
 category: water
-order: 8
+order: 9
 tags:
   [
     water,

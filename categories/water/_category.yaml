@@ -1,16 +1,16 @@
 id: water
 title: 水体与流体模拟
 title_en: Water & Fluid Simulation
-description: "覆盖移动端零离屏 RT 双法线/流向图/Tiled Directional Flow 水体、基于深度缓冲的 Beer-Lambert 吸收/折射/水下焦散、Gerstner 物理海浪与斜近平面镜反射、无限海面 Projected Grid + Bruneton 斜率方差抗闪烁 BRDF + Wave Overlay 干仓裁剪、水上/水下弯月面过渡与斯涅尔之窗，以及 GPU 实时 2D 浅水波 PDE 涟漪、欧拉 Navier-Stokes 漩涡流体与旗舰级 Compute FFT 海面 / SPH 粒子流体。"
+description: "覆盖移动端零离屏 RT 双法线/流向图/Tiled Directional Flow 水体、塞尔达风之杖风格化卡通海面、基于深度缓冲的 Beer-Lambert 吸收/折射/水下焦散、Gerstner 物理海浪与斜近平面镜反射、无限海面 Projected Grid + Bruneton 斜率方差抗闪烁 BRDF + Wave Overlay 干仓裁剪、水上/水下弯月面过渡与斯涅尔之窗，以及 GPU 实时 2D 浅水波 PDE 涟漪、欧拉 Navier-Stokes 漩涡流体与旗舰级 Compute FFT 海面 / SPH 粒子流体。"
 default_scene: water-cove
 
 comparison_axes:
   - key: rt_bandwidth_and_passes
     label: 额外 Pass 与 TBDR 带宽
-    description: 零离屏 RT 前向水体 vs 抓屏 CopyColor/CopyDepth vs 半分辨率平面反射 vs 256² Overlay / 水下后处理 vs 多 Pass Jacobi 流体迭代的移动带宽差异
+    description: 零离屏 RT 前向水体 vs 仅读 Depth 卡通水体 vs 抓屏 CopyColor/CopyDepth vs 半分辨率平面反射 vs 256² Overlay / 水下后处理 vs 多 Pass Jacobi 流体迭代的移动带宽差异
   - key: optical_realism
     label: 光学可信度（折射/吸收/反射/焦散/水下）
-    description: 浅水到深水的光谱吸收过渡、防前景漏色的屏幕折射、远海斜率方差抗闪烁 BRDF、水下斯涅尔之窗与弯月面水线切割的视觉跃升
+    description: 风格化卡通双层网纹 vs 浅水到深水的光谱吸收过渡、防前景漏色的屏幕折射、远海斜率方差抗闪烁 BRDF、水下斯涅尔之窗与弯月面水线切割的视觉跃升
   - key: dynamic_interaction
     label: 物理波形与实时交互能力
     description: 静态贴图/分块定向流场 vs Gerstner/投影网格无限海面 vs Wave Overlay 干仓裁剪与尾迹 vs 碰墙反射 PDE 涟漪 vs 不可压缩漩涡尾流
@@ -22,6 +22,9 @@ decision_guide:
   - scenario: 中低端手游 / 极低带宽湖泊河流 / 远景海面
     recommended_id: water/mobile-fresnel-water
     reason: 零离屏 RT、零 CopyColor/CopyDepth，支持双层法线、Valve 双相位流向图与无脉动 Tiled Directional Flow，可在 GLES 2.0/3.0 稳定跑满帧
+  - scenario: 卡通/赛璐璐/吉卜力风格化海域（《塞尔达：风之杖》风格，无需 CopyColor）
+    recommended_id: water/wind-waker-toon-water
+    reason: 正弦 UV 扭曲 + 双层错位细胞网纹 + 硬边阶梯色带 + 可选深度岸线白环（支持退化为 0-RT GameCube 经典版），风格化辨识度极高且极其省电
   - scenario: 开放世界手游高配 / 风格化清澈浅滩与礁石海湾
     recommended_id: water/depth-refraction-caustics
     reason: 读取硬件深度图即可自动获得 Beer-Lambert 深浅渐变、防前景穿帮的屏幕折射、水下投影焦散与贴岸泡沫

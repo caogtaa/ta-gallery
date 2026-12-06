@@ -2,7 +2,7 @@ id: water/projected-grid-ocean
 title: 无限海面投影网格、抗闪烁 BRDF 与局部裁剪 (Projected Grid & Bruneton BRDF)
 title_en: Screen-Space Projected Grid, Bruneton Slope-Variance BRDF & Ceto Wave Overlay
 category: water
-order: 4
+order: 5
 tags:
   [
     water,

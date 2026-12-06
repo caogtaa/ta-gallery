@@ -3,7 +3,7 @@ title: 浅水波 PDE 实时交互涟漪 (Shallow-Water Wave Equation)
 title_en: Interactive 2D Wave Equation PDE with Neumann Wall Reflection (RGBA16F
   Ping-Pong)
 category: water
-order: 6
+order: 7
 tags:
   [
     water,

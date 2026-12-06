@@ -2,7 +2,7 @@ id: water/gerstner-planar-ocean
 title: Gerstner 物理海浪与平面镜反射 (Gerstner Waves & Planar Reflection)
 title_en: 6-Wave Trochoidal Gerstner Displacement, Crest SSS & Oblique Planar Reflection
 category: water
-order: 3
+order: 4
 tags:
   [
     water,

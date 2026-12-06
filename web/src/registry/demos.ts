@@ -184,6 +184,10 @@ const DEMO_LOADERS: Record<string, () => Promise<TechniqueFactory>> = {
     const mod = await import('@categories/water/mobile-fresnel-water/demo');
     return mod.createMobileFresnelWaterRuntime;
   },
+  'water/wind-waker-toon-water': async () => {
+    const mod = await import('@categories/water/wind-waker-toon-water/demo');
+    return mod.createWindWakerToonWaterRuntime;
+  },
   'water/depth-refraction-caustics': async () => {
     const mod = await import('@categories/water/depth-refraction-caustics/demo');
     return mod.createDepthRefractionCausticsRuntime;

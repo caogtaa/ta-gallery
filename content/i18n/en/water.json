@@ -1,7 +1,7 @@
 {
   "category": {
     "title": "Water & Fluid Simulation",
-    "description": "From mobile zero-RT dual-normal, Valve flow-map, and tiled directional flow water, through depth-buffer Beer-Lambert absorption, refraction, and underwater caustics, Gerstner physical waves with oblique planar reflection, infinite projected-grid oceans with Bruneton slope-variance BRDF and wave-overlay hull clipping, seamless above/below waterline meniscus transitions with Snell's Window, to GPU real-time 2D shallow-water PDE ripples, Eulerian Navier-Stokes vortices, and flagship compute FFT oceans with SPH particle fluids."
+    "description": "From mobile zero-RT dual-normal, Valve flow-map, and tiled directional flow water, iconic Wind Waker cel-shaded toon ocean, through depth-buffer Beer-Lambert absorption, refraction, and underwater caustics, Gerstner physical waves with oblique planar reflection, infinite projected-grid oceans with Bruneton slope-variance BRDF and wave-overlay hull clipping, seamless above/below waterline meniscus transitions with Snell's Window, to GPU real-time 2D shallow-water PDE ripples, Eulerian Navier-Stokes vortices, and flagship compute FFT oceans with SPH particle fluids."
   },
   "techniques": {
     "water/mobile-fresnel-water": {
@@ -20,6 +20,31 @@
           "engine": "Unity",
           "url": "https://github.com/Scrawk/Tiled-Directional-Flow",
           "notes": "Unity reference implementation of Frans van Hoesel's Tiled Directional Flow: uses 2x2 staggered rigid-rotation tiles to eliminate Valve dual-phase flow-map pulsing and local UV distortion."
+        }
+      ]
+    },
+    "water/wind-waker-toon-water": {
+      "summary": "Recreates the timeless cel-shaded Great Sea from The Legend of Zelda: The Wind Waker: trades expensive physical reflection and refraction for compound sine-cosine vertex swells, sine-warped dual-layer cellular foam webs (crisp white foreground loops + darker cobalt shadow echo), stepped two-tone sea color bands, and optional hardware-depth concentric shoreline and pillar foam rings.",
+      "mobileTier": "A top value choice for stylized, anime, and cartoon mobile games: disabling the depth-foam toggle degrades cleanly into a classic GameCube-era 0-RT forward shader (runs effortlessly on GLES 2.0), while enabling depth-based shoreline rings only needs DepthTexture with zero CopyColor screen-grab bandwidth.",
+      "tbdrNotes": "Zero offscreen RT reads/writes in 0-RT classic mode (only 2 cellular foam texture taps per pixel). With hardware-depth shoreline rings enabled, it reads only DepthTexture (no CopyColor), costing practically zero extra bandwidth if depth is already active for shadows or SSAO.",
+      "textureTaps": "3 (2 staggered cellular foam web taps + 1 optional depth lookup; only 2 taps in 0-RT classic mode).",
+      "memoryNotes": "Needs only a single 256-squared seamless stylized foam web texture (~30 KB at ASTC 6x6); depth shoreline mode skips Opaque Color grabs completely.",
+      "gains": "Unmistakable graphic stylization at minimal GPU cost (no normal maps, no CopyColor refraction, no planar reflection camera). Compound sine UV distortion plus dual-layer offset webs eliminate mechanical tiling. Screen-derivative fwidth anti-aliased celStep keeps hard vector edges crisp without distant sparkling. One toggle compares 0-RT GameCube classic mode against modern depth-intersection shoreline rings.",
+      "sacrifices": "Purely stylized non-photorealistic look with no physical mirror reflection, screen-space underwater refraction, or projected caustics; clashes with realistic PBR environments.",
+      "bestFor": "Cel-shaded, anime, Ghibli, or Wind Waker-inspired open seas, lightweight stylized mobile lakes and rivers, and battery-conscious stylized projects.",
+      "avoidWhen": "You need realistic underwater visibility, refraction, and caustics (upgrade to depth-refraction water) or mirror scene reflections (upgrade to Gerstner planar ocean).",
+      "externalRepos": [
+        {
+          "title": "Zhihu Column — Simple Wind Waker Cartoon Water Implementation (p/26551505)",
+          "engine": "Unity / Article",
+          "url": "https://www.zhihu.com/column/p/26551505",
+          "notes": "Classic Chinese introductory breakdown covering Wind Waker stylized vertex swells, dual scrolling foam web textures, and hard-edged shoreline foam."
+        },
+        {
+          "title": "Roystan & Daniel Ilett — Toon / Wind Waker Water Shader Tutorials",
+          "engine": "Unity / URP",
+          "url": "https://roystan.net/articles/toon-water/",
+          "notes": "Widely referenced Unity stylized toon water guides detailing scene-depth intersection foam rings, normal-based edge thresholds, and dual-layer foam webs."
         }
       ]
     },

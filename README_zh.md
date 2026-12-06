@@ -2,7 +2,7 @@
 
 # TA Gallery
 
-**同一个测试场，同一束光，同一台相机 — 68 项实时渲染技巧，并排对比。**
+**同一个测试场，同一束光，同一台相机 — 69 项实时渲染技巧，并排对比。**
 
 <p align="center">
   <a href="./README.md">English</a> | <b>简体中文</b>
@@ -14,9 +14,9 @@
   <a href="https://caogtaa.github.io/ta-gallery/?lang=en">English view</a>
 </p>
 
-![techniques](https://img.shields.io/badge/techniques-68-B4462F?style=flat-square)
+![techniques](https://img.shields.io/badge/techniques-69-B4462F?style=flat-square)
 ![fields](https://img.shields.io/badge/fields-10-1C1814?style=flat-square)
-![live demos](https://img.shields.io/badge/live%20demos-58-5B6B4A?style=flat-square)
+![live demos](https://img.shields.io/badge/live%20demos-59-5B6B4A?style=flat-square)
 ![three.js](https://img.shields.io/badge/three.js-r176-1C1814?style=flat-square)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square)
 [![License: MIT](https://img.shields.io/badge/License-MIT-5B6B4A?style=flat-square)](./LICENSE)
@@ -56,12 +56,12 @@
 | 雾与大气散射 | 5 | 解析高度雾 → 指数雾 → Froxel / 光线步进体积雾 |
 | 天空、大气与体积云 | 6 | 渐变天空 → Rayleigh–Mie → Hillaire LUT → 光线步进云 |
 | 植被与草地 | 7 | Alpha 卡片 vs. 实例化草叶、风场与踩踏、t3ssel8r 实时 3D 像素草与旋转防抖、LOD Impostor |
-| 水体与流体模拟 | 8 | 移动端 Fresnel / Tiled Directional Flow → 深度折射焦散 → Gerstner → 投影网格 & Bruneton 抗闪烁 BRDF & 干仓裁剪 → 水上/水下弯月面与斯涅尔之窗 → 浅水波 PDE → Navier-Stokes → FFT / SPH |
+| 水体与流体模拟 | 9 | 移动端 Fresnel / Tiled Directional Flow → 风之杖卡通水体 → 深度折射焦散 → Gerstner → 投影网格 & Bruneton 抗闪烁 BRDF & 干仓裁剪 → 水上/水下弯月面与斯涅尔之窗 → 浅水波 PDE → Navier-Stokes → FFT / SPH |
 | 地形与景观 LOD | 6 | Splatmap、高度混合、三平面悬崖、防平铺、Clipmap / CDLOD |
 | 非真实感渲染（NPR） | 9 | 色阶 Ramp、反向外扩 vs. 屏幕空间描边、排线、表面稳定分形抖动、Kuwahara、MatCap |
 | 后处理与 HDR 管线 | 10 | Tonemap / LUT / 色彩调节、双重 Kawase 辉光、SSAO / GTAO、10 种图像模糊与景深、故障艺术、像素化、边缘检测、暗角、FXAA / SMAA、TAA 与超分 |
 | 寻路与集群避障 | 6 | Grid A\* + JPS → NavMesh Funnel → 流场 → ORCA / RVO2 → 上下文转向 |
-| **合计** | **68** | **58 项可在浏览器实时运行，10 项为 `external-only` 引擎特性** |
+| **合计** | **69** | **59 项可在浏览器实时运行，10 项为 `external-only` 引擎特性** |
 
 <p align="center">
   <img src="web/public/shots/tech/water-underwater-transition-800.jpg" width="32%" alt="水上水下弯月面过渡" />
@@ -123,13 +123,13 @@ agent/                  SKILL.md 协议 + 自动生成的 index.json 路由索�
 content/i18n/en/        站点英文文案源，按技术面拆分
 porting-guides/         跨引擎底层约定与 Unity URP 移植手册
 shared/                 程序化测试场、Scissor 对比引擎与资产
-categories/             68 项技巧：meta.yaml / spec.md / core/ / demo.ts
+categories/             69 项技巧：meta.yaml / spec.md / core/ / demo.ts
 web/                    Vite + React + Tailwind 交互画廊（三种视图）
 ```
 
 ## 内容语言
 
-站点已完整双语化：英文覆盖全部 UI、10 个技术面说明，以及每项技巧的摘要、取舍、移动端 / TBDR 说明、纹理与内存成本，并包含对比表与实验室标签。68 篇 `spec.md`、`agent/SKILL.md` 和 `porting-guides/` 保持中文唯一来源；英文实验室会在规格面板标注“原文为中文”。首次访问跟随浏览器语言，选择会记录在 `localStorage` 中。
+站点已完整双语化：英文覆盖全部 UI、10 个技术面说明，以及每项技巧的摘要、取舍、移动端 / TBDR 说明、纹理与内存成本，并包含对比表与实验室标签。69 篇 `spec.md`、`agent/SKILL.md` 和 `porting-guides/` 保持中文唯一来源；英文实验室会在规格面板标注“原文为中文”。首次访问跟随浏览器语言，选择会记录在 `localStorage` 中。
 
 ---
 

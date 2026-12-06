@@ -159,6 +159,7 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
     { label: '流场 vs ORCA 避障', label_en: 'Flow field vs ORCA avoidance', leftId: 'navigation/flow-field-crowd', rightId: 'navigation/orca-rvo2-avoidance' },
   ],
   water: [
+    { label: '风之杖卡通水 vs 深度折射', label_en: 'Wind Waker toon vs depth refraction', leftId: 'water/wind-waker-toon-water', rightId: 'water/depth-refraction-caustics' },
     { label: 'Fresnel 水面 vs 深度折射', label_en: 'Fresnel water vs depth refraction', leftId: 'water/mobile-fresnel-water', rightId: 'water/depth-refraction-caustics' },
     { label: '深度折射 vs Gerstner 海浪', label_en: 'Depth refraction vs Gerstner ocean', leftId: 'water/depth-refraction-caustics', rightId: 'water/gerstner-planar-ocean' },
     { label: '无限投影海面 vs 水下过渡', label_en: 'Projected ocean vs underwater split', leftId: 'water/projected-grid-ocean', rightId: 'water/underwater-transition' },
