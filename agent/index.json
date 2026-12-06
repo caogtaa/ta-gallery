@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-06T13:33:23.133Z",
+  "generated_at": "2026-12-06T17:30:31.410Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -380,7 +380,7 @@
         {
           "scenario": "中低端手游 / 极低带宽湖泊河流 / 远景海面",
           "recommended_id": "water/mobile-fresnel-water",
-          "reason": "零离屏 RT、零 CopyColor/CopyDepth，仅凭双层法线/流向图 + 菲涅尔 + GGX 高光即可在 GLES 2.0/3.0 稳定跑满帧"
+          "reason": "零离屏 RT、零 CopyColor/CopyDepth，支持双层法线、Valve 双相位流向图与无脉动 Tiled Directional Flow，可在 GLES 2.0/3.0 稳定跑满帧"
         },
         {
           "scenario": "开放世界手游高配 / 风格化清澈浅滩与礁石海湾",
@@ -388,9 +388,19 @@
           "reason": "读取硬件深度图即可自动获得 Beer-Lambert 深浅渐变、防前景穿帮的屏幕折射、水下投影焦散与贴岸泡沫"
         },
         {
-          "scenario": "大型开放海域 / 镜面湖泊 / 强倒影写实岸景",
+          "scenario": "近海写实岸景 / 镜面湖泊 / 强建筑倒影水池",
           "recommended_id": "water/gerstner-planar-ocean",
           "reason": "6 波 Gerstner 尖峰海浪 + 浪尖逆光 SSS + 斜近平面裁剪镜像反射，兼顾立体波浪轮廓与清晰场景倒影"
+        },
+        {
+          "scenario": "无限开放大洋 / 航海船只干仓防进水 / 远海防高光闪烁",
+          "recommended_id": "water/projected-grid-ocean",
+          "reason": "相机视锥 Projected Grid 零浪费铺满地平线，Bruneton 斜率方差 BRDF 消除远海像素闪烁，Wave Overlay 实现船舱干区裁剪与尾迹泡沫"
+        },
+        {
+          "scenario": "支持自由潜水的开放海域 / 半浸水线镜头 / 枫丹式水下探索",
+          "recommended_id": "water/underwater-transition",
+          "reason": "近裁剪面逐像素弯月面水线切割 + 水下底面 48.6° 斯涅尔之窗与全内反射 + 水下体积雾/焦散/丁达尔光束，打通水上水下闭环"
         },
         {
           "scenario": "角色涉水踩波 / 船只尾浪 / 雨滴涟漪物理碰墙反弹",
@@ -435,7 +445,7 @@
       "alu_level": "very_low",
       "bandwidth_level": "very_low",
       "malioc_gpu": "Mali-G78",
-      "malioc_longest_bound": "arith_fma/varying",
+      "malioc_longest_bound": "varying",
       "cpu_level": null,
       "cpu_complexity": null,
       "gc_alloc_bytes": null,
@@ -596,7 +606,7 @@
       "alu_level": "medium",
       "bandwidth_level": "medium",
       "malioc_gpu": "Mali-G78",
-      "malioc_longest_bound": "texture",
+      "malioc_longest_bound": "arith_fma",
       "cpu_level": null,
       "cpu_complexity": null,
       "gc_alloc_bytes": null,
@@ -2782,7 +2792,7 @@
       "alu_level": "very_low",
       "bandwidth_level": "low",
       "malioc_gpu": "Mali-G78",
-      "malioc_longest_bound": "varying",
+      "malioc_longest_bound": "arith_cvt",
       "cpu_level": null,
       "cpu_complexity": null,
       "gc_alloc_bytes": null,
@@ -3639,6 +3649,7 @@
         "mobile",
         "fresnel",
         "flow-map",
+        "tiled-directional-flow",
         "dual-normal",
         "zero-rt",
         "gles2"
@@ -3651,7 +3662,7 @@
       ],
       "mobile_suitability": "recommended",
       "extra_passes": 0,
-      "texture_taps": "3 (2× 法线贴图 + 1× 泡沫噪声)",
+      "texture_taps": "3~5 (双法线/Valve 2×法线 或 Tiled Flow 4×法线 + 1×泡沫噪声)",
       "alu_level": "low",
       "bandwidth_level": "very_low",
       "malioc_gpu": "Mali-G78",
@@ -3661,7 +3672,7 @@
       "gc_alloc_bytes": null,
       "multithreading_friendly": null,
       "cpu_bench_500_ms": null,
-      "gains": "零离屏 Pass 与零 TBDR 抓屏带宽；兼容 GLES 2.0 至全平台；支持一键切换双相位流向图（Flow-Map）让水流绕礁石自然转向；极低寄存器与 ALU 开销",
+      "gains": "零离屏 Pass 与零 TBDR 抓屏带宽；兼容 GLES 2.0 至全平台；支持一键切换双层卷动、Valve 双相位流向图与 van Hoesel Tiled Directional Flow（无呼吸脉动、无拉丝）；极低寄存器与 ALU 开销",
       "sacrifices": "无法实现真实的水下折射扭曲与投影焦散；无法自动为运行时动态插入水中的柱子/角色生成贴边泡沫（只能依赖离线烘焙顶点色或近似岸深）；反射仅能读取天空盒/探针而无真实场景倒影",
       "fallback_to": null,
       "upgrade_to": "water/depth-refraction-caustics",
@@ -3790,6 +3801,125 @@
         "core_files": [
           "categories/water/gerstner-planar-ocean/core/gerstner-ocean.frag.glsl",
           "categories/water/gerstner-planar-ocean/core/gerstner-ocean.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "water/projected-grid-ocean",
+      "title": "无限海面投影网格、抗闪烁 BRDF 与局部裁剪 (Projected Grid & Bruneton BRDF)",
+      "title_en": "Screen-Space Projected Grid, Bruneton Slope-Variance BRDF & Ceto Wave Overlay",
+      "category": "water",
+      "tags": [
+        "water",
+        "ocean",
+        "projected-grid",
+        "bruneton-brdf",
+        "slope-variance",
+        "wave-overlay",
+        "clip-mask",
+        "ceto",
+        "gles3"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "vertex_texture_fetch",
+        "offscreen_overlay_rt",
+        "fragment_discard_clip"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 1,
+      "texture_taps": "5 (3×多尺度法线 + 1×Overlay 遮罩 + 1×泡沫噪声)",
+      "alu_level": "medium",
+      "bandwidth_level": "low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "近密远疏的无限海平线覆盖（零额外 LOD 接缝裂纹）；Bruneton 斜率方差 BRDF 将次像素高频波浪能量无缝转入解析分布，彻底根治远海太阳路径像素炸闪；Wave Overlay 一步解决船舱内部穿帮进水、海蚀洞穴干区裁剪与廉价尾浪泡沫",
+      "sacrifices": "Projected Grid 顶点随相机移动实时重投影，高空大俯仰或低网格密度时易产生波浪“游泳（Swimming）”感（现代大作也常选用 Geometry Clipmap 替代）；片元级 Clip Mask 使用 discard 会禁用该材质的 Early-Z；无真实场景平面倒影（仅天空反射）",
+      "fallback_to": "water/mobile-fresnel-water",
+      "upgrade_to": "water/fft-ocean-sph-fluid",
+      "porting_hazards": [
+        "water_projected_grid_horizon_swimming",
+        "water_overlay_clip_early_z_cost",
+        "water_gerstner_steepness_sum_loop",
+        "double_gamma_encoding_in_urp",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/water/projected-grid-ocean/meta.yaml",
+        "spec": "categories/water/projected-grid-ocean/spec.md",
+        "core_files": [
+          "categories/water/projected-grid-ocean/core/overlay-update.frag.glsl",
+          "categories/water/projected-grid-ocean/core/overlay-update.vert.glsl",
+          "categories/water/projected-grid-ocean/core/projected-grid.frag.glsl",
+          "categories/water/projected-grid-ocean/core/projected-grid.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "water/underwater-transition",
+      "title": "水上/水下无缝过渡与斯涅尔之窗 (Underwater & Waterline Split)",
+      "title_en": "Above/Below Waterline Meniscus Split, Snell's Window TIR & Underwater Volumetric Fog",
+      "category": "water",
+      "tags": [
+        "water",
+        "underwater",
+        "waterline-split",
+        "meniscus",
+        "snells-window",
+        "total-internal-reflection",
+        "caustics",
+        "god-rays",
+        "ceto",
+        "gles3"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "depth_texture",
+        "opaque_color_depth_prepass",
+        "double_sided_water_mask_rt",
+        "fullscreen_post_composite"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 2,
+      "texture_taps": "14 (水下后处理：不透明颜色/深度 + 水面底面掩码 + 6×双层色散焦散 + 4×丁达尔步进采样)",
+      "alu_level": "medium",
+      "bandwidth_level": "high",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "彻底打通“水上俯视 → 镜头半浸水线波浪切割 → 深潜仰视斯涅尔之窗”全状态无缝过渡；近裁剪面解析求交保证弯月面曲线与 3D 动态波浪像素级严丝合缝；48.6° 斯涅尔之窗与全内反射极大提升水下物理可信度；水下投影焦散无需修改场景内任何物体材质",
+      "sacrifices": "新增双面水面掩码 RT 与全屏水下后处理 Pass，带宽明显高于纯水上水体；若大洋使用 FFT 位移贴图，近裁剪面水线高度必须从同一张低频位移图采样或用近平面几何切片替代解析波公式，否则弯月面与大浪会出现错位",
+      "fallback_to": "water/depth-refraction-caustics",
+      "upgrade_to": "water/fft-ocean-sph-fluid",
+      "porting_hazards": [
+        "water_underwater_near_plane_meniscus_sync",
+        "water_snells_window_critical_angle_tir",
+        "water_reversed_z_depth_linearization",
+        "water_caustics_world_pos_reconstruct_uv_flip",
+        "double_gamma_encoding_in_urp",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/water/underwater-transition/meta.yaml",
+        "spec": "categories/water/underwater-transition/spec.md",
+        "core_files": [
+          "categories/water/underwater-transition/core/underwater-post.frag.glsl",
+          "categories/water/underwater-transition/core/underwater-post.vert.glsl",
+          "categories/water/underwater-transition/core/water-surface.frag.glsl",
+          "categories/water/underwater-transition/core/water-surface.vert.glsl"
         ]
       }
     },

@@ -148,8 +148,8 @@ export function createGerstnerPlanarOceanRuntime(): TechniqueRuntime {
       renderer.clear(true, true, true);
       renderer.render(rig.opaqueScene, camera);
 
-      // 2. Half-res Mirrored Planar Reflection with Lengyel Oblique Near-Plane Clipping
-      if (Boolean(params.enablePlanarRefl)) {
+      // 2. Half-res Mirrored Planar Reflection with Lengyel Oblique Near-Plane Clipping (only when camera is above water)
+      if (Boolean(params.enablePlanarRefl) && camera.position.y > 0.05) {
         camera.updateMatrixWorld();
         camera.getWorldDirection(camFwd);
 

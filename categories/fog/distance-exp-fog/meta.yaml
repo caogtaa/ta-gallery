@@ -37,22 +37,22 @@ static_analysis:
     gpu: Mali-G78
     compiler_version: v7.6.0
     shader_file: core/distance-fog.frag.glsl
-    work_registers: 27
-    uniform_registers: 46
+    work_registers: 29
+    uniform_registers: 50
     stack_spilling: false
     has_late_zs_update: false
     shortest_path_cycles:
-      arithmetic: 1.11
+      arithmetic: 1.25
       load_store: 0
-      texture: 0
-      varying: 1.13
+      texture: 0.25
+      varying: 1.38
       bound: varying
     longest_path_cycles:
-      arithmetic: 1.13
+      arithmetic: 1.27
       load_store: 0
-      texture: 0
-      varying: 1.13
-      bound: arith_fma/varying
+      texture: 0.25
+      varying: 1.38
+      bound: varying
 
 tradeoffs:
   gains: "零额外 Pass、零 RT 显存带宽、极低 ALU 成本（几条指令）、完美支持半透明物体与 GLES 2.0 全硬件兼容"

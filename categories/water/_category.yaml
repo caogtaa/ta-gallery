@@ -1,33 +1,39 @@
 id: water
 title: 水体与流体模拟
 title_en: Water & Fluid Simulation
-description: "覆盖移动端零离屏 RT 双法线/流向图水体、基于深度缓冲的 Beer-Lambert 吸收/折射/水下焦散、Gerstner 物理海浪与斜近平面镜反射，以及 GPU 实时 2D 浅水波 PDE 涟漪、欧拉 Navier-Stokes 漩涡流体与旗舰级 Compute FFT 海面 / SPH 粒子流体。"
+description: "覆盖移动端零离屏 RT 双法线/流向图/Tiled Directional Flow 水体、基于深度缓冲的 Beer-Lambert 吸收/折射/水下焦散、Gerstner 物理海浪与斜近平面镜反射、无限海面 Projected Grid + Bruneton 斜率方差抗闪烁 BRDF + Wave Overlay 干仓裁剪、水上/水下弯月面过渡与斯涅尔之窗，以及 GPU 实时 2D 浅水波 PDE 涟漪、欧拉 Navier-Stokes 漩涡流体与旗舰级 Compute FFT 海面 / SPH 粒子流体。"
 default_scene: water-cove
 
 comparison_axes:
   - key: rt_bandwidth_and_passes
     label: 额外 Pass 与 TBDR 带宽
-    description: 零离屏 RT 前向水体 vs 抓屏 CopyColor/CopyDepth vs 半分辨率平面反射 vs 多 Pass Jacobi 流体迭代的移动带宽差异
+    description: 零离屏 RT 前向水体 vs 抓屏 CopyColor/CopyDepth vs 半分辨率平面反射 vs 256² Overlay / 水下后处理 vs 多 Pass Jacobi 流体迭代的移动带宽差异
   - key: optical_realism
-    label: 光学可信度（折射/吸收/反射/焦散）
-    description: 浅水到深水的光谱吸收过渡、防前景漏色的屏幕折射、水下投影焦散与真实倒影的视觉跃升
+    label: 光学可信度（折射/吸收/反射/焦散/水下）
+    description: 浅水到深水的光谱吸收过渡、防前景漏色的屏幕折射、远海斜率方差抗闪烁 BRDF、水下斯涅尔之窗与弯月面水线切割的视觉跃升
   - key: dynamic_interaction
     label: 物理波形与实时交互能力
-    description: 静态贴图卷动 vs Gerstner 3D 顶点波浪 vs 碰墙反射衍射的 PDE 涟漪 vs 不可压缩漩涡尾流
+    description: 静态贴图/分块定向流场 vs Gerstner/投影网格无限海面 vs Wave Overlay 干仓裁剪与尾迹 vs 碰墙反射 PDE 涟漪 vs 不可压缩漩涡尾流
   - key: mobile_stability
     label: 移动端精度与数值稳定性
-    description: Mali-G78 寄存器占用、RGBA16F 浮点格式要求、CFL 数值稳定性红线与 Reversed-Z 深度重建陷阱
+    description: Mali-G78 寄存器占用、RGBA16F 浮点格式要求、CFL 数值稳定性红线、Early-Z 裁剪代价与 Reversed-Z 深度重建陷阱
 
 decision_guide:
   - scenario: 中低端手游 / 极低带宽湖泊河流 / 远景海面
     recommended_id: water/mobile-fresnel-water
-    reason: 零离屏 RT、零 CopyColor/CopyDepth，仅凭双层法线/流向图 + 菲涅尔 + GGX 高光即可在 GLES 2.0/3.0 稳定跑满帧
+    reason: 零离屏 RT、零 CopyColor/CopyDepth，支持双层法线、Valve 双相位流向图与无脉动 Tiled Directional Flow，可在 GLES 2.0/3.0 稳定跑满帧
   - scenario: 开放世界手游高配 / 风格化清澈浅滩与礁石海湾
     recommended_id: water/depth-refraction-caustics
     reason: 读取硬件深度图即可自动获得 Beer-Lambert 深浅渐变、防前景穿帮的屏幕折射、水下投影焦散与贴岸泡沫
-  - scenario: 大型开放海域 / 镜面湖泊 / 强倒影写实岸景
+  - scenario: 近海写实岸景 / 镜面湖泊 / 强建筑倒影水池
     recommended_id: water/gerstner-planar-ocean
     reason: 6 波 Gerstner 尖峰海浪 + 浪尖逆光 SSS + 斜近平面裁剪镜像反射，兼顾立体波浪轮廓与清晰场景倒影
+  - scenario: 无限开放大洋 / 航海船只干仓防进水 / 远海防高光闪烁
+    recommended_id: water/projected-grid-ocean
+    reason: 相机视锥 Projected Grid 零浪费铺满地平线，Bruneton 斜率方差 BRDF 消除远海像素闪烁，Wave Overlay 实现船舱干区裁剪与尾迹泡沫
+  - scenario: 支持自由潜水的开放海域 / 半浸水线镜头 / 枫丹式水下探索
+    recommended_id: water/underwater-transition
+    reason: 近裁剪面逐像素弯月面水线切割 + 水下底面 48.6° 斯涅尔之窗与全内反射 + 水下体积雾/焦散/丁达尔光束，打通水上水下闭环
   - scenario: 角色涉水踩波 / 船只尾浪 / 雨滴涟漪物理碰墙反弹
     recommended_id: water/shallow-water-ripples
     reason: 仅 1 张 256² RGBA16F Ping-Pong 浅水波 PDE 即可呈现真实障碍物反射、绕射与任意数量动态波源干涉

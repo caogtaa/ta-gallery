@@ -2,7 +2,7 @@ id: water/fft-ocean-sph-fluid
 title: 计算着色器 FFT 海面与 SPH/FLIP 粒子流体 (FFT Ocean & SPH Fluid)
 title_en: Cascaded Compute FFT Spectral Ocean (JONSWAP) & 3D PBD/SPH Particle Fluids
 category: water
-order: 6
+order: 8
 tags:
   [
     water,
@@ -81,6 +81,14 @@ demo:
       title: UE5 Water Plugin & Niagara Fluids (FLIP / Shallow Water)
       url: https://dev.epicgames.com/documentation/en-us/unreal-engine/water-system-in-unreal-engine
       notes: Unreal 5 内置河海湖水体与基于 Compute Shader 的 Niagara 2D/3D FLIP 粒子流体框架
+    - engine: Unity / Compute
+      title: Scrawk / PBD-Fluid-in-Unity (GPU PBF + Bitonic Sort + 3D Density Raytracing)
+      url: https://github.com/Scrawk/PBD-Fluid-in-Unity
+      notes: 基于 Macklin & Müller Position-Based Fluids 的 Unity Compute 实现，演示空间哈希双调排序、体素化边界粒子与 3D 密度场体渲染液面
+    - engine: Unity / C#
+      title: Scrawk / Ceto & Phillips-Ocean (CPU Multi-Threaded FFT Buoyancy Ref)
+      url: https://github.com/Scrawk/Phillips-Ocean
+      notes: Jerry Tessendorf Phillips 频谱与多线程 CPU FFT 参考实现，适合无头服务器同步与零延迟船体浮力原型验证
     - engine: Cross-Engine / Paper
       title: Jerry Tessendorf — Simulating Ocean Water & Screen-Space Fluid Rendering (NVIDIA)
       url: https://people.computing.clemson.edu/~jtessen/reports/papers_files/coursenotes2004.pdf

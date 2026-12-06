@@ -1,19 +1,27 @@
 {
   "category": {
     "title": "Water & Fluid Simulation",
-    "description": "From mobile zero-RT dual-normal and flow-map water, through depth-buffer Beer-Lambert absorption, refraction, and underwater caustics, Gerstner physical waves with oblique planar mirror reflection, to GPU real-time 2D shallow-water PDE ripples, Eulerian Navier-Stokes vortices, and flagship compute FFT oceans with SPH particle fluids."
+    "description": "From mobile zero-RT dual-normal, Valve flow-map, and tiled directional flow water, through depth-buffer Beer-Lambert absorption, refraction, and underwater caustics, Gerstner physical waves with oblique planar reflection, infinite projected-grid oceans with Bruneton slope-variance BRDF and wave-overlay hull clipping, seamless above/below waterline meniscus transitions with Snell's Window, to GPU real-time 2D shallow-water PDE ripples, Eulerian Navier-Stokes vortices, and flagship compute FFT oceans with SPH particle fluids."
   },
   "techniques": {
     "water/mobile-fresnel-water": {
-      "summary": "An extremely light single-pass forward water with zero offscreen render targets and no CopyColor/CopyDepth screen grabs: dual counter-scrolling normals (or a Valve dual-phase flow map), Schlick Fresnel, a procedural sky approximation for reflection, and GGX sun glints. This is the baseline water for low- and mid-end mobile.",
+      "summary": "An extremely light single-pass forward water with zero offscreen render targets and no CopyColor/CopyDepth screen grabs: compares dual counter-scrolling normals, Valve dual-phase flow-map advection, and Frans van Hoesel's Tiled Directional Flow (no pulsing or stretching), paired with Schlick Fresnel, procedural sky reflection, and GGX sun glints.",
       "mobileTier": "The preferred baseline for low- and mid-end Android GLES 2.0-3.0 mobile, MOBA rivers, and the low-quality tier of open worlds: zero extra passes, zero CopyColor/CopyDepth bandwidth, and one water draw call delivers smooth dynamic ripples, Fresnel sky reflection, and glinting highlights.",
-      "tbdrNotes": "Extremely TBDR-friendly: it skips the full-screen color/depth resolve entirely and draws once in the transparent queue (only three texture samples per pixel).",
-      "textureTaps": "3 (2 normal maps + 1 foam noise).",
+      "tbdrNotes": "Extremely TBDR-friendly: it skips the full-screen color/depth resolve entirely and draws once in the transparent queue (only 3-5 texture samples per pixel).",
+      "textureTaps": "3-5 (2 normal maps for dual-scroll/Valve flow or 4 normal maps for Tiled Directional Flow + 1 foam noise).",
       "memoryNotes": "Only two 256-squared seamless compressed textures (about 60 KB at ASTC 6x6), with zero runtime render-target VRAM.",
-      "gains": "Zero offscreen passes and zero TBDR screen-grab bandwidth. Works from GLES 2.0 to every platform. One toggle switches to a dual-phase flow map so water flows naturally around rocks. Very low register and ALU cost.",
+      "gains": "Zero offscreen passes and zero TBDR screen-grab bandwidth. Works from GLES 2.0 to every platform. One selector switches between dual-scroll normals, Valve dual-phase flow-map, and van Hoesel Tiled Directional Flow (eliminating phase pulsing and shear). Very low register and ALU cost.",
       "sacrifices": "No true underwater refraction distortion or projected caustics. No automatic edge foam around pillars or characters dynamically inserted into the water (only baked vertex colors or approximate shore depth). Reflection reads only the skybox or probe, with no real scene reflection.",
       "bestFor": "Low-end compatibility tiers, MOBA/MMO rivers and ponds, large distant water surfaces, and lightweight pipelines that forbid CopyDepth/CopyColor.",
-      "avoidWhen": "The hero needs clear refraction into underwater ruins or schools of fish (upgrade to depth-refraction water), or the scene needs mirror-realistic reflections (upgrade to Gerstner planar reflection)."
+      "avoidWhen": "The hero needs clear refraction into underwater ruins or schools of fish (upgrade to depth-refraction water), or the scene needs mirror-realistic reflections (upgrade to Gerstner planar reflection).",
+      "externalRepos": [
+        {
+          "title": "Scrawk / Tiled-Directional-Flow (van Hoesel SIGGRAPH 2011)",
+          "engine": "Unity",
+          "url": "https://github.com/Scrawk/Tiled-Directional-Flow",
+          "notes": "Unity reference implementation of Frans van Hoesel's Tiled Directional Flow: uses 2x2 staggered rigid-rotation tiles to eliminate Valve dual-phase flow-map pulsing and local UV distortion."
+        }
+      ]
     },
     "water/depth-refraction-caustics": {
       "summary": "Reads the opaque scene color and hardware depth to compute water column depth exactly, enabling Beer-Lambert per-channel RGB absorption, screen-space refraction with a foreground leak guard, world-space projected underwater sun caustics, and contact foam that automatically hugs shores and dynamic pillars.",
@@ -36,6 +44,56 @@
       "sacrifices": "The planar reflection camera nearly doubles geometry drawing (mobile needs strict layer culling and lower resolution). Oblique near-plane clipping suits flat water only; edges can stretch slightly on large swells. Beyond 8-12 wave groups, vertex ALU and visible periodicity appear (upgrade to an FFT ocean).",
       "bestFor": "Nearshore and open sea, realistic mirror lakes, classical courtyard reflecting pools, and boat scenes that need synchronized buoyancy.",
       "avoidWhen": "Low-end mobile with huge crowds of dynamic minions and complex interiors on screen (use reflection probes, SSR, or the mobile dual-normal water instead)."
+    },
+    "water/projected-grid-ocean": {
+      "summary": "Unifies core open-ocean architecture from Scrawk/Ceto and Eric Bruneton (EG 2010): a camera-frustum Screen-Space Projected Grid spans seamlessly to a 195m horizon with zero sky waste, an anisotropic Slope-Variance microfacet BRDF eliminates distant sun-path pixel sparkling, and a 256-squared Wave Overlay buffer provides dry boat-hull clipping (Clip Mask), sheltered wave damping, and persistent dynamic wake foam.",
+      "mobileTier": "A cost-effective open-ocean geometry and lighting architecture for mid/high-end mobile and PC/console sailing games: a single 128x96 projected grid covers the entire visible sea to the horizon and the 256-squared RGBA8 overlay uses only 0.25 MB. Watch out for Early-Z loss if using fragment discard across the full ocean.",
+      "tbdrNotes": "Adds only one lightweight 256x256 RGBA8 ping-pong overlay pass (< 0.5 MB/frame bandwidth) with no planar reflection camera or full-screen grab pass. When dry-hull clipping is needed on mobile TBDR, prefer a hull-top stencil mask over full-screen fragment discard to preserve Early-Z.",
+      "textureTaps": "5 (3 multi-scale detail normals + 1 Wave Overlay mask + 1 foam breakup noise).",
+      "memoryNotes": "Double-buffered 256x256 RGBA8 Wave Overlay takes 512 KB total (R = wave damping, G = persistent wake foam, B = dry-hull/cave clip mask, A = local wake height offset).",
+      "gains": "Near-dense, far-sparse infinite ocean coverage with zero LOD crack seams. Bruneton's Slope-Variance BRDF transfers unresolved sub-pixel wave energy into analytical Ross/Beckmann microfacet distributions, eliminating harsh distant specular flickering. The Wave Overlay solves dry boat interiors, sea caves, wave flattening, and boat wakes in one texture lookup.",
+      "sacrifices": "Because projected grid vertices slide in world space as the camera moves, low mesh density or steep camera pitch can cause visible wave swimming (modern titles often substitute a camera-snapped Geometry Clipmap). Fragment-level clip discard disables Early-Z on that draw call. Sky reflection only (no real scene mirror reflection).",
+      "bestFor": "Infinite open oceans, sailing vessels with recessed dry hulls below sea level, golden-hour backlit sea horizons, sea caves, and offshore structures.",
+      "avoidWhen": "Small clear ponds that depend heavily on underwater refraction and caustics (use depth-refraction water) or calm architectural lakes needing crisp scene mirror reflections (use Gerstner planar reflection).",
+      "externalRepos": [
+        {
+          "title": "Scrawk / Ceto (Unity Ocean System — Projected Grid & Wave Overlay)",
+          "engine": "Unity",
+          "url": "https://github.com/Scrawk/Ceto",
+          "notes": "Classic open-source Unity infinite ocean framework providing full source for ProjectedGrid, OverlayManager (dry-hull/cave clip masks, wake foam, height damping), and multi-band FFT."
+        },
+        {
+          "title": "Scrawk / Brunetons-Ocean (EG 2010 Seamless Geometry-to-BRDF)",
+          "engine": "Unity / Paper",
+          "url": "https://github.com/Scrawk/Brunetons-Ocean",
+          "notes": "Unity port of Eric Bruneton's 2010 paper demonstrating anisotropic slope-variance (sigmaSq) ReflectedSunRadiance, Smith Lambda shadowing-masking, and MeanFresnel anti-sparkling lighting."
+        }
+      ]
+    },
+    "water/underwater-transition": {
+      "summary": "Completes the above/below-water diving loop (inspired by Scrawk/Ceto UnderWater and Crest/HDRP Water): per-pixel near-plane wave height tests slice the viewport cleanly with a curved refractive waterline meniscus, paired with a dual-sided water underside exhibiting Snell's Window (48.6-degree critical cone refraction + total internal reflection), projected underwater caustics, Beer-Lambert volumetric fog, and crepuscular sun shafts.",
+      "mobileTier": "The standard diving pipeline for high-end mobile and PC/console open worlds (Genshin Fontaine, Subnautica, Horizon): dynamically gate Pass 2 (water surface mask) and Pass 3 (underwater post-process) by camera altitude so dry land and aerial views pay zero extra bandwidth.",
+      "tbdrNotes": "Uses three passes: opaque color+depth prepass, dual-sided water surface mask, and full-screen underwater composite. On mobile TBDR, drop the offscreen targets to 1/2-3/4 resolution and disable the underwater feature whenever camera.y > maxWaterY + margin.",
+      "textureTaps": "14 (underwater composite: opaque color/depth + dual-sided water mask + 6 dual-layer chromatic caustics + 4 volumetric sun-shaft steps).",
+      "memoryNotes": "At 1080p with 1/2-3/4 scale render targets, the opaque and water mask buffers use roughly 8-16 MB VRAM only while near or beneath the water surface.",
+      "gains": "Seamless transitions across above-water, half-submerged curved waterline lens splits, and full underwater diving. Evaluating the exact wave height on the near clip plane keeps the curved meniscus locked pixel-for-pixel to the 3D wave mesh. Physical 48.6-degree Snell's Window and total internal reflection make looking upward underwater immediately convincing, while projected caustics work automatically on every submerged object.",
+      "sacrifices": "Adds a dual-sided water mask target and a full-screen underwater composite pass, costing noticeably more bandwidth than above-water-only shaders. For FFT displacement oceans, the near-plane waterline test must sample the same low-frequency displacement map or use a dedicated near-plane skirt mesh to stay synchronized.",
+      "bestFor": "Open-world seas and lakes with free diving, sunken temple exploration, and half-submerged dome-port camera transitions.",
+      "avoidWhen": "Players cannot dive and the camera never drops near or below the water surface (use depth-refraction water to avoid the extra passes).",
+      "externalRepos": [
+        {
+          "title": "Scrawk / Ceto (UnderWater & OceanMask Pipeline)",
+          "engine": "Unity",
+          "url": "https://github.com/Scrawk/Ceto",
+          "notes": "Classic Unity Built-in RP reference for underwater depth masks, underside shading, and half-submerged underwater post-processing."
+        },
+        {
+          "title": "Wave Harmonic / Crest Ocean System (Underwater Renderer)",
+          "engine": "Unity / URP & HDRP",
+          "url": "https://github.com/wave-harmonic/crest",
+          "notes": "Modern open-source Unity URP/HDRP ocean benchmark featuring water surface masks, curved waterline meniscus cuts, volumetric underwater fog, and Snell's Window."
+        }
+      ]
     },
     "water/shallow-water-ripples": {
       "summary": "Solves the 2D wave equation in real time on a 256x256 RGBA16F ping-pong offscreen target (d2h/dt2 = c2 laplacian h), with built-in Neumann zero-flux boundary conditions at pillars and shorelines. Floating-ball wakes and raindrop ripples physically reflect off walls, diffract around corners, and interfere at crests.",
@@ -88,6 +146,18 @@
           "engine": "Unreal Engine 5",
           "url": "https://dev.epicgames.com/documentation/en-us/unreal-engine/water-system-in-unreal-engine",
           "notes": "Unreal 5's built-in river, sea, and lake water plus the compute-shader-based Niagara 2D/3D FLIP particle fluid framework."
+        },
+        {
+          "title": "Scrawk / PBD-Fluid-in-Unity (GPU PBF + Bitonic Sort + 3D Density Raytracing)",
+          "engine": "Unity / Compute",
+          "url": "https://github.com/Scrawk/PBD-Fluid-in-Unity",
+          "notes": "Unity compute shader Position-Based Fluids implementation demonstrating spatial-hash bitonic sort, voxelized static boundary particles, and 3D density-texture volume raytracing."
+        },
+        {
+          "title": "Scrawk / Ceto & Phillips-Ocean (CPU Multi-Threaded FFT Buoyancy Ref)",
+          "engine": "Unity / C#",
+          "url": "https://github.com/Scrawk/Phillips-Ocean",
+          "notes": "Jerry Tessendorf Phillips spectrum and multi-threaded C# CPU FFT reference, useful for headless server synchronization and zero-latency boat buoyancy prototypes."
         },
         {
           "title": "Jerry Tessendorf — Simulating Ocean Water & Screen-Space Fluid Rendering (NVIDIA)",

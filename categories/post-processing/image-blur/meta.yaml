@@ -19,7 +19,9 @@ tags:
     x-postprocessing,
     gles3
   ]
-summary: 收录浅墨《十种图像模糊算法的总结与实现》与 X-PostProcessing-Library 全部图像模糊算法族，并合并原物理散景景深（Bokeh DoF）：在统一大类下通过参数切换 Dual Kawase、Kawase、分离轴高斯、方框、全屏/深度散景、移轴、光圈、粒状、径向与方向模糊。
+summary: 收录浅墨《十种图像模糊算法的总结与实现》与 X-PostProcessing-Library
+  全部图像模糊算法族，并合并原物理散景景深（Bokeh DoF）：在统一大类下通过参数切换 Dual
+  Kawase、Kawase、分离轴高斯、方框、全屏/深度散景、移轴、光圈、粒状、径向与方向模糊。
 
 backend:
   min_api: GLES3
@@ -34,8 +36,12 @@ backend:
 
 mobile:
   suitability: conditional
-  tier_guidance: "移动端 UI 背景高斯模糊、过场虚化与大半径柔焦强烈推荐 **Dual Kawase Blur**（降采样金字塔总像素 < 1/3 屏，5-tap 下采样 + 8-tap 上采样）；**Radial / Directional / Grainy Blur** 适合技能冲刺与受击短时反馈；全分辨率 **Bokeh DoF**（16~48 taps）带宽昂贵，仅限过场特写、角色展示或降半分辨率运行"
-  tbdr_notes: "多 Pass 模糊（Dual Kawase / Kawase / 分离轴高斯）在半分辨率 R11G11B10F 缓冲上运行极其省带宽；全屏大半径单 Pass 散景（Bokeh / Tilt Shift / Iris）采样点离散导致 L1 纹理缓存命中率骤降，移动端务必半分辨率运行并限制采样数 ≤ 16"
+  tier_guidance: "移动端 UI 背景高斯模糊、过场虚化与大半径柔焦强烈推荐 **Dual Kawase Blur**（降采样金字塔总像素 <
+    1/3 屏，5-tap 下采样 + 8-tap 上采样）；**Radial / Directional / Grainy Blur**
+    适合技能冲刺与受击短时反馈；全分辨率 **Bokeh DoF**（16~48 taps）带宽昂贵，仅限过场特写、角色展示或降半分辨率运行"
+  tbdr_notes: "多 Pass 模糊（Dual Kawase / Kawase / 分离轴高斯）在半分辨率 R11G11B10F
+    缓冲上运行极其省带宽；全屏大半径单 Pass 散景（Bokeh / Tilt Shift / Iris）采样点离散导致 L1
+    纹理缓存命中率骤降，移动端务必半分辨率运行并限制采样数 ≤ 16"
   early_z_impact: none
   overdraw_risk: low
 
@@ -50,15 +56,20 @@ cost_profile:
       scale: half
       format: RGBA16F / R11G11B10F
       bytes_per_pixel: 8
-  texture_taps_per_pixel: "4~8 (Dual/Kawase/Box/Gaussian 每 Pass) | 16~40 (Bokeh/DoF/Radial/Directional)"
+  texture_taps_per_pixel: "4~8 (Dual/Kawase/Box/Gaussian 每 Pass) | 16~40
+    (Bokeh/DoF/Radial/Directional)"
   alu_level: medium
   bandwidth_level: medium
-  memory_notes: "Dual Kawase 金字塔每级长宽减半，总显存占用不足全屏 1/3；Bokeh DoF 通过将 HDR RGB 与有符号 CoC 打包进单张 RGBA16F 使内循环单次采样减半带宽。"
+  memory_notes: "Dual Kawase 金字塔每级长宽减半，总显存占用不足全屏 1/3；Bokeh DoF 通过将 HDR RGB 与有符号
+    CoC 打包进单张 RGBA16F 使内循环单次采样减半带宽。"
 
 tradeoffs:
-  gains: "在一个大类内覆盖从极省带宽的 Dual Kawase 金字塔模糊，到摄影级物理景深（Bokeh DoF）、微缩移轴（Tilt Shift）、速度线（Radial）与镜头眩光（Directional）全部核心模糊算法，便于横评带宽与视觉质感"
-  sacrifices: "单 Pass 大核（Bokeh / Iris / Tilt Shift）存在高带宽与缓存抖动风险；Box / 单次 Kawase 在大半径下易产生方格或十字伪影；物理 DoF 单层 Gather 在极近前景边缘仍有轻微半透明边界误差"
-  best_for: "UI 弹窗背景虚化（Dual Kawase）、剧情特写景深（Bokeh DoF）、技能加速冲击（Radial Blur）与微缩模型镜头（Tilt Shift）"
+  gains: "在一个大类内覆盖从极省带宽的 Dual Kawase 金字塔模糊，到摄影级物理景深（Bokeh DoF）、微缩移轴（Tilt
+    Shift）、速度线（Radial）与镜头眩光（Directional）全部核心模糊算法，便于横评带宽与视觉质感"
+  sacrifices: "单 Pass 大核（Bokeh / Iris / Tilt Shift）存在高带宽与缓存抖动风险；Box / 单次 Kawase
+    在大半径下易产生方格或十字伪影；物理 DoF 单层 Gather 在极近前景边缘仍有轻微半透明边界误差"
+  best_for: "UI 弹窗背景虚化（Dual Kawase）、剧情特写景深（Bokeh DoF）、技能加速冲击（Radial
+    Blur）与微缩模型镜头（Tilt Shift）"
   avoid_when: "中低端手游战斗主循环内长期开启全分辨率 32~48 tap Bokeh 散景（应降级为 1/4 分辨率 Dual Kawase 配合 CoC 混合）"
   fallback_to: post-processing/dual-kawase-bloom
   upgrade_to: null
@@ -78,11 +89,13 @@ demo:
     - engine: Unity (PPS v2 / URP Reference)
       title: QianMo/X-PostProcessing-Library — Blur Effects (Unity 原工程直接参考)
       url: https://github.com/QianMo/X-PostProcessing-Library
-      notes: "浅墨开源 Unity 高品质后处理库，包含全部 10+ 种模糊算法的完整 Unity Shader 与 C# Volume 实现；移植到 Unity 平台时请直接参考本原工程的 Blur 模块！"
+      notes: "浅墨开源 Unity 高品质后处理库，包含全部 10+ 种模糊算法的完整 Unity Shader 与 C# Volume 实现；移植到
+        Unity 平台时请直接参考本原工程的 Blur 模块！"
     - engine: Article (Zhihu · 浅墨)
       title: 高品质后处理：十种图像模糊算法的总结与实现
       url: https://zhuanlan.zhihu.com/p/125744132
-      notes: "系统剖析 Gaussian、Box、Kawase、Dual、Bokeh、Tilt Shift、Iris、Grainy、Radial、Directional 十种实时图像模糊算法的数学原理与性能对比。"
+      notes: "系统剖析 Gaussian、Box、Kawase、Dual、Bokeh、Tilt
+        Shift、Iris、Grainy、Radial、Directional 十种实时图像模糊算法的数学原理与性能对比。"
 
 static_analysis:
   malioc:

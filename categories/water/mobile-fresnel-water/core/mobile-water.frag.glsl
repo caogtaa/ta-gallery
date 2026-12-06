@@ -12,7 +12,7 @@ uniform vec3 uSunDir;
 uniform float uTime;
 uniform float uNormalScale;
 uniform float uFlowSpeed;
-uniform int uUseFlowMap; // 0 = Dual-Scroll Normals, 1 = Dual-Phase Flow-Map Advection
+uniform int uFlowMode; // 0 = Dual-Scroll Normals, 1 = Valve Dual-Phase Flow-Map, 2 = Tiled Directional Flow (van Hoesel 2011)
 
 out vec4 fragColor;
 
@@ -35,10 +35,40 @@ vec2 sampleProceduralFlow(vec2 xz) {
   return normalize(baseFlow + tang1 * 1.25 + tang2 * 1.25);
 }
 
-// Dual-phase flow-map advection (Alex Vlachos / Valve L4D2) eliminates UV stretching via 0.5-phase triangle blend
+// Single tile evaluation for Frans van Hoesel (SIGGRAPH 2011) Tiled Directional Flow:
+// Each grid cell samples a uniform flow vector at its center -> rigid rotation + steady translation (ZERO pulsing & shear!)
+vec3 sampleDirectionalTile(vec2 gridPos, vec2 gridShift, float tileScale, float speed, out float weight) {
+  vec2 shifted = gridPos + gridShift;
+  vec2 cellIdx = floor(shifted);
+  vec2 f = fract(shifted);
+  // 2D separable tent weight: strictly 0.0 on cell boundaries where floor() jumps, sums to 1.0 across 4 staggered grids!
+  vec2 tent = 1.0 - abs(2.0 * f - 1.0);
+  weight = tent.x * tent.y;
+
+  vec2 cellCenterWorld = (cellIdx + 0.5 - gridShift) / tileScale;
+  vec2 flow = sampleProceduralFlow(cellCenterWorld);
+  float flowMag = max(length(flow), 1e-4);
+  vec2 dir = flow / flowMag;
+
+  // Per-cell deterministic phase jitter prevents neighboring aligned tiles from echoing
+  vec2 cellHash = fract(sin(vec2(dot(cellIdx, vec2(127.1, 311.7)), dot(cellIdx, vec2(269.5, 183.3)))) * 43758.5453);
+
+  // Rotate local tile coordinates into flow-aligned frame (+V along flow direction)
+  vec2 rel = shifted - (cellIdx + 0.5);
+  mat2 toFlow = mat2(dir.y, -dir.x, dir.x, dir.y);
+  vec2 tileUv = toFlow * rel * 0.72 + cellHash;
+  tileUv.y -= uTime * speed * 0.34 * flowMag;
+
+  vec3 nLocal = unpackNormalTS(texture(uNormalMap, tileUv).xyz, uNormalScale);
+  // Rotate sampled tangent-space slope back into world XZ frame via transpose(toFlow)
+  vec2 nWorldXZ = vec2(dir.y * nLocal.x + dir.x * nLocal.y, -dir.x * nLocal.x + dir.y * nLocal.y);
+  return vec3(nWorldXZ.x, nWorldXZ.y, nLocal.z);
+}
+
+// 0 = Dual-Scroll Normals, 1 = Valve Dual-Phase Flow-Map, 2 = Frans van Hoesel Tiled Directional Flow
 vec3 sampleWaterNormal(vec2 worldXZ) {
   vec2 baseUv = worldXZ * 0.145;
-  if (uUseFlowMap == 1) {
+  if (uFlowMode == 1) {
     vec2 flow = sampleProceduralFlow(worldXZ) * 0.42;
     float cycle = uTime * uFlowSpeed * 0.22;
     float p0 = fract(cycle);
@@ -49,6 +79,16 @@ vec3 sampleWaterNormal(vec2 worldXZ) {
     vec3 n1 = unpackNormalTS(texture(uNormalMap, baseUv - flow * p1 + vec2(0.37, 0.61)).xyz, uNormalScale);
     vec3 n = normalize(mix(n0, n1, blend));
     // Convert tangent-space (XY horizontal, Z up) into world-space Y-up normal
+    return normalize(vec3(n.x, max(0.15, n.z), n.y));
+  } else if (uFlowMode == 2) {
+    float tileScale = 0.26;
+    vec2 gridPos = worldXZ * tileScale;
+    float w00, w10, w01, w11;
+    vec3 n00 = sampleDirectionalTile(gridPos, vec2(0.0, 0.0), tileScale, uFlowSpeed, w00);
+    vec3 n10 = sampleDirectionalTile(gridPos, vec2(0.5, 0.0), tileScale, uFlowSpeed, w10);
+    vec3 n01 = sampleDirectionalTile(gridPos, vec2(0.0, 0.5), tileScale, uFlowSpeed, w01);
+    vec3 n11 = sampleDirectionalTile(gridPos, vec2(0.5, 0.5), tileScale, uFlowSpeed, w11);
+    vec3 n = normalize(n00 * w00 + n10 * w10 + n01 * w01 + n11 * w11);
     return normalize(vec3(n.x, max(0.15, n.z), n.y));
   } else {
     float t = uTime * uFlowSpeed;

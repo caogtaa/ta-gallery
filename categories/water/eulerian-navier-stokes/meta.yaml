@@ -3,7 +3,7 @@ title: GPU 欧拉流体模拟 (2D Eulerian Navier-Stokes)
 title_en: Incompressible 2D Stam Stable Fluids (Advect + Vorticity + Jacobi
   Pressure Projection)
 category: water
-order: 5
+order: 7
 tags:
   [
     water,

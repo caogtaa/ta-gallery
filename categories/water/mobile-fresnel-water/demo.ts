@@ -9,7 +9,7 @@ export function createMobileFresnelWaterRuntime(): TechniqueRuntime {
   const rig = createWaterCoveScene();
 
   const params: Record<string, number | boolean | string> = {
-    useFlowMap: false,
+    flowMode: 'dual-scroll',
     normalScale: 0.72,
     flowSpeed: 0.85,
     waveAmp: 0.08,
@@ -33,7 +33,7 @@ export function createMobileFresnelWaterRuntime(): TechniqueRuntime {
       uWaveAmp: { value: 0.08 },
       uNormalScale: { value: 0.72 },
       uFlowSpeed: { value: 0.85 },
-      uUseFlowMap: { value: 0 },
+      uFlowMode: { value: 0 },
     },
   });
 
@@ -47,7 +47,17 @@ export function createMobileFresnelWaterRuntime(): TechniqueRuntime {
 
     getControls(): TechniqueControlDef[] {
       return [
-        { key: 'useFlowMap', label: '启用双相位流向图 (Flow-Map)', type: 'boolean', defaultValue: false },
+        {
+          key: 'flowMode',
+          label: '法线流场模式',
+          type: 'select',
+          options: [
+            { label: '双层交叉卷动法线 (2-Tap)', value: 'dual-scroll' },
+            { label: 'Valve 双相位流向图 (2-Tap)', value: 'valve-flow' },
+            { label: 'Tiled Directional Flow (4-Tap 无脉动)', value: 'tiled-flow' },
+          ],
+          defaultValue: 'dual-scroll',
+        },
         { key: 'normalScale', label: '波纹法线强度', type: 'number', min: 0.15, max: 1.4, step: 0.05, defaultValue: 0.72 },
         { key: 'flowSpeed', label: '水流卷动速度', type: 'number', min: 0.1, max: 2.0, step: 0.05, defaultValue: 0.85 },
         { key: 'waveAmp', label: '顶点微起伏振幅', type: 'number', min: 0.0, max: 0.25, step: 0.01, defaultValue: 0.08 },
@@ -66,7 +76,8 @@ export function createMobileFresnelWaterRuntime(): TechniqueRuntime {
       const sunDir = rig.syncFrame(elapsedSeconds, constraints);
       waterMat.uniforms.uSunDir.value.copy(sunDir);
       waterMat.uniforms.uTime.value = elapsedSeconds;
-      waterMat.uniforms.uUseFlowMap.value = params.useFlowMap ? 1 : 0;
+      const modeIdx = params.flowMode === 'tiled-flow' ? 2 : params.flowMode === 'valve-flow' ? 1 : 0;
+      waterMat.uniforms.uFlowMode.value = modeIdx;
       waterMat.uniforms.uNormalScale.value = Number(params.normalScale);
       waterMat.uniforms.uFlowSpeed.value = Number(params.flowSpeed);
       waterMat.uniforms.uWaveAmp.value = Number(params.waveAmp);
@@ -83,6 +94,12 @@ export function createMobileFresnelWaterRuntime(): TechniqueRuntime {
     },
 
     getStats(): RuntimeStats {
+      const modeNote =
+        params.flowMode === 'tiled-flow'
+          ? '零 RT 前向水体 · Tiled Directional Flow (2×2 错位刚体旋转，无脉动)'
+          : params.flowMode === 'valve-flow'
+            ? '零 RT 前向水体 · Valve 双相位流向图绕柱平流'
+            : '零 RT 前向水体 · 双层交叉法线 + 菲涅尔';
       return {
         passes: 1,
         drawCalls: 19,
@@ -90,7 +107,7 @@ export function createMobileFresnelWaterRuntime(): TechniqueRuntime {
         activeRtCount: 0,
         estimatedRtBandwidthMb: 0,
         shadowMapRes: null,
-        note: params.useFlowMap ? '零 RT 前向水体 · 双相位流向图绕柱平流' : '零 RT 前向水体 · 双层交叉法线 + 菲涅尔',
+        note: modeNote,
       };
     },
 

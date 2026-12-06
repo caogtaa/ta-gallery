@@ -14,7 +14,8 @@ tags:
     x-postprocessing,
     gles2
   ]
-summary: 收录 X-PostProcessing-Library 几何像素化后处理算法族：通过单一全屏 Pass 与解析晶格坐标映射，实时切换矩形、六边形、六边形网格、菱形、圆点、LED 点阵屏、三角形与叶片纹样 8 种像素化风格。
+summary: 收录 X-PostProcessing-Library 几何像素化后处理算法族：通过单一全屏 Pass
+  与解析晶格坐标映射，实时切换矩形、六边形、六边形网格、菱形、圆点、LED 点阵屏、三角形与叶片纹样 8 种像素化风格。
 
 backend:
   min_api: GLES2
@@ -27,8 +28,10 @@ backend:
 
 mobile:
   suitability: recommended
-  tier_guidance: "极轻量级单 Pass、每像素仅 1 次屏幕纹理采样的风格化滤镜，在任何低中高端移动设备上都可全帧率稳定运行；适合过场转场溶解、复古电子屏、像素艺术化与技能马赛克遮挡"
-  tbdr_notes: "零深度依赖、零额外中间 RT，纹理采样因同晶格像素共享中心 UV 具备极高的 L1 Texture Cache 命中率；可按需并入最终 Uber-Post Pass 消除单独拷贝"
+  tier_guidance: "极轻量级单 Pass、每像素仅 1
+    次屏幕纹理采样的风格化滤镜，在任何低中高端移动设备上都可全帧率稳定运行；适合过场转场溶解、复古电子屏、像素艺术化与技能马赛克遮挡"
+  tbdr_notes: "零深度依赖、零额外中间 RT，纹理采样因同晶格像素共享中心 UV 具备极高的 L1 Texture Cache 命中率；可按需并入最终
+    Uber-Post Pass 消除单独拷贝"
   early_z_impact: none
   overdraw_risk: low
 
@@ -46,7 +49,8 @@ cost_profile:
 
 tradeoffs:
   gains: "每像素仅 1 次纹理采样，缓存命中率极高；仅靠晶格坐标量化即可衍生出六边形蜂窝、LED 子像素点阵、波普圆点、三角形拼贴等丰富视觉语言"
-  sacrifices: "仅基于单点中心采样在动态相机移动时晶格边界可能出现轻微闪烁（如需抗闪烁可对前序缓冲做一次 1/2 降采样或在晶格内取 4 点均值）；过度像素化会降低文字与精细 UI 可读性"
+  sacrifices: "仅基于单点中心采样在动态相机移动时晶格边界可能出现轻微闪烁（如需抗闪烁可对前序缓冲做一次 1/2 降采样或在晶格内取 4
+    点均值）；过度像素化会降低文字与精细 UI 可读性"
   best_for: "复古像素风转场、赛博监控/LED 大屏模拟、风格化艺术马赛克与技能过场特效"
   avoid_when: "需要高清晰度细节识别的竞技对战画面常驻开启"
   fallback_to: null
@@ -64,7 +68,10 @@ demo:
     - engine: Unity (PPS v2 / URP Reference)
       title: QianMo/X-PostProcessing-Library — Pixelize Effects (Unity 原工程直接参考)
       url: https://github.com/QianMo/X-PostProcessing-Library
-      notes: "浅墨开源 Unity 高品质后处理库，包含 PixelizeQuad、PixelizeHexagon、PixelizeHexagonGrid、PixelizeDiamond、PixelizeCircle、PixelizeLed、PixelizeTriangle、PixelizeLeaf 等完整 Unity Shader 与 C# 实现；移植到 Unity 平台时请直接参考原工程！"
+      notes: "浅墨开源 Unity 高品质后处理库，包含
+        PixelizeQuad、PixelizeHexagon、PixelizeHexagonGrid、PixelizeDiamond、Pixeli\
+        zeCircle、PixelizeLed、PixelizeTriangle、PixelizeLeaf 等完整 Unity Shader 与 C#
+        实现；移植到 Unity 平台时请直接参考原工程！"
 
 static_analysis:
   malioc:

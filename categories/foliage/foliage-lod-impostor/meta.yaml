@@ -51,7 +51,7 @@ static_analysis:
     compiler_version: v7.6.0
     shader_file: core/octahedral-impostor.frag.glsl
     work_registers: 32
-    uniform_registers: 68
+    uniform_registers: 74
     stack_spilling: false
     has_late_zs_update: true
     shortest_path_cycles:
@@ -61,7 +61,7 @@ static_analysis:
       varying: 0.13
       bound: load_store
     longest_path_cycles:
-      arithmetic: 3.25
+      arithmetic: 3.66
       load_store: 1
       texture: 1.5
       varying: 1.25

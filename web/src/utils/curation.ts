@@ -160,6 +160,7 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
   water: [
     { label: 'Fresnel 水面 vs 深度折射', label_en: 'Fresnel water vs depth refraction', leftId: 'water/mobile-fresnel-water', rightId: 'water/depth-refraction-caustics' },
     { label: '深度折射 vs Gerstner 海浪', label_en: 'Depth refraction vs Gerstner ocean', leftId: 'water/depth-refraction-caustics', rightId: 'water/gerstner-planar-ocean' },
+    { label: '无限投影海面 vs 水下过渡', label_en: 'Projected ocean vs underwater split', leftId: 'water/projected-grid-ocean', rightId: 'water/underwater-transition' },
   ],
   'gi-reflections': [
     { label: '盒投影 CubeMap vs SSR', label_en: 'Box-projected cubemap vs SSR', leftId: 'gi-reflections/box-projected-cubemap', rightId: 'gi-reflections/screen-space-reflections' },

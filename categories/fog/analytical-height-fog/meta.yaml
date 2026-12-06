@@ -46,20 +46,20 @@ static_analysis:
     compiler_version: v7.6.0
     shader_file: core/height-fog.frag.glsl
     work_registers: 32
-    uniform_registers: 48
+    uniform_registers: 52
     stack_spilling: false
     has_late_zs_update: false
     shortest_path_cycles:
-      arithmetic: 1.27
+      arithmetic: 1.41
       load_store: 0
-      texture: 0
-      varying: 1.13
+      texture: 0.25
+      varying: 1.38
       bound: arith_fma
     longest_path_cycles:
-      arithmetic: 1.27
+      arithmetic: 1.41
       load_store: 0
-      texture: 0
-      varying: 1.13
+      texture: 0.25
+      varying: 1.38
       bound: arith_fma
 
 tradeoffs:

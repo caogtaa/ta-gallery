@@ -27,6 +27,15 @@ Gerstner 海浪通常只叠加 `4~8` 组正弦/摆线波，高空俯瞰大洋时
     └── Pass C: 从平滑深度反推液面法线 -> Beer-Lambert 厚度吸收 + 屏幕折射 + 菲涅尔高光
 ```
 
+### 工程路线对照：Compute FFT 浮力与 PBD 液面重构选型
+
+1. **GPU Compute FFT vs CPU 多线程 FFT（`Scrawk/Ceto` & `Scrawk/Phillips-Ocean` 思路）**：
+   - 纯 GPU Compute FFT 吞吐极高，但船体浮力需依赖 `AsyncGPUReadback`（存在 1~3 帧延迟）；
+   - `Scrawk/Ceto` 与 `Scrawk/Phillips-Ocean` 提供独立的 **C# 多线程 CPU FFT** 路径，虽单帧算力上限低于 GPU，但可实现**零延迟确定性浮力查询与无头服务器（Headless Server）同步**，在多人联机海战中极具工程价值。
+2. **屏幕空间窄带双边液面重构 vs 3D 密度纹理体渲染（`Scrawk/PBD-Fluid-in-Unity` 思路）**：
+   - `Scrawk/PBD-Fluid-in-Unity` 在 Unity Compute Shader 中实现了 **空间哈希 + Bitonic Sort 双调排序 + 体素化静态边界粒子**，并将粒子密度写入 **3D Texture 密度场**再通过光线步进（Raytracing）渲染液面；
+   - **取舍**：3D 密度场体渲染无视角遮挡失真且厚度物理准确，但显存与带宽受限于固定小包围盒，难以扩展到大场景或移动端；大场景实时游戏仍应首选 **Screen-Space Narrow-Range Bilateral 深度/厚度重构**。
+
 ---
 
 ## 3. 跨引擎移植关键陷阱（Unity Compute / HDRP / UE5）

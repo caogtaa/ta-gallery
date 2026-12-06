@@ -151,9 +151,21 @@ export class CompareEngine {
     this.renderer.setSize(this.width, this.height, false);
   }
 
+  private applyControlsLimits() {
+    if (this.cameraPreset === 'water-cove') {
+      // Allow all water scenes to orbit/dive smoothly below Y = 0 and look up toward Snell's Window
+      this.controls.maxPolarAngle = Math.PI * 0.92;
+      this.controls.minDistance = 2.0;
+    } else {
+      this.controls.maxPolarAngle = Math.PI * 0.495;
+      this.controls.minDistance = 3.0;
+    }
+  }
+
   public setCameraPreset(preset: SceneCameraPreset, applyImmediately = true) {
     if (this.cameraPreset === preset && !applyImmediately) return;
     this.cameraPreset = preset;
+    this.applyControlsLimits();
     if (applyImmediately) {
       this.resetCamera();
     }
@@ -161,6 +173,7 @@ export class CompareEngine {
 
   public resetCamera() {
     const cfg = CAMERA_PRESETS[this.cameraPreset];
+    this.applyControlsLimits();
     this.camera.position.set(...cfg.pos);
     this.controls.target.set(...cfg.target);
     this.controls.update();

@@ -1,0 +1,108 @@
+id: water/projected-grid-ocean
+title: 无限海面投影网格、抗闪烁 BRDF 与局部裁剪 (Projected Grid & Bruneton BRDF)
+title_en: Screen-Space Projected Grid, Bruneton Slope-Variance BRDF & Ceto Wave Overlay
+category: water
+order: 4
+tags:
+  [
+    water,
+    ocean,
+    projected-grid,
+    bruneton-brdf,
+    slope-variance,
+    wave-overlay,
+    clip-mask,
+    ceto,
+    gles3
+  ]
+summary: 融合 Scrawk/Ceto 与 Eric Bruneton (EG 2010) 开放大洋核心架构：利用相机视锥投影网格（Projected
+  Grid）零浪费铺满 195m 无限海平线，以斜率方差微表面 BRDF 消除远海高频高光闪烁，并通过 256² Wave Overlay
+  缓冲实现船舱干区裁剪（Clip Mask）、岸/船周压浪与动态尾迹泡沫。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - vertex_texture_fetch
+    - offscreen_overlay_rt
+    - fragment_discard_clip
+  precision:
+    projected_ray_and_world_pos: highp
+    slope_variance_and_brdf: highp
+
+mobile:
+  suitability: conditional
+  tier_guidance: "中高端移动机与 PC/主机开放航海场景（无限大洋 + 船只航行）的高性价比几何与光照方案：单张 128×96
+    投影网格即可覆盖视野全海面，256² RGBA8 Overlay 仅占 0.25 MB；移动端需注意片元 discard 对 Early-Z
+    的影响，以及超大俯仰角下的投影网格稳定处理"
+  tbdr_notes: "仅增加 1 次 256² RGBA8 轻量 Ping-Pong Overlay 更新（< 0.5
+    MB/帧带宽），无需半分辨率反射相机或全屏抓屏即可呈现广阔大洋与动态尾迹；若启用干仓 discard 裁剪，仅在船体局部区域生效"
+  early_z_impact: alpha_test_break
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 1
+  render_targets:
+    - name: wave_overlay_ping_pong
+      scale: fixed_256x256
+      format: RGBA8
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: "5 (3×多尺度法线 + 1×Overlay 遮罩 + 1×泡沫噪声)"
+  alu_level: medium
+  bandwidth_level: low
+  memory_notes: "256×256 RGBA8 双缓冲 Overlay 共仅 512 KB（R=压浪阻尼，G=持久化尾迹泡沫，B=干仓/洞穴裁剪，A=局部尾浪高度偏移）。"
+
+tradeoffs:
+  gains: "近密远疏的无限海平线覆盖（零额外 LOD 接缝裂纹）；Bruneton 斜率方差 BRDF
+    将次像素高频波浪能量无缝转入解析分布，彻底根治远海太阳路径像素炸闪；Wave Overlay 一步解决船舱内部穿帮进水、海蚀洞穴干区裁剪与廉价尾浪泡沫"
+  sacrifices: "Projected Grid
+    顶点随相机移动实时重投影，高空大俯仰或低网格密度时易产生波浪“游泳（Swimming）”感（现代大作也常选用 Geometry Clipmap
+    替代）；片元级 Clip Mask 使用 discard 会禁用该材质的 Early-Z；无真实场景平面倒影（仅天空反射）"
+  best_for: "无限开放海域、航海船只（需要干仓防穿帮进水）、从海面到地平线的黄昏逆光大洋、海蚀洞穴与海上设施"
+  avoid_when: "极度依赖近景清澈水底折射/焦散的小型池塘（请选用深度折射水体）或需要建筑精准倒影的静水湖泊（请选用 Gerstner 平面反射）"
+  fallback_to: water/mobile-fresnel-water
+  upgrade_to: water/fft-ocean-sph-fluid
+
+porting_hazards:
+  - water_projected_grid_horizon_swimming
+  - water_overlay_clip_early_z_cost
+  - water_gerstner_steepness_sum_loop
+  - double_gamma_encoding_in_urp
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: water-cove
+  entry: ./demo.ts
+  external_repos:
+    - engine: Unity
+      title: Scrawk / Ceto (Unity Ocean System — Projected Grid & Wave Overlay)
+      url: https://github.com/Scrawk/Ceto
+      notes: Unity 经典开源无限海域框架，提供 ProjectedGrid、OverlayManager（干仓/洞穴 Clip
+        Mask、泡沫、高度叠加）与多频段 FFT 完整源码
+    - engine: Unity / Paper
+      title: Scrawk / Brunetons-Ocean (EG 2010 Seamless Geometry-to-BRDF)
+      url: https://github.com/Scrawk/Brunetons-Ocean
+      notes: Eric Bruneton 2010 论文的 Unity 移植，重点演示基于各向异性斜率方差（sigmaSq）的
+        ReflectedSunRadiance、Smith Lambda 与 MeanFresnel 抗闪烁光照
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/projected-grid.frag.glsl
+    work_registers: 64
+    uniform_registers: 128
+    stack_spilling: false
+    has_late_zs_update: true
+    shortest_path_cycles:
+      arithmetic: 0.27
+      load_store: 0
+      texture: 0.25
+      varying: 0.25
+      bound: arith_cvt
+    longest_path_cycles:
+      arithmetic: 6.69
+      load_store: 0
+      texture: 1.25
+      varying: 1.38
+      bound: arith_fma

@@ -39,22 +39,22 @@ static_analysis:
     gpu: Mali-G78
     compiler_version: v7.6.0
     shader_file: core/planar-shadow.frag.glsl
-    work_registers: 19
-    uniform_registers: 2
+    work_registers: 18
+    uniform_registers: 4
     stack_spilling: false
     has_late_zs_update: false
     shortest_path_cycles:
-      arithmetic: 0.03
+      arithmetic: 0.05
       load_store: 0
       texture: 0
-      varying: 0.13
-      bound: varying
+      varying: 0
+      bound: arith_cvt
     longest_path_cycles:
-      arithmetic: 0.06
+      arithmetic: 0.08
       load_store: 0
       texture: 0
-      varying: 0.13
-      bound: varying
+      varying: 0
+      bound: arith_cvt
 
 tradeoffs:
   gains: "轮廓无限锐利（彻底无 ShadowMap 分辨率锯齿）、零额外 RT 带宽、极佳的 GLES 2.0 兼容性、完美规避 Shadow Acne

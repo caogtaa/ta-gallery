@@ -188,6 +188,14 @@ const DEMO_LOADERS: Record<string, () => Promise<TechniqueFactory>> = {
     const mod = await import('@categories/water/gerstner-planar-ocean/demo');
     return mod.createGerstnerPlanarOceanRuntime;
   },
+  'water/projected-grid-ocean': async () => {
+    const mod = await import('@categories/water/projected-grid-ocean/demo');
+    return mod.createProjectedGridOceanRuntime;
+  },
+  'water/underwater-transition': async () => {
+    const mod = await import('@categories/water/underwater-transition/demo');
+    return mod.createUnderwaterTransitionRuntime;
+  },
   'water/shallow-water-ripples': async () => {
     const mod = await import('@categories/water/shallow-water-ripples/demo');
     return mod.createShallowWaterRipplesRuntime;

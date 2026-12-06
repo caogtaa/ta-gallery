@@ -4,9 +4,12 @@
 
 在移动 GPU 的 **TBDR（Tile-Based Deferred Rendering）** 架构上，一次全屏 `CopyColor` + `CopyDepth`（用于屏幕折射和深度泡沫）会迫使芯片将整个片上 Tile 缓冲回写至系统 DDR 内存，再作为纹理重新读入，单帧即可吃掉 **12–25 MB** 外部内存带宽并显著升高机身功耗。
 
-本条目展示业界手游最低成本的 **0-Pass / 0-RT 前向半透明水体基线**，在同一份轻着色器中提供两种法线扰动策略对照：
-1. **双层交叉卷动法线（Dual-Scroll Normals）**：两套不同缩放与方向滚动的 UV 采样同一张无缝波纹法线图，在切线空间做 RNM-lite 合成（`vec3(nA.xy + nB.xy, nA.z * nB.z)`），零额外贴图即可消除肉眼可见的平铺重复；
-2. **双相位流向图平流（Valve Dual-Phase Flow-Map Advection）**：利用流向场引导水流绕过石柱；由于单一 UV 随时间推移会被无限拉丝，算法以 **相差 0.5 相位** 的两组周期锯齿波 `p0 = fract(t)`、`p1 = fract(t + 0.5)` 交替重置 UV，并用三角波权重 `abs(2 * p0 - 1)` 交叉淡入淡出，在拉丝发生前无缝重置纹理。
+本条目展示业界手游最低成本的 **0-Pass / 0-RT 前向半透明水体基线**，在同一份轻着色器中提供三种法线扰动策略同台对照：
+1. **双层交叉卷动法线（Dual-Scroll Normals，2-Tap）**：两套不同缩放与方向滚动的 UV 采样同一张无缝波纹法线图，在切线空间做 RNM-lite 合成（`vec3(nA.xy + nB.xy, nA.z * nB.z)`），零额外贴图即可消除肉眼可见的平铺重复；
+2. **双相位流向图平流（Valve Dual-Phase Flow-Map Advection，2-Tap）**：利用流向场引导水流绕过石柱；由于单一 UV 随时间推移会被无限拉丝，算法以 **相差 0.5 相位** 的两组周期锯齿波 `p0 = fract(t)`、`p1 = fract(t + 0.5)` 交替重置 UV，并用三角波权重 `abs(2 * p0 - 1)` 交叉淡入淡出，在拉丝发生前无缝重置纹理；
+3. **分块定向流场（Tiled Directional Flow，Frans van Hoesel SIGGRAPH 2011 / `Scrawk/Tiled-Directional-Flow`，4-Tap）**：解决 Valve 双相位方案固有的“周期呼吸脉动感”与大流速梯度区局部拉丝——将水平面切分为规则方格 Tile，**每个 Tile 仅采样格心处单一流向向量对波纹做刚体旋转 + 恒速平移（无扭曲、无需相位重置）**，并将采样出的切线法线反向旋转回世界 XZ，最后利用 **2×2 半格错位重叠网格的帐篷权重（`1 - |2·fract - 1|`）** 满足单位分解且在网格跳变边界严格归零，彻底消除格边接缝。
+
+> **Unity 工程参考**：[Scrawk/Tiled-Directional-Flow](https://github.com/Scrawk/Tiled-Directional-Flow) 提供了 Unity 下的完整分块定向流向图 Shader 实现，移植到 Unity URP 时只需将 `sampleProceduralFlow` 替换为离线烘焙的 2D Flow-Map 纹理采样即可。
 
 ---
 

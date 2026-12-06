@@ -164,6 +164,8 @@ function pickPrimaryFragmentShader(coreDir: string): string | null {
       f.includes('mobile-water') ||
       f.includes('depth-water') ||
       f.includes('gerstner-ocean') ||
+      f.includes('projected-grid') ||
+      f.includes('underwater-post') ||
       f.includes('ripple-water') ||
       f.includes('fluid-surface') ||
       f.includes('box-cubemap') ||

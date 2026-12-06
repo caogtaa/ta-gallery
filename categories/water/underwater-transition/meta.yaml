@@ -1,0 +1,114 @@
+id: water/underwater-transition
+title: 水上/水下无缝过渡与斯涅尔之窗 (Underwater & Waterline Split)
+title_en: Above/Below Waterline Meniscus Split, Snell's Window TIR & Underwater
+  Volumetric Fog
+category: water
+order: 5
+tags:
+  [
+    water,
+    underwater,
+    waterline-split,
+    meniscus,
+    snells-window,
+    total-internal-reflection,
+    caustics,
+    god-rays,
+    ceto,
+    gles3
+  ]
+summary: 补齐开放世界水体潜水的最后一块闭环（参考 Scrawk/Ceto UnderWater 与 Crest/HDRP
+  水线架构）：通过近裁剪面逐像素波高测试实现无接缝半浸水线弯月面切割（Waterline Split），配合双面水体底面斯涅尔之窗（48.6° 临界角折射 +
+  全内反射）、水下深度焦散、Beer-Lambert 体积散射雾与丁达尔光束。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - depth_texture
+    - opaque_color_depth_prepass
+    - double_sided_water_mask_rt
+    - fullscreen_post_composite
+  precision:
+    near_plane_reconstruct_and_depth: highp
+    snell_and_fog_shading: mediump
+
+mobile:
+  suitability: conditional
+  tier_guidance: "高端移动机与
+    PC/主机开放世界潜水关卡（《原神》枫丹水下、《深海迷航》《地平线》）的标准闭环管线：仅在水面附近或潜入水下时动态激活 Pass 2 水面掩码与
+    Pass 3 水下后处理，纯陆地/高空视角零开销关闭"
+  tbdr_notes: "包含 Opaque Color+Depth Prepass、双面 Water Mask RT 与全屏水下合成共 3 个
+    Pass；移动端务必将水下后处理与水面 Mask 降至 1/2~3/4 分辨率，并用相机高度阈值（camY < waterY + maxWave +
+    0.5）做全管线按需开关，避免非潜水场景白交带宽税"
+  early_z_impact: none
+  overdraw_risk: medium
+
+cost_profile:
+  extra_passes: 2
+  render_targets:
+    - name: opaque_scene_color_depth
+      scale: full_res_or_3q_res
+      format: RGBA8_D24
+      bytes_per_pixel: 8
+    - name: dual_sided_water_surface_mask
+      scale: full_res_or_3q_res
+      format: RGBA8_D24
+      bytes_per_pixel: 8
+  texture_taps_per_pixel: "14 (水下后处理：不透明颜色/深度 + 水面底面掩码 + 6×双层色散焦散 + 4×丁达尔步进采样)"
+  alu_level: medium
+  bandwidth_level: high
+  memory_notes: "1080p 下半/3/4 分辨率双缓冲共约 8~16 MB 显存，且仅在相机接近或低于水线时启用。"
+
+tradeoffs:
+  gains: "彻底打通“水上俯视 → 镜头半浸水线波浪切割 → 深潜仰视斯涅尔之窗”全状态无缝过渡；近裁剪面解析求交保证弯月面曲线与 3D
+    动态波浪像素级严丝合缝；48.6° 斯涅尔之窗与全内反射极大提升水下物理可信度；水下投影焦散无需修改场景内任何物体材质"
+  sacrifices: "新增双面水面掩码 RT 与全屏水下后处理 Pass，带宽明显高于纯水上水体；若大洋使用 FFT
+    位移贴图，近裁剪面水线高度必须从同一张低频位移图采样或用近平面几何切片替代解析波公式，否则弯月面与大浪会出现错位"
+  best_for: "支持自由潜水的开放世界海域/湖泊、水下遗迹探索、海面半浸防水镜头表现（Subnautica / 枫丹 / Ceto / HDRP Water）"
+  avoid_when: "角色不可下水、相机永远被限制在水面上方的场景（直接使用深度折射焦散水体即可省掉整套水下后处理带宽）"
+  fallback_to: water/depth-refraction-caustics
+  upgrade_to: water/fft-ocean-sph-fluid
+
+porting_hazards:
+  - water_underwater_near_plane_meniscus_sync
+  - water_snells_window_critical_angle_tir
+  - water_reversed_z_depth_linearization
+  - water_caustics_world_pos_reconstruct_uv_flip
+  - double_gamma_encoding_in_urp
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: water-cove
+  entry: ./demo.ts
+  external_repos:
+    - engine: Unity
+      title: Scrawk / Ceto (UnderWater & OceanMask Pipeline)
+      url: https://github.com/Scrawk/Ceto
+      notes: Unity Built-in RP 下经典的水下深度、水面底面掩码与半浸水下后处理实现参考
+    - engine: Unity / URP & HDRP
+      title: Wave Harmonic / Crest Ocean System (Underwater Renderer)
+      url: https://github.com/wave-harmonic/crest
+      notes: 现代 Unity URP/HDRP 开源标杆：包含水面掩码、弯月面水线切割、水下体积雾与斯涅尔之窗完整 RenderGraph 实践
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/underwater-post.frag.glsl
+    work_registers: 32
+    uniform_registers: 128
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 1.34
+      load_store: 0
+      texture: 0.25
+      varying: 0.25
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 5.55
+      load_store: 0
+      texture: 3.5
+      varying: 0.25
+      bound: arith_fma

@@ -15,7 +15,9 @@ tags:
     gles2,
     uber-post
   ]
-summary: 将无界 Linear HDR 辐射亮度经 AgX / ACES / PBR Neutral / Reinhard 色调映射压缩至 LDR，并融合 16³ 3D LUT 与 X-PostProcessing-Library 色彩调整大类（对比度、饱和度、色相、Bleach Bypass 漂白、Lens Filter、白平衡与 Technicolor）。
+summary: 将无界 Linear HDR 辐射亮度经 AgX / ACES / PBR Neutral / Reinhard 色调映射压缩至
+  LDR，并融合 16³ 3D LUT 与 X-PostProcessing-Library 色彩调整大类（对比度、饱和度、色相、Bleach Bypass
+  漂白、Lens Filter、白平衡与 Technicolor）。
 
 backend:
   min_api: GLES2
@@ -96,4 +98,7 @@ demo:
     - engine: Unity (PPS v2 / URP Reference)
       title: QianMo/X-PostProcessing-Library — ColorAdjustment Effects (Unity 原工程直接参考)
       url: https://github.com/QianMo/X-PostProcessing-Library
-      notes: "包含 BleachBypass、Brightness、Contrast、Hue、Saturation、LensFilter、WhiteBalance、Tint 等完整 Unity 色彩调整实现；HDR Tonemapping 与 3D LUT 可直接复用 Unity URP 内置 ColorGradingLut + UberPost。"
+      notes: "包含
+        BleachBypass、Brightness、Contrast、Hue、Saturation、LensFilter、WhiteBalance\
+        、Tint 等完整 Unity 色彩调整实现；HDR Tonemapping 与 3D LUT 可直接复用 Unity URP 内置
+        ColorGradingLut + UberPost。"

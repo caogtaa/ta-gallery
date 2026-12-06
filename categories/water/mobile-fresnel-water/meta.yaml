@@ -3,9 +3,20 @@ title: 移动端轻量双法线水体 (Mobile Fresnel & Flow-Map Water)
 title_en: Zero-RT Forward Dual-Normal / Flow-Map Fresnel Water
 category: water
 order: 1
-tags: [ water, mobile, fresnel, flow-map, dual-normal, zero-rt, gles2 ]
-summary: 零离屏 RT、零抓屏 CopyColor/CopyDepth 的极致轻量单 Pass 前向水体：通过双层反向卷动法线（或 Valve
-  双相位流向图平流）、Schlick 菲涅尔、程序天空近似反射与 GGX 太阳碎光，构成中低端手游的基准水体方案。
+tags:
+  [
+    water,
+    mobile,
+    fresnel,
+    flow-map,
+    tiled-directional-flow,
+    dual-normal,
+    zero-rt,
+    gles2
+  ]
+summary: 零离屏 RT、零抓屏 CopyColor/CopyDepth 的极致轻量单 Pass 前向水体：支持双层反向卷动法线、Valve
+  双相位流向图平流与 van Hoesel 分块定向流场（Tiled Directional Flow）三模式对照，叠加 Schlick
+  菲涅尔、程序天空近似反射与 GGX 太阳碎光，构成中低端手游的基准水体方案。
 
 backend:
   min_api: GLES2
@@ -29,14 +40,14 @@ mobile:
 cost_profile:
   extra_passes: 0
   render_targets: []
-  texture_taps_per_pixel: "3 (2× 法线贴图 + 1× 泡沫噪声)"
+  texture_taps_per_pixel: "3~5 (双法线/Valve 2×法线 或 Tiled Flow 4×法线 + 1×泡沫噪声)"
   alu_level: low
   bandwidth_level: very_low
   memory_notes: "仅需 2 张 256² 无缝压缩贴图（ASTC 6x6 共约 60 KB），零运行时 RT 显存。"
 
 tradeoffs:
-  gains: "零离屏 Pass 与零 TBDR 抓屏带宽；兼容 GLES 2.0
-    至全平台；支持一键切换双相位流向图（Flow-Map）让水流绕礁石自然转向；极低寄存器与 ALU 开销"
+  gains: "零离屏 Pass 与零 TBDR 抓屏带宽；兼容 GLES 2.0 至全平台；支持一键切换双层卷动、Valve 双相位流向图与 van
+    Hoesel Tiled Directional Flow（无呼吸脉动、无拉丝）；极低寄存器与 ALU 开销"
   sacrifices: "无法实现真实的水下折射扭曲与投影焦散；无法自动为运行时动态插入水中的柱子/角色生成贴边泡沫（只能依赖离线烘焙顶点色或近似岸深）；反射\
     仅能读取天空盒/探针而无真实场景倒影"
   best_for: "低端机兼容档位、MOBA/MMO 河道与池塘、远景大面积水域、严格禁止 CopyDepth/CopyColor 的轻量管线"
@@ -55,14 +66,18 @@ demo:
   mode: webgl2
   scene: water-cove
   entry: ./demo.ts
-  external_repos: []
+  external_repos:
+    - engine: Unity
+      title: Scrawk / Tiled-Directional-Flow (van Hoesel SIGGRAPH 2011)
+      url: https://github.com/Scrawk/Tiled-Directional-Flow
+      notes: 分块定向流向图 Unity 参考工程：以 2×2 错位刚体旋转 Tile 彻底消除传统 Valve 双相位 Flow-Map 的呼吸脉动与局部拉伸
 static_analysis:
   malioc:
     gpu: Mali-G78
     compiler_version: v7.6.0
     shader_file: core/mobile-water.frag.glsl
-    work_registers: 32
-    uniform_registers: 72
+    work_registers: 64
+    uniform_registers: 92
     stack_spilling: false
     has_late_zs_update: false
     shortest_path_cycles:
@@ -72,8 +87,8 @@ static_analysis:
       varying: 0.5
       bound: arith_fma
     longest_path_cycles:
-      arithmetic: 2.72
+      arithmetic: 7.06
       load_store: 0
-      texture: 0.75
+      texture: 1.25
       varying: 0.5
       bound: arith_fma
