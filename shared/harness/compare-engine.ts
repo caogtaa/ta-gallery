@@ -6,12 +6,14 @@ export type CompareLayoutMode = 'single' | 'split' | 'side-by-side';
 export type SceneCameraPreset =
   | 'shadow-gym'
   | 'fog-valley'
+  | 'fog-basin'
   | 'npr-stage'
   | 'post-stage'
   | 'terrain-ridge'
   | 'foliage-meadow'
   | 'nav-arena'
   | 'water-cove'
+  | 'open-ocean'
   | 'gi-gallery'
   | 'sky-vista'
   | 'vfx-arena';
@@ -24,6 +26,10 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
   'fog-valley': {
     pos: [1.4, 5.6, 15.8],
     target: [0.0, 2.2, -16.0],
+  },
+  'fog-basin': {
+    pos: [2.2, 9.5, 13.5],
+    target: [0, -1.1, -3.5],
   },
   'npr-stage': {
     pos: [0.8, 2.85, 8.8],
@@ -44,6 +50,10 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
   'nav-arena': {
     pos: [0.0, 31.0, 26.5],
     target: [0.0, 0.4, 0.8],
+  },
+  'open-ocean': {
+    pos: [-2.4, 4.6, 15.8],
+    target: [0.2, 0.25, -5.2],
   },
   'water-cove': {
     pos: [-2.4, 7.4, 15.8],
@@ -157,7 +167,7 @@ export class CompareEngine {
   }
 
   private applyControlsLimits() {
-    if (this.cameraPreset === 'water-cove') {
+    if (this.cameraPreset === 'water-cove' || this.cameraPreset === 'open-ocean') {
       // Allow all water scenes to orbit/dive smoothly below Y = 0 and look up toward Snell's Window
       this.controls.maxPolarAngle = Math.PI * 0.92;
       this.controls.minDistance = 2.0;

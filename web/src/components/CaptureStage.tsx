@@ -20,7 +20,7 @@ export function CaptureStage({ tech }: { tech: CatalogTechnique }) {
     const scene = tech.demo.scene;
     const constraints = { ...DEFAULT_CONSTRAINTS, ...(SCENE_DEFAULT_LIGHTING[scene] ?? {}) };
     const engine = new CompareEngine(host, constraints);
-    engine.setCameraPreset(scenePresetFor(scene), true);
+    engine.setCameraPreset(scenePresetFor(scene, tech.id), true);
     engine.setLayoutMode('single');
 
     loadTechniqueFactory(tech.id).then((factory) => {

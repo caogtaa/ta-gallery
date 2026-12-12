@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-12T18:17:45.682Z",
+  "generated_at": "2026-12-12T18:35:37.327Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -19,6 +19,11 @@
       "title": "雾效渲染",
       "title_en": "Fog & Atmospheric Scattering",
       "decision_guide": [
+        {
+          "scenario": "角色穿过浅雾、技能震散雾气或石柱后留下尾流",
+          "recommended_id": "fog/interactive-ground-fog",
+          "reason": "在水平面保存可随风移动和回填的密度场，再沿视线积分出体积感，适合局部浅雾。"
+        },
         {
           "scenario": "极低端机 / 休闲小游戏 / 仅需隐藏远裁切面",
           "recommended_id": "fog/distance-exp-fog",
@@ -746,6 +751,58 @@
         "spec": "categories/fog/heterogeneous-volumetric-fog/spec.md",
         "core_files": [
           "categories/fog/heterogeneous-volumetric-fog/core/heterogeneous-multiscatter.hlsl.txt"
+        ]
+      }
+    },
+    {
+      "id": "fog/interactive-ground-fog",
+      "title": "交互式贴地雾 · 扰动与尾流",
+      "title_en": "Interactive Ground Fog · Advection and Wakes",
+      "category": "fog",
+      "tags": [
+        "fog",
+        "interactive",
+        "advection",
+        "ping-pong",
+        "raymarching",
+        "ground-fog"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "depth_texture",
+        "render_to_texture"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 2,
+      "texture_taps": "场景颜色和深度各一次，另加最多 8 / 16 / 24 步，每步取一次密度和一次三维噪声。",
+      "alu_level": "high",
+      "bandwidth_level": "medium",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "无需三维速度网格，可保留角色尾迹、障碍物空洞和扩散波。",
+      "sacrifices": "垂直密度采用统一剖面，无法模拟烟柱翻升和上下两层反向流动。",
+      "fallback_to": "fog/analytical-height-fog",
+      "upgrade_to": "fog/froxel-volumetric-fog",
+      "porting_hazards": [
+        "reversed_z_depth_reconstruction",
+        "raymarch_jitter_banding",
+        "linear_vs_srgb_fog_blend",
+        "urp_render_graph_depth_copy"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/fog/interactive-ground-fog/meta.yaml",
+        "spec": "categories/fog/interactive-ground-fog/spec.md",
+        "core_files": [
+          "categories/fog/interactive-ground-fog/core/advect.frag.glsl",
+          "categories/fog/interactive-ground-fog/core/fullscreen.vert.glsl",
+          "categories/fog/interactive-ground-fog/core/volume.frag.glsl"
         ]
       }
     },

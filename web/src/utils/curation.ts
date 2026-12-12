@@ -137,6 +137,7 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
     { label: 'PCF vs 接触硬化 PCSS', label_en: 'PCF vs contact-hardening PCSS', leftId: 'shadows/pcf-shadow', rightId: 'shadows/pcss-shadow' },
   ],
   fog: [
+    { label: '交互地雾 vs 解析高度雾', label_en: 'Interactive ground fog vs height fog', leftId: 'fog/interactive-ground-fog', rightId: 'fog/analytical-height-fog' },
     { label: '距离雾 vs 高度雾', label_en: 'Distance fog vs height fog', leftId: 'fog/distance-exp-fog', rightId: 'fog/analytical-height-fog' },
     { label: '光线步进 vs Froxel 体积雾', label_en: 'Raymarch vs froxel volumetrics', leftId: 'fog/raymarched-volumetric-fog', rightId: 'fog/froxel-volumetric-fog' },
   ],
@@ -164,6 +165,8 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
     { label: '流场 vs ORCA 避障', label_en: 'Flow field vs ORCA avoidance', leftId: 'navigation/flow-field-crowd', rightId: 'navigation/orca-rvo2-avoidance' },
   ],
   water: [
+    { label: '频谱海浪 vs 六波投影海面', label_en: 'FFT vs six-wave projected ocean', leftId: 'water/cascaded-fft-ocean', rightId: 'water/projected-grid-ocean' },
+    { label: 'Gerstner vs 三级联 FFT', label_en: 'Gerstner vs cascaded FFT', leftId: 'water/gerstner-planar-ocean', rightId: 'water/cascaded-fft-ocean' },
     { label: '风之杖卡通水 vs 深度折射', label_en: 'Wind Waker toon vs depth refraction', leftId: 'water/wind-waker-toon-water', rightId: 'water/depth-refraction-caustics' },
     { label: 'Fresnel 水面 vs 深度折射', label_en: 'Fresnel water vs depth refraction', leftId: 'water/mobile-fresnel-water', rightId: 'water/depth-refraction-caustics' },
     { label: '深度折射 vs Gerstner 海浪', label_en: 'Depth refraction vs Gerstner ocean', leftId: 'water/depth-refraction-caustics', rightId: 'water/gerstner-planar-ocean' },

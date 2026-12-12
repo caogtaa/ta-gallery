@@ -19,6 +19,7 @@ import type {
 } from '@shared/types/technique';
 import { loadTechniqueFactory } from '../registry/demos';
 import { useI18n } from '../i18n';
+import { scenePresetFor } from '../utils/scene';
 import { getApiBadgeClass, getMobileBadgeMeta } from '../utils/badges';
 import { ConstraintPanel } from './ConstraintPanel';
 import { SpecInspector } from './SpecInspector';
@@ -122,6 +123,28 @@ function ExternalOnlyCard({
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+function DiagnosticOverlay({ data, right, paired }: {
+  data: RuntimeStats['diagnostic'];
+  right?: boolean;
+  paired: boolean;
+}) {
+  if (!data) return null;
+  const peak = Math.max(0.001, ...(data.rows ?? []).map(row => row.ms ?? 0));
+  return (
+    <div className={`pointer-events-none absolute top-3 z-20 rounded-lg border border-white/15 bg-slate-950/85 p-3 text-xs text-slate-100 sm:top-14 ${right ? 'right-3' : 'left-3'} ${paired ? 'max-w-[46%]' : 'max-w-[90%]'}`}>
+      <strong className="text-cyan-200">{data.title}</strong>
+      {data.rows?.map(({label, ms}) => (
+        <div key={label} className="relative mt-1.5 flex justify-between gap-4 py-0.5 text-[11px]">
+          <span className="absolute inset-y-0 left-0 bg-cyan-400/15" style={{width: (ms ?? 0) * 100 / peak + '%'}} />
+          <span>{label}</span>
+          <span className="font-mono">{ms === null ? '—' : ms.toFixed(3) + ' ms'}</span>
+        </div>
+      ))}
+      <div className="mt-1 max-w-56 text-[11px] leading-relaxed text-slate-300">{data.hint}</div>
     </div>
   );
 }
@@ -243,29 +266,7 @@ export const LabViewport: React.FC<LabViewportProps> = ({
   const leftTech = techniques.find((t) => t.id === leftId) ?? techniques[0];
   const rightTech = techniques.find((t) => t.id === rightId) ?? techniques[Math.min(1, techniques.length - 1)];
   const isComparing = layoutMode !== 'single';
-  const activeScene = (
-    leftTech.demo.scene === 'fog-valley'
-      ? 'fog-valley'
-      : leftTech.demo.scene === 'npr-stage'
-        ? 'npr-stage'
-        : leftTech.demo.scene === 'post-stage'
-          ? 'post-stage'
-          : leftTech.demo.scene === 'terrain-ridge'
-            ? 'terrain-ridge'
-            : leftTech.demo.scene === 'foliage-meadow'
-              ? 'foliage-meadow'
-              : leftTech.demo.scene === 'nav-arena'
-                ? 'nav-arena'
-                : leftTech.demo.scene === 'water-cove'
-                  ? 'water-cove'
-                  : leftTech.demo.scene === 'gi-gallery'
-                    ? 'gi-gallery'
-                    : leftTech.demo.scene === 'sky-vista'
-                      ? 'sky-vista'
-                      : leftTech.demo.scene === 'vfx-arena'
-                        ? 'vfx-arena'
-                        : 'shadow-gym'
-  ) as SceneCameraPreset;
+  const activeScene = scenePresetFor(leftTech.demo.scene, leftTech.id, isComparing ? rightTech.id : '');
   const lastSceneRef = React.useRef<SceneCameraPreset | null>(null);
 
   // Initialize single CompareEngine once
@@ -481,6 +482,15 @@ export const LabViewport: React.FC<LabViewportProps> = ({
           {/* 3D WebGL Canvas Stage */}
           <div className="relative min-h-[420px] w-full flex-1 overflow-hidden bg-[#17150f]">
             <div ref={canvasHostRef} className="h-full w-full" />
+            {activeScene === 'fog-basin' && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-3 z-40 flex justify-center xl:bottom-14">
+                <span className="rounded-lg bg-[#0d0b08]/95 px-3 py-1 text-xs text-amber-100">
+                  {!constraints.animate
+                    ? (lang === 'en' ? 'Resume animation to stir the mist' : '继续播放动画即可扰动雾气')
+                    : (lang === 'en' ? 'Move to guide · Tap to disperse · Drag to orbit' : '移动引导棱晶 · 点按震散雾气 · 拖动旋转视角')}
+                </span>
+              </div>
+            )}
 
             {/* External-only Overlay for Single Mode */}
             {layoutMode === 'single' && leftTech.demo.mode === 'external-only' && (
@@ -528,6 +538,8 @@ export const LabViewport: React.FC<LabViewportProps> = ({
             )}
 
             {/* Top Corner Floating Labels */}
+            <DiagnosticOverlay data={leftStats?.diagnostic} paired={isComparing} />
+            {isComparing && <DiagnosticOverlay data={rightStats?.diagnostic} paired right />}
             <div className="pointer-events-none absolute top-3 left-3 z-20 hidden max-w-[calc(50%-1.25rem)] items-center gap-2 rounded-lg border border-cyan-500/30 bg-[#0d0b08]/85 px-2.5 py-1 text-xs backdrop-blur-md sm:flex">
               <span className="h-2 w-2 shrink-0 rounded-full bg-cyan-400" />
               <span className="min-w-0 truncate font-semibold text-slate-100">

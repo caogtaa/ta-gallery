@@ -14,7 +14,10 @@ const SCENE_PRESETS: Record<string, SceneCameraPreset> = {
   'vfx-arena': 'vfx-arena',
 };
 
-export function scenePresetFor(scene: string): SceneCameraPreset {
+export function scenePresetFor(scene: string, ...techniques: string[]): SceneCameraPreset {
+  // Keep both sides on the same camera when inspecting the valley floor.
+  if (scene === 'fog-valley' && techniques.includes('fog/interactive-ground-fog')) return 'fog-basin';
+  if (scene === 'water-cove' && techniques.includes('water/cascaded-fft-ocean')) return 'open-ocean';
   return SCENE_PRESETS[scene] ?? 'shadow-gym';
 }
 

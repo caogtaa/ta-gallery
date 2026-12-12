@@ -205,6 +205,11 @@ export interface TechniqueControlDef {
 }
 
 export interface RuntimeStats {
+  diagnostic?: {
+    title: string;
+    hint: string;
+    rows?: { label: string; ms: number | null }[];
+  };
   passes: number;
   drawCalls: number;
   triangles: number;

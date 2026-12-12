@@ -1,9 +1,23 @@
 {
   "category": {
     "title": "Fog & Atmospheric Scattering",
-    "description": "The full ladder, from GLES 2.0 distance fog and the analytic height fog that carries open worlds, through screen-space raymarched volumetric fog, to modern 3D froxel volumes and next-gen heterogeneous multiple scattering."
+    "description": "Compare distance, height, raymarched, froxel and heterogeneous fog. Guide a crystal through shallow mist to explore wind, wakes and density recovery."
   },
   "techniques": {
+    "fog/interactive-ground-fog": {
+      "summary": "Guide a glowing crystal through a layer of mist. Tap to send out a wave and watch wind and vortices reshape the trail as it fills in.",
+      "mobileTier": "Use the low tier for eight steps per ray. Test at the target screen resolution.",
+      "tbdrNotes": "A pair of small density textures keeps simulation cost fixed. Scene color and depth still require full-resolution storage.",
+      "textureTaps": "Scene color and depth, plus one density and one noise sample per step (8, 16 or 24 steps).",
+      "memoryNotes": "256 KiB for two 256 × 256 RG8 textures, 128 KiB for 3D noise, plus scene color and depth.",
+      "gains": "Persistent wakes and pulses with no 3D velocity grid.",
+      "sacrifices": "A shared vertical profile cannot simulate rising plumes or stacked layers.",
+      "bestFor": "Shallow mist, moving actors and local wind effects.",
+      "avoidWhen": "Full 3D turbulence or multiple scattering is essential.",
+      "externalRepos": [
+        { "title": "Interactive Ground Fog for Unity URP · Adam Myhre", "notes": "Original compute simulation, obstacles and raymarched volume." }
+      ]
+    },
     "fog/distance-exp-fog": {
       "summary": "Computes a linear or exponential-squared fog weight from the camera-to-fragment distance directly inside the forward surface shader. No extra pass, no depth sampling — the baseline for hiding the far clip plane on the weakest hardware.",
       "mobileTier": "Usable on every mobile tier, including ancient GLES 2.0 / WebGL1 minigames, with essentially zero extra power draw or bandwidth.",

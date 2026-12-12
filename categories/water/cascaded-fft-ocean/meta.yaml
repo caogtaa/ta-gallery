@@ -1,0 +1,44 @@
+id: water/cascaded-fft-ocean
+title: 三级联 FFT 海洋 · 频谱与波场调试
+title_en: Cascaded FFT Ocean · Spectral Diagnostics
+category: water
+order: 10
+tags: [water, webgpu, fft, jonswap, projected-grid, foam, compute-shader]
+summary: 从 JONSWAP 初始谱跟踪三级联逆变换、位移、斜率与破碎泡沫。点击海面激发局部波，观察船尾波与各阶段 GPU 耗时。
+backend:
+  min_api: WebGPU_Vulkan_Metal
+  webgl_support: webgpu
+  required_features: [compute_shader]
+  precision: {spectrum: highp, transform: highp}
+mobile:
+  suitability: conditional
+  tier_guidance: 需要 WebGPU。低档降低投影网格密度，GPU 计时需要时间戳查询。
+  tbdr_notes: 每个方向的蝶形运算使用工作组共享内存，跨轴中间缓冲与反射仍消耗带宽。
+  early_z_impact: alpha_test_break
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 5
+  render_targets:
+    - {name: ocean_color, scale: full, format: BGRA8, bytes_per_pixel: 4}
+    - {name: ocean_depth, scale: full, format: depth24plus, bytes_per_pixel: 4}
+    - {name: reflection, scale: half, format: BGRA8, bytes_per_pixel: 4}
+    - {name: reflection_depth, scale: half, format: depth24plus, bytes_per_pixel: 4}
+  texture_taps_per_pixel: 各级位移和斜率分开采样，另采局部波场与平面反射。
+  alu_level: high
+  bandwidth_level: high
+  memory_notes: 三级 256² 频谱、行变换缓冲、位移与斜率数组、泡沫历史及两张局部波场。
+static_analysis:
+  malioc: null
+tradeoffs:
+  gains: 同时表现大尺度涌浪与细碎风浪，能逐级查看 GPU 数据。
+  sacrifices: 周期域会重复，高度场无法表达卷浪空腔。
+  best_for: 海面光照、频谱调试、局部尾流
+  avoid_when: 带宽受限或需要三维流体
+  fallback_to: water/projected-grid-ocean
+  upgrade_to: water/fft-ocean-sph-fluid
+porting_hazards: [water_fft_cascade_non_harmonic_patch_sizes, water_fft_checkerboard_sign_flip, water_wave_pde_rgba16f_required, urp_render_graph_compute_pass]
+demo:
+  mode: webgpu
+  scene: water-cove
+  entry: ./demo.ts
+  external_repos: []

@@ -156,7 +156,9 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
   ];
 
   return (
-    <aside className="flex h-full flex-col gap-4 overflow-y-auto border-l border-slate-800 bg-[#12100d] p-4">
+    <aside className={`flex h-full flex-col gap-4 overflow-y-auto border-l border-slate-800 bg-[#12100d] p-4 ${
+      activeScene === 'fog-basin' || activeScene === 'open-ocean' ? 'lg:max-h-[clamp(600px,100dvh-56px,900px)]' : ''
+    }`}>
       {/* NPR Character & Anti-Foot-Sliding Locomotion Controls */}
       {activeScene === 'npr-stage' && (
         <section className="space-y-3 rounded-xl border border-indigo-500/30 bg-[#17150f] p-3.5">

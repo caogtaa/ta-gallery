@@ -1,0 +1,48 @@
+id: fog/interactive-ground-fog
+title: 交互式贴地雾 · 扰动与尾流
+title_en: Interactive Ground Fog · Advection and Wakes
+category: fog
+order: 6
+tags: [fog, interactive, advection, ping-pong, raymarching, ground-fog]
+summary: 移动指针引导棱晶穿过浅雾，点按震散雾气。二维密度场记录风、障碍物与尾流，沿视线积分出雾层厚度。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: [depth_texture, render_to_texture]
+  precision: {advection: highp, raymarch: highp}
+mobile:
+  suitability: conditional
+  tier_guidance: 低档每条射线最多 8 步，移动端需按实际屏幕分辨率测试。
+  tbdr_notes: 密度模拟分辨率固定，场景颜色与深度的存储和读取仍随像素数增长。
+  early_z_impact: none
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 2
+  render_targets:
+    - {name: density_a, scale: 256x256, format: RG8, bytes_per_pixel: 2}
+    - {name: density_b, scale: 256x256, format: RG8, bytes_per_pixel: 2}
+    - {name: scene_color, scale: full, format: RGBA8, bytes_per_pixel: 4}
+    - {name: scene_depth, scale: full, format: D24, bytes_per_pixel: 4}
+  texture_taps_per_pixel: 场景颜色和深度各一次，另加最多 8 / 16 / 24 步，每步取一次密度和一次三维噪声。
+  alu_level: high
+  bandwidth_level: medium
+  memory_notes: 两张 256×256 的 RG8 密度图共 256 KiB，三维噪声 128 KiB，另有全尺寸颜色和深度。
+static_analysis:
+  malioc: null
+tradeoffs:
+  gains: 无需三维速度网格，可保留角色尾迹、障碍物空洞和扩散波。
+  sacrifices: 垂直密度采用统一剖面，无法模拟烟柱翻升和上下两层反向流动。
+  best_for: 浅层晨雾、角色走动、技能冲击与局部风场
+  avoid_when: 需要三维流体、体积自阴影或多次散射
+  fallback_to: fog/analytical-height-fog
+  upgrade_to: fog/froxel-volumetric-fog
+porting_hazards: [reversed_z_depth_reconstruction, raymarch_jitter_banding, linear_vs_srgb_fog_blend, urp_render_graph_depth_copy]
+demo:
+  mode: webgl2
+  scene: fog-valley
+  entry: ./demo.ts
+  external_repos:
+    - engine: Unity URP
+      title: Interactive Ground Fog for Unity URP · Adam Myhre
+      url: https://gist.github.com/adammyhre/192275218a61156680e1186752418a1f
+      notes: 原作的 Compute Shader 密度模拟、障碍物与雾盒步进实现。

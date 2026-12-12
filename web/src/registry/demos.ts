@@ -20,6 +20,10 @@ const DEMO_LOADERS: Record<string, () => Promise<TechniqueFactory>> = {
   },
 
   // Fog
+  'fog/interactive-ground-fog': async () => {
+    const mod = await import('@categories/fog/interactive-ground-fog/demo');
+    return mod.createInteractiveGroundFogRuntime;
+  },
   'fog/distance-exp-fog': async () => {
     const mod = await import('@categories/fog/distance-exp-fog/demo');
     return mod.createDistanceExpFogRuntime;
@@ -200,6 +204,11 @@ const DEMO_LOADERS: Record<string, () => Promise<TechniqueFactory>> = {
   'water/gerstner-planar-ocean': async () => {
     const mod = await import('@categories/water/gerstner-planar-ocean/demo');
     return mod.createGerstnerPlanarOceanRuntime;
+  },
+  'water/cascaded-fft-ocean': async () => {
+    const mod = await import('@categories/water/cascaded-fft-ocean/demo');
+    const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
+    return () => mod.createOceanRuntime(adapter);
   },
   'water/projected-grid-ocean': async () => {
     const mod = await import('@categories/water/projected-grid-ocean/demo');

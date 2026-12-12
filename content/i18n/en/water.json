@@ -4,6 +4,17 @@
     "description": "From mobile zero-RT dual-normal, Valve flow-map, and tiled directional flow water, iconic Wind Waker cel-shaded toon ocean, through depth-buffer Beer-Lambert absorption, refraction, and underwater caustics, Gerstner physical waves with oblique planar reflection, infinite projected-grid oceans with Bruneton slope-variance BRDF and wave-overlay hull clipping, seamless above/below waterline meniscus transitions with Snell's Window, to GPU real-time 2D shallow-water PDE ripples, Eulerian Navier-Stokes vortices, and flagship compute FFT oceans with SPH particle fluids."
   },
   "techniques": {
+    "water/cascaded-fft-ocean": {
+      "summary": "Inspect three directional JONSWAP bands, their inverse transforms, choppy displacement, slope, breaking foam and the boat's local wake. Click the water to launch a wave.",
+      "mobileTier": "Requires WebGPU. The low tier reduces projected grid density. GPU timings require timestamp queries.",
+      "tbdrNotes": "The FFT stays in workgroup memory within each axis. The intermediate buffer and reflection pass still cost bandwidth.",
+      "textureTaps": "Two filtered fields per band, a local wave field and a planar reflection in the surface shader.",
+      "memoryNotes": "Three 256² bands, a shared row buffer, periodic displacement and slope arrays, foam history and two local wave states.",
+      "gains": "Irregular large swells and fine chop with GPU diagnostics.",
+      "sacrifices": "Periodic domains and a local height field cannot represent plunging breakers.",
+      "bestFor": "Ocean lighting, spectral wave diagnostics and wakes.",
+      "avoidWhen": "Low bandwidth devices or fully three-dimensional fluids."
+    },
     "water/mobile-fresnel-water": {
       "summary": "An extremely light single-pass forward water with zero offscreen render targets and no CopyColor/CopyDepth screen grabs: compares dual counter-scrolling normals, Valve dual-phase flow-map advection, and Frans van Hoesel's Tiled Directional Flow (no pulsing or stretching), paired with Schlick Fresnel, procedural sky reflection, and GGX sun glints.",
       "mobileTier": "The preferred baseline for low- and mid-end Android GLES 2.0-3.0 mobile, MOBA rivers, and the low-quality tier of open worlds: zero extra passes, zero CopyColor/CopyDepth bandwidth, and one water draw call delivers smooth dynamic ripples, Fresnel sky reflection, and glinting highlights.",

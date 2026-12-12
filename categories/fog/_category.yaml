@@ -1,7 +1,7 @@
 id: fog
 title: 雾效渲染
 title_en: Fog & Atmospheric Scattering
-description: 覆盖从极低端 GLES 2.0 距离雾、大世界主力解析高度雾、屏幕空间阴影步进体积雾（Raymarching）到现代 3D Froxel 体积雾与次世代异质多散射体积雾的完整选型梯队。
+description: 从距离雾和解析高度雾，到光线步进、Froxel 与异质多散射体积雾。交互式贴地雾还可以演示角色穿行时的尾流、风向与雾气回填。
 default_scene: fog-valley
 comparison_axes:
   - key: altitude_stratification
@@ -17,6 +17,9 @@ comparison_axes:
     label: 噪点、条带与体素漏光
     description: 低采样下的步进条带/噪点 vs 低体素网格分辨率下的薄墙漏光瑕疵
 decision_guide:
+  - scenario: 角色穿过浅雾、技能震散雾气或石柱后留下尾流
+    recommended_id: fog/interactive-ground-fog
+    reason: 在水平面保存可随风移动和回填的密度场，再沿视线积分出体积感，适合局部浅雾。
   - scenario: 极低端机 / 休闲小游戏 / 仅需隐藏远裁切面
     recommended_id: fog/distance-exp-fog
     reason: 前向着色器内零 Pass 零采样完成，ALU 成本近乎为零，完美兼容 GLES 2.0

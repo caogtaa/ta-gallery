@@ -19,6 +19,9 @@ comparison_axes:
     description: Mali-G78 寄存器占用、RGBA16F 浮点格式要求、CFL 数值稳定性红线、Early-Z 裁剪代价与 Reversed-Z 深度重建陷阱
 
 decision_guide:
+  - scenario: 需要在浏览器中检查海浪频谱、各尺度位移、折浪白沫与局部尾流
+    recommended_id: water/cascaded-fft-ocean
+    reason: WebGPU 并行计算三级联方向谱，用投影网格显示海浪，可逐级查看频域和空间域数据。
   - scenario: 中低端手游 / 极低带宽湖泊河流 / 远景海面
     recommended_id: water/mobile-fresnel-water
     reason: 零离屏 RT、零 CopyColor/CopyDepth，支持双层法线、Valve 双相位流向图与无脉动 Tiled Directional Flow，可在 GLES 2.0/3.0 稳定跑满帧
