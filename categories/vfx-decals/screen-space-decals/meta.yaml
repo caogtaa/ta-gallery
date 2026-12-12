@@ -1,0 +1,106 @@
+id: vfx-decals/screen-space-decals
+title: 屏幕空间延迟贴花 (Screen-Space Projected Decals)
+title_en: Back-Face Depth-Reconstructed Screen-Space Decals & Angle-Stretch Fade
+category: vfx-decals
+order: 6
+tags:
+  [
+    vfx,
+    decals,
+    screen-space-decals,
+    depth-reconstruct,
+    unity-decal-projector,
+    dFdx-normal,
+    gles3
+  ]
+summary: 与场景几何网格彻底解耦的工业级延迟投影贴花（Unity URP Decal Projector / UE5 Deferred Decal
+  同源算法）：渲染 1 个背面剔除反转的单位包围盒代理（相机钻入盒内永不消失），从硬件深度图反推世界坐标并变换至贴花局部空间裁切，同时利用
+  `dFdx/dFdy` 重建表面法线自动消除台阶竖壁与石柱侧面的拉丝条纹。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - depth_texture
+    - derivative_fwidth
+    - standard_alpha_blend
+  precision:
+    world_pos_reconstruct: highp
+    decal_shading: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "开放世界/FPS/ARPG 弹孔、血迹、爆炸焦痕与 Boss 技能预警圈的标准解法（《原神》《绝区零》、Unity URP
+    Decal Renderer Feature 标配）：零 CPU 网格切分、完美贴合任意阶梯/斜坡/柱脚；移动端仅需全屏/高分
+    DepthTexture（无需 CopyColor），建议严格收缩包围盒高度 `scale.y` 减少无用像素覆盖"
+  tbdr_notes: "无需 CopyColor，仅复用已有的 DepthTexture；但注意大量超大贴花盒重叠会产生屏幕空间 Overdraw，且在无
+    G-Buffer 的移动端 Forward 管线中只能叠加颜色/发光而无法直接改写已被打光的场景粗糙度与法线（若需法线/PBR 贴花需升级至 URP
+    DBuffer Pass）"
+  early_z_impact: none
+  overdraw_risk: medium
+
+cost_profile:
+  extra_passes: 1
+  render_targets:
+    - name: opaque_depth_prepass
+      scale: full_res
+      format: D24
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: "2 (1×硬件深度反推世界坐标 + 1×贴花图集采样)"
+  alu_level: low
+  bandwidth_level: medium
+  memory_notes: "仅需 1 张 256² 压缩贴花图集（~30 KB）+ 每贴花 12 三角形单位盒；直接复用场景主深度图时零额外显存。"
+
+tradeoffs:
+  gains: "彻底免除离线/运行时 CPU 裁剪贴合地形网格的痛苦；自动严丝合缝贴合 3 级阶梯、斜坡与石柱底座；`BackSide + ZTest
+    Always` 确保相机自由穿入贴花盒内部永不裁黑；`dFdx/dFdy` 法线夹角剔除根治竖壁拉丝条纹"
+  sacrifices: "无法用普通 Forward 屏幕贴花直接影响主角身上不被污染（必须配合 URP Rendering Layers / Stencil
+    Mask 排除角色！）；`dFdx/dFdy` 导数法线在物体剪影边缘（深度跳变 2×2 Quad）会出现 1 像素法线毛刺；纯 Forward
+    深度贴花不能直接改写场景金属度/法线（需 DBuffer）"
+  best_for: "Boss 技能 AoE 地面预警圈、魔法阵、爆炸焦痕、弹孔、脚印、裂缝与路面涂鸦"
+  avoid_when: "完全平坦且无任何障碍物的静态平面（直接贴一张离地 `0.01m` + `PolygonOffset` 的 2 三角形 Quad 更省深度采样）"
+  fallback_to: vfx-decals/soft-particles
+  upgrade_to: vfx-decals/gpu-compute-particles
+
+porting_hazards:
+  - vfx_decal_backface_inside_box_clip
+  - vfx_decal_angle_stretch_dfdx_artifact
+  - vfx_decal_rendering_layer_character_bleed
+  - water_reversed_z_depth_linearization
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: vfx-arena
+  entry: ./demo.ts
+  external_repos:
+    - engine: Unity / URP
+      title: Unity URP Decal Renderer Feature (Screen-Space & DBuffer)
+      url: https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@17.0/manual/renderer-feature-decal.html
+      notes: Unity URP 官方屏幕空间贴花与 DBuffer PBR 贴花管线文档（含 Rendering Layers 排除角色配置）
+    - engine: Cross-Engine / Article
+      title: Colin Barré-Brisebois — Screen-Space Decals in Warhammer 40,000 Space
+        Marine
+      url: https://www.slideshare.net/blindrenderer/screen-space-decals-in-warhammer-40000-space-marine
+      notes: 屏幕空间深度反推投影贴花的经典 GDC 工业实践分享
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/screen-space-decal.frag.glsl
+    work_registers: 26
+    uniform_registers: 122
+    stack_spilling: false
+    has_late_zs_update: true
+    shortest_path_cycles:
+      arithmetic: 0.17
+      load_store: 1
+      texture: 0.25
+      varying: 0
+      bound: load_store
+    longest_path_cycles:
+      arithmetic: 1.99
+      load_store: 1
+      texture: 0.5
+      varying: 0
+      bound: arith_fma

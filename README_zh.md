@@ -2,7 +2,7 @@
 
 # TA Gallery
 
-**同一个测试场，同一束光，同一台相机 — 69 项实时渲染技巧，并排对比。**
+**同一个测试场，同一束光，同一台相机 — 76 项实时渲染技巧，并排对比。**
 
 <p align="center">
   <a href="./README.md">English</a> | <b>简体中文</b>
@@ -14,9 +14,9 @@
   <a href="https://caogtaa.github.io/ta-gallery/?lang=en">English view</a>
 </p>
 
-![techniques](https://img.shields.io/badge/techniques-69-B4462F?style=flat-square)
-![fields](https://img.shields.io/badge/fields-10-1C1814?style=flat-square)
-![live demos](https://img.shields.io/badge/live%20demos-59-5B6B4A?style=flat-square)
+![techniques](https://img.shields.io/badge/techniques-76-B4462F?style=flat-square)
+![fields](https://img.shields.io/badge/fields-11-1C1814?style=flat-square)
+![live demos](https://img.shields.io/badge/live%20demos-65-5B6B4A?style=flat-square)
 ![three.js](https://img.shields.io/badge/three.js-r176-1C1814?style=flat-square)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square)
 [![License: MIT](https://img.shields.io/badge/License-MIT-5B6B4A?style=flat-square)](./LICENSE)
@@ -61,7 +61,8 @@
 | 非真实感渲染（NPR） | 9 | 色阶 Ramp、反向外扩 vs. 屏幕空间描边、排线、表面稳定分形抖动、Kuwahara、MatCap |
 | 后处理与 HDR 管线 | 10 | Tonemap / LUT / 色彩调节、双重 Kawase 辉光、SSAO / GTAO、10 种图像模糊与景深、故障艺术、像素化、边缘检测、暗角、FXAA / SMAA、TAA 与超分 |
 | 寻路与集群避障 | 6 | Grid A\* + JPS → NavMesh Funnel → 流场 → ORCA / RVO2 → 上下文转向 |
-| **合计** | **69** | **59 项可在浏览器实时运行，10 项为 `external-only` 引擎特性** |
+| 实时特效与屏幕交互 | 7 | 硬件深度软粒子与 Overdraw → 纯 Flipbook 序列帧 → 运动向量插帧 → Triplanar/Voronoi 溶解与燃烧边 → 热浪折射与冲击波色散 → 深度反推屏幕空间延迟贴花 → GPU Compute 百万粒子 |
+| **合计** | **76** | **65 项可在浏览器实时运行，11 项为 `external-only` 引擎特性** |
 
 <p align="center">
   <img src="web/public/shots/tech/water-underwater-transition-800.jpg" width="32%" alt="水上水下弯月面过渡" />
@@ -123,13 +124,13 @@ agent/                  SKILL.md 协议 + 自动生成的 index.json 路由索�
 content/i18n/en/        站点英文文案源，按技术面拆分
 porting-guides/         跨引擎底层约定与 Unity URP 移植手册
 shared/                 程序化测试场、Scissor 对比引擎与资产
-categories/             69 项技巧：meta.yaml / spec.md / core/ / demo.ts
+categories/             76 项技巧：meta.yaml / spec.md / core/ / demo.ts
 web/                    Vite + React + Tailwind 交互画廊（三种视图）
 ```
 
 ## 内容语言
 
-站点已完整双语化：英文覆盖全部 UI、10 个技术面说明，以及每项技巧的摘要、取舍、移动端 / TBDR 说明、纹理与内存成本，并包含对比表与实验室标签。69 篇 `spec.md`、`agent/SKILL.md` 和 `porting-guides/` 保持中文唯一来源；英文实验室会在规格面板标注“原文为中文”。首次访问跟随浏览器语言，选择会记录在 `localStorage` 中。
+站点已完整双语化：英文覆盖全部 UI、11 个技术面说明，以及每项技巧的摘要、取舍、移动端 / TBDR 说明、纹理与内存成本，并包含对比表与实验室标签。76 篇 `spec.md`、`agent/SKILL.md` 和 `porting-guides/` 保持中文唯一来源；英文实验室会在规格面板标注“原文为中文”。首次访问跟随浏览器语言，选择会记录在 `localStorage` 中。
 
 ---
 
@@ -137,6 +138,7 @@ web/                    Vite + React + Tailwind 交互画廊（三种视图）
 
 - **字体** — 思源宋体子集遵循 SIL Open Font License，详见 [`web/src/assets/fonts/OFL.txt`](web/src/assets/fonts/OFL.txt)。
 - **角色模型** — Mixamo 资产，署名信息见 [`shared/assets/characters/ATTRIBUTION.md`](shared/assets/characters/ATTRIBUTION.md)。
+- **爆炸序列帧** — `Explosion Main.png` 和 `Explosion MV.png` 来自 Rowlan 在 Unity Discussions 的 [Using Embergen in Unity](https://discussions.unity.com/t/using-embergen-in-unity/862111) 中分享的 `Explosion 01.unitypackage`。网页使用转码后的 WebP。自定义特效可从 EmberGen 导出配套的 Flipbook 和 Motion Vector 纹理。
 - **渲染引擎** — 基于 [Three.js](https://threejs.org)、React、Vite 与 Tailwind CSS 构建。
 
-本项目代码与文档基于 **[MIT License](./LICENSE)** 开源，完整条款见根目录 [`LICENSE`](./LICENSE) 文件；上述第三方字体与角色资产仍遵循其各自的原始许可协议。
+本项目代码与文档基于 **[MIT License](./LICENSE)** 开源，完整条款见根目录 [`LICENSE`](./LICENSE) 文件。第三方字体、角色模型和爆炸纹理的使用条件请参照各自来源。

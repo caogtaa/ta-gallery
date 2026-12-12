@@ -24,8 +24,9 @@ const ENGLISH_TECHNIQUE_FIELDS: Array<keyof EnglishTechniqueText> = [
   'avoidWhen',
 ];
 
-const MAX_TECHNIQUE_BINARY_BYTES = 512 * 1024; // 512 KB per technique
-const MAX_SHARED_ASSETS_BYTES = 10 * 1024 * 1024; // 10 MB shared assets
+const MIB = 1024 * 1024;
+const MAX_TECHNIQUE_BINARY_BYTES = 2 * MIB;
+const MAX_SHARED_ASSETS_BYTES = 16 * MIB;
 const TEXT_EXTENSIONS = new Set(['.yaml', '.yml', '.md', '.glsl', '.wgsl', '.hlsl', '.txt', '.ts', '.tsx', '.cs', '.json']);
 
 function getDirBinarySize(dir: string): number {
@@ -155,7 +156,7 @@ function main() {
       const binBytes = getDirBinarySize(techDir);
       if (binBytes > MAX_TECHNIQUE_BINARY_BYTES) {
         errors.push(
-          `[${expectedId}] Binary assets size (${(binBytes / 1024).toFixed(1)} KB) exceeds 512 KB cap.`
+          `[${expectedId}] Binary assets size (${binBytes} bytes) exceeds ${MAX_TECHNIQUE_BINARY_BYTES / MIB} MiB cap.`
         );
       }
 
@@ -249,7 +250,7 @@ function main() {
   const sharedBytes = getDirBinarySize(SHARED_ASSETS_DIR);
   if (sharedBytes > MAX_SHARED_ASSETS_BYTES) {
     errors.push(
-      `shared/assets binary size (${(sharedBytes / (1024 * 1024)).toFixed(2)} MB) exceeds 10 MB cap.`
+      `shared/assets binary size (${sharedBytes} bytes) exceeds ${MAX_SHARED_ASSETS_BYTES / MIB} MiB cap.`
     );
   }
 
@@ -262,7 +263,7 @@ function main() {
   }
 
   console.log(
-    `[validate] OK — ${allCategories.size} category(ies), ${allTechniques.size} technique(s), binary assets ${(sharedBytes / 1024).toFixed(1)} KB.`
+    `[validate] OK — ${allCategories.size} category(ies), ${allTechniques.size} technique(s), shared assets ${(sharedBytes / MIB).toFixed(2)} / ${MAX_SHARED_ASSETS_BYTES / MIB} MiB.`
   );
 }
 

@@ -1,12 +1,17 @@
 /** UI copy dictionary. Chinese is the source of truth; English must mirror every key. */
 
+import catalog from '../generated/catalog.json';
+
+const techniqueCount = catalog.techniques.length;
+const fieldCount = catalog.categories.length;
+
 export const zh = {
   // Shell
   'nav.home': '浏览图鉴',
   'nav.table': '对比表',
   'nav.lab': '实验室',
   'brand.sub': '技术美术图鉴',
-  'brand.stats': '61 techniques / 10 fields',
+  'brand.stats': `${techniqueCount} techniques / ${fieldCount} fields`,
   'header.noteHome': '同一测试场 · 同一束光 · 同一个相机',
   'header.noteLab': '暗房模式 / 实时 WebGL',
   'lang.switchToEn': 'EN',
@@ -31,7 +36,7 @@ export const zh = {
   'hero.title1': '同一个场景，',
   'hero.title2': '把渲染技巧',
   'hero.title3': '摆在一起看。',
-  'hero.lede1': '10 个技术面，61 个方案。它们共用同一套测试场、同一束光、同一个相机。',
+  'hero.lede1': `${fieldCount} 个技术面，${techniqueCount} 个方案。它们共用同一套测试场、同一束光、同一个相机。`,
   'hero.lede2': '贵在哪里、省在哪里，不用读参数表，拖一下卷帘就知道了。',
   'hero.ctaBrowse': '从技术面开始逛',
   'hero.ctaShadow': '先看阴影的两代做法',
@@ -98,7 +103,7 @@ export const zh = {
   'card.addCompareAria': '加入对比 {title}',
 
   // Comparison table
-  'table.kicker': 'Data sheet / 61 rows',
+  'table.kicker': `Data sheet / ${techniqueCount} rows`,
   'table.title': '全部技巧，一张表。',
   'table.lede': '适合已经知道自己要找什么的时候。点行进入实验室，点左侧方框加入对比；表里的数字都来自项目内的静态分析与实测脚本。',
   'table.back': '回到图鉴视图',
@@ -252,7 +257,7 @@ export const zh = {
 
   // Document metadata
   'doc.title': 'TA Gallery — 技术美术渲染技巧图鉴',
-  'doc.description': 'TA Gallery：10 个技术面、61 个实时渲染技巧。同一个测试场、同一束光、同一个相机，拖一下卷帘就能看出差别。',
+  'doc.description': `TA Gallery：${fieldCount} 个技术面、${techniqueCount} 个实时渲染技巧。同一个测试场、同一束光、同一个相机，拖一下卷帘就能看出差别。`,
 } as const;
 
 export type UIKey = keyof typeof zh;
@@ -262,7 +267,7 @@ export const en: Record<UIKey, string> = {
   'nav.table': 'Compare',
   'nav.lab': 'Lab',
   'brand.sub': 'Technical Art Gallery',
-  'brand.stats': '61 techniques / 10 fields',
+  'brand.stats': `${techniqueCount} techniques / ${fieldCount} fields`,
   'header.noteHome': 'One testbed · one light · one camera',
   'header.noteLab': 'Darkroom / live WebGL',
   'lang.switchToEn': 'EN',
@@ -285,7 +290,7 @@ export const en: Record<UIKey, string> = {
   'hero.title1': 'One scene,',
   'hero.title2': 'every rendering',
   'hero.title3': 'technique, side by side.',
-  'hero.lede1': '10 fields, 61 techniques — all sharing the same testbed, the same light, the same camera.',
+  'hero.lede1': `${fieldCount} fields, ${techniqueCount} techniques — all sharing the same testbed, the same light, the same camera.`,
   'hero.lede2': "Where the cost goes and where it's saved. No spec sheets needed: just drag the wipe.",
   'hero.ctaBrowse': 'Start with a field',
   'hero.ctaShadow': 'See two generations of shadows',
@@ -347,7 +352,7 @@ export const en: Record<UIKey, string> = {
   'card.removeCompare': 'Remove {title} from comparison',
   'card.addCompareAria': 'Add {title} to comparison',
 
-  'table.kicker': 'Data sheet / 61 rows',
+  'table.kicker': `Data sheet / ${techniqueCount} rows`,
   'table.title': 'Every technique, one table.',
   'table.lede': 'For when you already know what you are looking for. Click a row to open it in the lab, or tick the left box to add it to the comparison. Every number comes from in-repo static analysis and benchmark scripts.',
   'table.back': 'Back to the gallery',
@@ -493,7 +498,7 @@ export const en: Record<UIKey, string> = {
   'spec.copyPrompt': 'Copy Agent prompt',
 
   'doc.title': 'TA Gallery — Technical Art Rendering Atlas',
-  'doc.description': 'TA Gallery: 10 technique fields and 61 real-time rendering techniques. One testbed, one light, one camera — drag the wipe and see the difference.',
+  'doc.description': `TA Gallery: ${fieldCount} technique fields and ${techniqueCount} real-time rendering techniques. One testbed, one light, one camera — drag the wipe and see the difference.`,
 };
 
 export const dictionaries: Record<'zh' | 'en', Record<UIKey, string>> = { zh, en };

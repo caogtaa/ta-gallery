@@ -262,7 +262,9 @@ export const LabViewport: React.FC<LabViewportProps> = ({
                     ? 'gi-gallery'
                     : leftTech.demo.scene === 'sky-vista'
                       ? 'sky-vista'
-                      : 'shadow-gym'
+                      : leftTech.demo.scene === 'vfx-arena'
+                        ? 'vfx-arena'
+                        : 'shadow-gym'
   ) as SceneCameraPreset;
   const lastSceneRef = React.useRef<SceneCameraPreset | null>(null);
 
@@ -341,14 +343,17 @@ export const LabViewport: React.FC<LabViewportProps> = ({
     };
   }, [leftId, rightId, isComparing]);
 
-  const handleLeftParam = (key: string, value: number | boolean | string) => {
-    leftRuntimeRef.current?.setParam(key, value);
-    setLeftParams((prev) => ({ ...prev, [key]: value }));
-  };
-
-  const handleRightParam = (key: string, value: number | boolean | string) => {
-    rightRuntimeRef.current?.setParam(key, value);
-    setRightParams((prev) => ({ ...prev, [key]: value }));
+  const changeParam = (side: 'left' | 'right', key: string, value: number | boolean | string) => {
+    const group = leftControls.find(control => control.key === key)?.syncGroup;
+    const linked = isComparing && group && rightControls.some(control => control.key === key && control.syncGroup === group);
+    if (side === 'left' || linked) {
+      leftRuntimeRef.current?.setParam(key, value);
+      setLeftParams(prev => ({ ...prev, [key]: value }));
+    }
+    if (side === 'right' || linked) {
+      rightRuntimeRef.current?.setParam(key, value);
+      setRightParams(prev => ({ ...prev, [key]: value }));
+    }
   };
 
   // Drag handler for Split Curtain divider
@@ -570,12 +575,12 @@ export const LabViewport: React.FC<LabViewportProps> = ({
           leftTitle={techText(leftTech).title}
           leftControls={leftControls}
           leftParams={leftParams}
-          onLeftParamChange={handleLeftParam}
+          onLeftParamChange={(key, value) => changeParam('left', key, value)}
           showRight={isComparing}
           rightTitle={techText(rightTech).title}
           rightControls={rightControls}
           rightParams={rightParams}
-          onRightParamChange={handleRightParam}
+          onRightParamChange={(key, value) => changeParam('right', key, value)}
         />
       </div>
 

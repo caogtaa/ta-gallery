@@ -1,0 +1,42 @@
+id: vfx-decals
+title: 实时特效与屏幕交互
+title_en: VFX, Particles & Decals
+description: "聚焦战斗演出的核心渲染模块：硬件深度软粒子与 Overdraw 填充率分析、爆炸序列帧逐帧播放与运动向量插帧、零 RT 噪声溶解与双层焦黑/HDR 燃烧边、带前景深度防漏色校验的屏幕空间热浪/冲击波折射、背面剔除反转与法线夹角防拉丝的屏幕空间延迟贴花，以及面向 Unity VFX Graph / UE5 Niagara 的 Compute 百万级 GPU 粒子架构。"
+default_scene: vfx-arena
+
+comparison_axes:
+  - key: rt_bandwidth_and_overdraw
+    label: 离屏带宽与透明 Overdraw
+    description: 零 RT 前向特效（序列帧 / 溶解）vs 仅读硬件深度（软粒子 / 延迟贴花）vs CopyColor 抓屏折射（热浪冲击波）的移动端 TBDR 带宽与透明层叠填充率对比
+  - key: scene_integration
+    label: 场景空间交互融合度
+    description: 粒子与台阶/石柱硬切穿帮修复（软粒子）、任意凹凸表面零切分严丝合缝贴合（延迟贴花）、前景遮挡防鬼影折射（深度校验）与 GPU 深度碰撞弹跳
+  - key: motion_and_memory
+    label: 动画流畅度与贴图显存效率
+    description: 以同一组 64 帧爆炸为例，对比单次颜色采样和四次采样的运动向量插帧，观察慢放时的轮廓与额外纹理开销
+  - key: mobile_pipeline_hazards
+    label: 移动端管线红线与硬件特性
+    description: 片元 discard 触发 Late-ZS 隔离策略、Multi-GrabPass 爆炸合并、Reversed-Z 深度差反转与 GPU Compute 粒子 Additive 免排序取舍
+
+decision_guide:
+  - scenario: 贴地烟雾 / 爆炸尘浪 / 魔法雾气穿插地表与石柱硬切穿帮
+    recommended_id: vfx-decals/soft-particles
+    reason: 复用现有硬件 DepthTexture 与 NVIDIA S-Curve 平滑淡出即可彻底消除几何硬切线，同时需严控叠层 Overdraw
+  - scenario: 远景爆炸或有意保留逐帧节奏
+    recommended_id: vfx-decals/flipbook
+    reason: 只加载颜色图集，每片元读取一次当前帧
+  - scenario: 慢动作爆炸或烟雾近景
+    recommended_id: vfx-decals/flipbook-motion-vector
+    reason: 使用配套 RG 运动向量对相邻帧做位移补偿，减轻低帧率播放的跳动
+  - scenario: 怪物死亡消散 / 英雄召唤传送 / 建筑灼烧与护盾崩解
+    recommended_id: vfx-decals/dissolve-burn-edge
+    reason: 零离屏 RT，单 Pass 提供 3D Triplanar/Voronoi/方向擦除与焦黑炭化+HDR 发光双层燃烧前沿（记得仅在溶解时切材质隔离 Late-ZS）
+  - scenario: Boss 震地冲击波 / 熔岩上升热浪 / 空间扭曲与隐身迷彩
+    recommended_id: vfx-decals/heat-refraction-distortion
+    reason: 复用 2x Bilinear Opaque Texture 实现带 RGB 色散的屏幕空间折射，前景深度防漏色校验根治前景石柱/角色拖影鬼影
+  - scenario: Boss AoE 地面预警圈 / 爆炸焦痕 / 弹孔血迹贴合阶梯与斜坡
+    recommended_id: vfx-decals/screen-space-decals
+    reason: 零 CPU 网格切分、BackSide 包围盒确保相机钻入永不裁黑，dFdx/dFdy 导数法线自动消除台阶竖壁拉丝条纹
+  - scenario: 十万至百万级火星弹跳 / 暴风雪 / 电影级 Curl Noise 能量漩涡
+    recommended_id: vfx-decals/gpu-compute-particles
+    reason: Compute Shader 原子自由链表 + DrawProceduralIndirect 彻底解放 CPU，屏幕深度碰撞实现万级火星真实弹跳（面向 VFX Graph / Niagara）

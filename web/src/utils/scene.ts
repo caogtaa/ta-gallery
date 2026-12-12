@@ -11,6 +11,7 @@ const SCENE_PRESETS: Record<string, SceneCameraPreset> = {
   'water-cove': 'water-cove',
   'gi-gallery': 'gi-gallery',
   'sky-vista': 'sky-vista',
+  'vfx-arena': 'vfx-arena',
 };
 
 export function scenePresetFor(scene: string): SceneCameraPreset {

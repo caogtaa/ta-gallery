@@ -1,0 +1,61 @@
+id: vfx-decals/flipbook-motion-vector
+title: Flipbook + 运动向量插帧
+title_en: Flipbook + Motion Vector Interpolation
+category: vfx-decals
+order: 3
+tags: [vfx, flipbook, explosion, motion-vector, particles, zero-rt]
+summary: 用 Explosion MV 的 RG 向量反向查找相邻两帧的颜色，在两帧之间重建火球和烟雾的位置。将向量缩放调到零可观察普通线性混合。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: [texture_2d, premultiplied_alpha_blend]
+  precision:
+    atlas_uv: highp
+
+mobile:
+  suitability: conditional
+  tier_guidance: 优先用于近景或慢放。远景和贴图带宽受限的平台可退回纯 Flipbook。
+  tbdr_notes: 无需离屏渲染，向量采样结果决定后续颜色采样地址，需关注纹理延迟和透明叠绘。
+  early_z_impact: none
+  overdraw_risk: medium
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "4（两次向量、两次颜色）"
+  alu_level: medium
+  bandwidth_level: medium
+  memory_notes: "2048² 主图与同尺寸 MV 图按 RGBA8 上传共 32 MiB，对比时复用主图。"
+
+tradeoffs:
+  gains: 在相同播放时长和源帧数下，连续移动烟雾轮廓，减轻慢放时的跳动。
+  sacrifices: 增加一张纹理和三次采样。火花突现或快速膨胀时仍可能出现重影和拉伸。
+  best_for: 近景爆炸、流动烟雾、慢动作回放
+  avoid_when: 没有配套运动向量，或相邻帧内容缺乏对应关系
+  fallback_to: vfx-decals/flipbook
+  upgrade_to: null
+
+porting_hazards:
+  - flipbook_cell_bleed
+  - flipbook_premultiplied_alpha
+  - vfx_motion_vector_green_channel_y_flip
+  - vfx_motion_vector_linear_srgb_disable
+
+demo:
+  mode: webgl2
+  scene: vfx-arena
+  entry: ./demo.ts
+  external_repos: []
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/flipbook-mv.frag.glsl
+    work_registers: 29
+    uniform_registers: 24
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles: { arithmetic: 0.28, load_store: 0, texture: 0.5, varying: 0.25, bound: texture }
+    longest_path_cycles: { arithmetic: 0.84, load_store: 0, texture: 1, varying: 0.25, bound: texture }

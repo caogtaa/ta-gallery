@@ -1,0 +1,132 @@
+{
+  "category": {
+    "title": "VFX, Particles & Decals",
+    "description": "Core real-time combat and cinematic VFX building blocks: hardware-depth soft particles with overdraw fill-rate heatmaps, stepped and motion-interpolated explosion flipbooks, noise dissolve with charred ash and HDR burn rims, screen-space heat haze and chromatic shockwave refraction with foreground depth guards, back-face depth-reconstructed projected decals with angle-stretch fading, and a compute-driven million-particle GPU simulation reference for Unity VFX Graph and UE5 Niagara."
+  },
+  "techniques": {
+    "vfx-decals/soft-particles": {
+      "summary": "Samples the opaque scene's hardware depth buffer to smoothly fade particle alpha near floors, stairs, and stone pillars — comparing a 0-RT hard-clip baseline, linear fade, and NVIDIA GPU Gems 3 S-Curve fade alongside a live transparent overdraw heatmap.",
+      "mobileTier": "Standard VFX baseline for mid- and high-end mobile: if the pipeline already builds a DepthTexture for water, shadows, or SSAO, soft particles add near-zero RT overhead; the real mobile killer is huge overlapping translucent smoke quads causing fill-rate overdraw, so shrink particle radii, cap layer count, or trim empty alpha corners with cutout meshes on low tiers.",
+      "tbdrNotes": "Reads full- or half-resolution DepthTexture only (no CopyColor needed). Flip on the lab's Overdraw Heatmap to expose how 54 overlapping smoke cards stack heavy fragment redraws at the center. On mobile TBDR, downsample depth or composite large smoke onto a half-resolution offscreen buffer to slash fill-rate by 75%.",
+      "textureTaps": "3 (2 smoke noise taps + 1 hardware depth lookup; 2 taps in 0-RT hard-clip mode).",
+      "memoryNotes": "Zero extra VRAM when the scene pipeline already enables DepthTexture; fragment overdraw fill-rate is the true bottleneck.",
+      "gains": "Completely eliminates harsh geometric clipping seams where smoke, magic mist, or dust waves intersect stairs, floors, and pillars. NVIDIA's S-Curve has zero derivative at both 0 and 1, avoiding the visible crease of linear fade with zero geometry changes.",
+      "sacrifices": "Depends on a readable hardware depth buffer (low-end GLES 2.0 must fall back to hard clip or vertex-distance fading). Heavy translucent overdraw quickly saturates fill-rate on high-DPI mobile screens.",
+      "bestFor": "Ground-hugging smoke, blast dust waves, magic fog, waterfall mist, and any large translucent particles intersecting level geometry.",
+      "avoidWhen": "Tiny sparks or distant ember dots that never visibly intersect scene geometry (depth sampling is wasted bandwidth).",
+      "externalRepos": [
+        {
+          "title": "NVIDIA Whitepaper — Soft Particles (Tristan Lorach)",
+          "engine": "Cross-Engine / Paper",
+          "url": "https://developer.download.nvidia.com/whitepapers/2007/SDK10/SoftParticles_hi.pdf",
+          "notes": "Foundational soft-particle whitepaper introducing the Contrast S-Curve depth fade function to remove linear fade boundary creases."
+        }
+      ]
+    },
+    "vfx-decals/flipbook": {
+      "summary": "Plays 64 explosion frames from an 8×8 atlas. Each frame stays on screen for 100 ms at the default 10 fps.",
+      "mobileTier": "A single texture lookup suits groups of small effects. Limit the screen area of transparent cards.",
+      "tbdrNotes": "No offscreen pass. Transparent parts of the card still contribute to overdraw.",
+      "textureTaps": "1 (current frame).",
+      "memoryNotes": "One 2048×2048 RGBA8 atlas uses 16 MiB without mipmaps. No motion texture is loaded.",
+      "gains": "Preserves the silhouette and timing of each source frame.",
+      "sacrifices": "Large changes between frames look abrupt in slow motion.",
+      "bestFor": "Distant explosions, sparks and deliberately stepped animation.",
+      "avoidWhen": "Close-up slow motion needs continuous movement.",
+      "externalRepos": []
+    },
+    "vfx-decals/flipbook-motion-vector": {
+      "summary": "Uses the matching Explosion MV atlas to warp two consecutive explosion frames toward the current time. Set MV scale to zero to compare with a cross-fade.",
+      "mobileTier": "Reserve for close-ups and slow motion. Use frame stepping for distant effects or tight texture budgets.",
+      "tbdrNotes": "No offscreen pass. The color samples depend on the motion lookups, so watch texture latency and overdraw.",
+      "textureTaps": "4 (two motion vectors and two warped colors).",
+      "memoryNotes": "Two 2048×2048 RGBA8 textures use 32 MiB without mipmaps. Both views share the color atlas.",
+      "gains": "Smooths the movement of smoke and flame contours without adding source frames.",
+      "sacrifices": "Adds a texture and three lookups. Rapid expansion and new sparks can still stretch or leave double images.",
+      "bestFor": "Close-up explosions, rolling smoke and slow-motion playback.",
+      "avoidWhen": "Motion data is missing or successive frames have little in common.",
+      "externalRepos": []
+    },
+    "vfx-decals/dissolve-burn-edge": {
+      "summary": "Zero-RT material dissolve for creature deaths, teleport summons, and burning structures: switches between seamless 3D Triplanar noise, Voronoi crystal shattering, world-space directional wipes, and 1-tap 2D UV noise, paired with a dual-layer charred ash darkening band, HDR emissive burn rim, and glowing back-face interior.",
+      "mobileTier": "One of the highest-frequency single-pass combat VFX shaders on mobile: zero extra render targets, and low-end tiers can drop to 1-tap 2D UV noise at minimal cost. Crucially, switch to the discard-enabled dissolve material/variant (_DISSOLVE_ON) ONLY during the active dissolve window — never leave discard enabled permanently on standard opaque characters!",
+      "tbdrNotes": "Fragment discard triggers Arm Mali has_late_zs_update, disabling hardware Early-ZS culling for that draw call. In production, keep standard opaque meshes on a zero-discard shader and swap to the dissolve variant only for the 1-2 second death or teleport transition.",
+      "textureTaps": "1-6 (1 tap for 2D UV noise; 3 taps for single-layer Triplanar or 6 for dual-layer Triplanar).",
+      "memoryNotes": "Shares a single 256-squared compressed noise map (~30 KB at ASTC 6x6) with zero runtime render-target VRAM.",
+      "gains": "Zero offscreen render targets. Dual-layer charred ash darkening plus HDR emissive rim reads far more physically than a flat glowing line. 3D Triplanar sampling eliminates UV seam tearing across complex meshes, while double-sided smoldering interiors sell hollow depth.",
+      "sacrifices": "Fragment discard disables hardware Early-Z (Late-ZS) on active dissolving meshes. Double-sided rendering requires flipping back-face normals and darkening the interior. The ShadowCaster pass must execute the exact same clip(delta), or vanished meshes still cast solid shadows!",
+      "bestFor": "Enemy death disintegration, hero teleport/summon scans, magic shield shattering, burning cloth/structures, and stealth cloak transitions.",
+      "avoidWhen": "Permanent standard character materials that are not actively dissolving (never bake an always-on clip() into your base opaque uber-shader).",
+      "externalRepos": []
+    },
+    "vfx-decals/heat-refraction-distortion": {
+      "summary": "Samples an opaque scene color + depth grab to apply distance-attenuated screen-space UV refraction and RGB chromatic aberration across rising furnace heat plumes and pulsing arcane shockwave rings, guarded by a foreground depth check that prevents front pillars or characters from bleeding into the distortion.",
+      "mobileTier": "Signature impact feel for action-RPG ultimates and lava arenas on mobile: the main cost is URP's Opaque Texture (CopyColor) TBDR resolve. Always set Opaque Downsampling to 2x Bilinear on mobile (cutting bandwidth by 75% while softening heat shimmer naturally) and share the same CopyColor target with refractive water.",
+      "tbdrNotes": "Requires one opaque color + depth grab. Never stack separate Built-in GrabPass {} blocks per shockwave (10 simultaneous explosions would trigger 10 full-screen resolves); share URP _CameraOpaqueTexture or accumulate all distortion sprites into a single half-res RG Distortion Vector Buffer and resolve once.",
+      "textureTaps": "10 (6 dual-layer noise gradient taps + 3 chromatic RGB scene samples + 1-3 foreground depth guard checks).",
+      "memoryNotes": "Reuses URP's 2x Bilinear Opaque Texture with zero extra VRAM when water already enables it (~4 MB at half-res 1080p).",
+      "gains": "Punchy spatial shockwave distortion and convincing thermal convection shimmer. RGB chromatic aberration lends a cinematic lens feel to heavy strikes, while the foreground depth guard completely eliminates dirty foreground pillar/character ghosting.",
+      "sacrifices": "Relies on full-screen CopyColor bandwidth (TBDR-sensitive). Naive direct opaque sampling cannot refract other translucent VFX layered behind it without upgrading to a 2-pass RG Distortion Buffer composite.",
+      "bestFor": "Boss ground-slam shockwaves, fire/lava heat haze, optical stealth cloaks, spatial portals, and sword-slash air tearing.",
+      "avoidWhen": "Ultra-low-end GLES 2.0 devices or strict low-power pipelines that forbid CopyColor resolves.",
+      "externalRepos": []
+    },
+    "vfx-decals/screen-space-decals": {
+      "summary": "Geometry-agnostic deferred projected decals (same algorithm as Unity URP Decal Projector and UE5 Deferred Decals): renders a BackSide unit proxy box (never clips out when the camera enters it), reconstructs world position from hardware depth into local decal space, and uses dFdx/dFdy screen-space normals to fade out grazing vertical wall streaks.",
+      "mobileTier": "Production standard for bullet holes, scorch craters, blood splatters, and Boss AoE ground telegraphs in open-world ARPGs and shooters (Unity URP Decal Renderer Feature): zero CPU mesh slicing and seamless conformance to stairs, slopes, and pillar corners. Only requires DepthTexture (no CopyColor); tighten bounding box scale.y to minimize wasted screen pixels.",
+      "tbdrNotes": "Skips CopyColor completely and reuses DepthTexture alone. Overlapping oversized decal boxes still add screen-space overdraw, and pure Forward depth decals can only blend color/emissive rather than rewriting lit scene normals or roughness (upgrade to URP DBuffer Pass when full PBR normal decals are required).",
+      "textureTaps": "2 (1 hardware depth lookup to reconstruct world position + 1 decal texture tap).",
+      "memoryNotes": "Only a single 256-squared compressed decal atlas (~30 KB) plus a 12-triangle proxy cube per decal; zero extra RT VRAM when sharing the main depth buffer.",
+      "gains": "Eliminates painful offline or runtime CPU terrain mesh slicing. Hugs 3-step stairs, sloped wedges, and pillar bases seamlessly. BackSide + ZTest Always keeps decals visible even when the camera moves inside the proxy volume, while dFdx/dFdy normal angle fading kills vertical side-wall streaking.",
+      "sacrifices": "Plain Forward screen-space decals also project onto characters standing inside the box unless excluded via URP Rendering Layers or a Stencil Mask. Derivative dFdx/dFdy normals produce 1-pixel fringe glitches across 2x2 depth silhouettes. Pure Forward decals cannot modify PBR roughness/normals without a DBuffer pass.",
+      "bestFor": "Boss AoE warning telegraphs, arcane floor seals, blast scorch craters, bullet holes, footprints, cracks, and environmental graffiti.",
+      "avoidWhen": "Completely flat, obstacle-free ground planes where a single 2-triangle quad offset by 0.01m with PolygonOffset avoids depth sampling altogether.",
+      "externalRepos": [
+        {
+          "title": "Unity URP Decal Renderer Feature (Screen-Space & DBuffer)",
+          "engine": "Unity / URP",
+          "url": "https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@17.0/manual/renderer-feature-decal.html",
+          "notes": "Official Unity URP documentation for Screen-Space and DBuffer PBR decals, including Rendering Layers character exclusion."
+        },
+        {
+          "title": "Colin Barre-Brisebois — Screen-Space Decals in Warhammer 40,000 Space Marine",
+          "engine": "Cross-Engine / Article",
+          "url": "https://www.slideshare.net/blindrenderer/screen-space-decals-in-warhammer-40000-space-marine",
+          "notes": "Classic GDC industry breakdown of depth-reconstructed screen-space projected decals."
+        }
+      ]
+    },
+    "vfx-decals/gpu-compute-particles": {
+      "summary": "Modern GPU-driven particle architecture behind Unity VFX Graph and UE5 Niagara: maintains GPU-side Dead/Alive free-list pools via Compute Shaders with zero-readback DrawProceduralIndirect rendering, divergence-free 3D Curl Noise turbulence, screen-space depth-buffer bounce collisions, and GPU sorting trade-offs.",
+      "mobileTier": "Flagship Vulkan/Metal mobile devices can already sustain 20k-100k GPU sparks, embers, or falling leaves with zero CPU animation or upload cost; million-particle sims and GPU-sorted alpha-blended smoke remain PC/console territory. On mobile, remember that fast compute does not fix overdraw — keep GPU particles small-radius (sparks, rain, embers).",
+      "tbdrNotes": "Keeps all physics integration and frustum culling inside GPU Compute passes, freeing the mobile CPU thread completely. However, large-radius translucent GPU particles will instantly collapse TBDR fill-rate; reserve GPU particles for high-density small sparks, snow, or additive energy streams.",
+      "textureTaps": "0-1 (1-3 depth collision lookups per particle during the Simulate compute pass).",
+      "memoryNotes": "48-64 bytes per particle (pos/vel/age/colorSize): 1M particles use ~48 MB of StructuredBuffer VRAM; 50k mobile particles use ~2.4 MB.",
+      "gains": "Bypasses CPU per-particle updates and per-frame vertex buffer memory uploads entirely. Scales to 100k-1M+ sparks, snowstorms, or energy streams. Divergence-free 3D Curl Noise produces cinematic swirling turbulence, and screen-space depth collision bounces thousands of sparks off walls and stairs.",
+      "sacrifices": "Requires Compute Shaders, Append/Consume atomic buffers, and DrawIndirect (unsupported in WebGL2). Screen-space depth collision only sees geometry currently visible in the camera frustum. Alpha-blended particles need costly GPU Bitonic or Radix Sorting for correct back-to-front order (hence production leans heavily on sort-free Additive glowing sparks).",
+      "bestFor": "Boss-fight spark showers with wall bounces, blizzards and rainstorms, arcane Curl Noise vortices, and large-scale Unity VFX Graph / UE5 Niagara effects.",
+      "avoidWhen": "Small-count gameplay particles requiring exact CPU physics hit callbacks or complex per-particle gameplay scripting.",
+      "previewNote": "True million-particle GPU simulation requires Compute Shaders, atomic Append/Consume free-list pools, DrawProceduralIndirect, and GPU Radix/Bitonic sorting (unsupported in WebGL2). Inspect the complete Unity 6 URP Compute Shader reference below (featuring 3D Curl Noise and screen-space depth bounce collision), or compare the six live WebGL2 VFX demos in this category.",
+      "externalRepos": [
+        {
+          "title": "Unity VFX Graph Official Documentation & Samples",
+          "engine": "Unity",
+          "url": "https://docs.unity3d.com/Packages/com.unity.visualeffectgraph@17.0/manual/index.html",
+          "notes": "Unity's node-based GPU particle system built on Compute Buffers, Indirect Draw, and depth-buffer collision."
+        },
+        {
+          "title": "Unreal Engine 5 Niagara GPU Simulation & Depth Collision",
+          "engine": "Unreal Engine 5",
+          "url": "https://dev.epicgames.com/documentation/en-us/unreal-engine/overview-of-niagara-effects-for-unreal-engine",
+          "notes": "UE5 Niagara benchmark for GPU Emitters, Curl Noise forces, Depth Buffer Collision, and GPU Ribbons."
+        },
+        {
+          "title": "AMD GPUOpen — GPU Particles & Bitonic / Radix Sorting (TressFX / ParticleFX)",
+          "engine": "Cross-Engine / Paper",
+          "url": "https://gpuopen.com/",
+          "notes": "Classic open-source GPU particle architecture covering atomic free-list pools, frustum culling, tiled lighting, and GPU sorting."
+        }
+      ]
+    }
+  }
+}

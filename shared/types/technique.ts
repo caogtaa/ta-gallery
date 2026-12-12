@@ -192,6 +192,8 @@ export interface GlobalConstraints {
 }
 
 export interface TechniqueControlDef {
+  /** Link matching controls across both viewports when both opt into the same group. */
+  syncGroup?: string;
   key: string;
   label: string;
   type: 'number' | 'boolean' | 'select';

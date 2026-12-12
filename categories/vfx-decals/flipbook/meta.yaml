@@ -1,0 +1,59 @@
+id: vfx-decals/flipbook
+title: 纯 Flipbook 序列帧
+title_en: Flipbook (Frame Stepping)
+category: vfx-decals
+order: 2
+tags: [vfx, flipbook, explosion, sprite-sheet, particles, zero-rt]
+summary: 按时间切换 Explosion Main 图集中的 64 帧，每个片元只读一次颜色。每秒播放 10 帧时，每帧保持 100 毫秒。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: [texture_2d, premultiplied_alpha_blend]
+  precision:
+    atlas_uv: highp
+
+mobile:
+  suitability: recommended
+  tier_guidance: 适合批量播放短特效。尽量缩小透明面片的屏幕覆盖面积。
+  tbdr_notes: 无需离屏渲染，透明空白区域仍会产生片元开销。
+  early_z_impact: none
+  overdraw_risk: medium
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "1（当前帧颜色）"
+  alu_level: low
+  bandwidth_level: low
+  memory_notes: "2048² 主图按 RGBA8 上传占 16 MiB，无 mipmap，不加载 MV 图。"
+
+tradeoffs:
+  gains: 单次采样保留原始帧的轮廓和节奏，可直接检查图集内容。
+  sacrifices: 慢放或帧间位移较大时，轮廓移动呈阶梯状。
+  best_for: 远景爆炸、离散火花和逐帧风格动画
+  avoid_when: 需要连续的慢动作镜头
+  fallback_to: null
+  upgrade_to: vfx-decals/flipbook-motion-vector
+
+porting_hazards:
+  - flipbook_cell_bleed
+  - flipbook_premultiplied_alpha
+
+demo:
+  mode: webgl2
+  scene: vfx-arena
+  entry: ./demo.ts
+  external_repos: []
+
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/flipbook.frag.glsl
+    work_registers: 28
+    uniform_registers: 16
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles: { arithmetic: 0.44, load_store: 0, texture: 0.25, varying: 0.25, bound: arith_sfu }
+    longest_path_cycles: { arithmetic: 0.44, load_store: 0, texture: 0.25, varying: 0.25, bound: arith_sfu }

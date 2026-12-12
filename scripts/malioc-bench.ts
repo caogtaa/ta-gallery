@@ -179,7 +179,12 @@ function pickPrimaryFragmentShader(coreDir: string): string | null {
       f.includes('rayleigh-mie') ||
       f.includes('sky-apply') ||
       f.includes('parallax-clouds') ||
-      f.includes('cloud-raymarch')
+      f.includes('cloud-raymarch') ||
+      f.includes('soft-particles') ||
+      f.includes('flipbook-mv') ||
+      f.includes('dissolve-burn') ||
+      f.includes('heat-distortion') ||
+      f.includes('screen-space-decal')
   );
   if (priority) return priority;
   const nonHelper = frags.find(

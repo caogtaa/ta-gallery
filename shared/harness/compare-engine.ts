@@ -13,7 +13,8 @@ export type SceneCameraPreset =
   | 'nav-arena'
   | 'water-cove'
   | 'gi-gallery'
-  | 'sky-vista';
+  | 'sky-vista'
+  | 'vfx-arena';
 
 const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number]; target: [number, number, number] }> = {
   'shadow-gym': {
@@ -55,6 +56,10 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
   'sky-vista': {
     pos: [0.0, 23.0, 42.0],
     target: [0.0, 20.5, -68.0],
+  },
+  'vfx-arena': {
+    pos: [0.35, 4.65, 10.6],
+    target: [0.0, 1.45, -0.8],
   },
 };
 

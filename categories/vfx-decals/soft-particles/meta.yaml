@@ -1,0 +1,88 @@
+id: vfx-decals/soft-particles
+title: 深度软粒子与防硬切穿帮 (Soft Particles & Depth Fade)
+title_en: Hardware-Depth Soft Particles (Linear & NVIDIA S-Curve Intersection Fade)
+category: vfx-decals
+order: 1
+tags: [ vfx, particles, soft-particles, depth-fade, overdraw, mobile, gles3 ]
+summary: 读取不透明场景硬件深度图，在粒子片元深度逼近地表台阶、石柱与墙壁时平滑衰减透明度（支持传统 0-RT 硬切基线、Linear 线性淡出与
+  NVIDIA GPU Gems 3 S-Curve 对比，内置 Overdraw 叠加层数热力图揭示移动端透明填充率瓶颈）。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - depth_texture
+    - instanced_drawing
+    - standard_alpha_blend
+  precision:
+    depth_linearize: highp
+    smoke_shading: mediump
+
+mobile:
+  suitability: conditional
+  tier_guidance: "中高端手游标配特效基线：若项目已因水体/阴影/SSAO 开启 CopyDepth，软粒子本身几乎零额外 RT
+    成本；真正的移动端杀手是「超大面积半透明烟雾层叠 Overdraw」，务必在低端档缩小粒子半径、限制同屏叠层数或采用紧致多边形（Mesh
+    Cutout）裁掉空白透明角"
+  tbdr_notes: "需要读取全屏/半分辨率 DepthTexture（无需 CopyColor）；开启本实验室的 Overdraw 热力图即可直观看到
+    54 片叠层烟雾在中心产生的高倍片元重绘。移动端可将深度图降采样至半分辨率，并把烟雾粒子放在半分辨率 Offscreen Buffer 合成以削减
+    75% 填充率"
+  early_z_impact: none
+  overdraw_risk: high
+
+cost_profile:
+  extra_passes: 1
+  render_targets:
+    - name: opaque_depth_prepass
+      scale: full_res_or_half_res
+      format: D24
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: "3 (2×烟雾噪声 + 1×硬件深度图；硬切模式仅 2 次)"
+  alu_level: low
+  bandwidth_level: medium
+  memory_notes: "若场景管线已开启 DepthTexture，软粒子零额外显存；透明叠层引发的像素 Overdraw 才是帧率瓶颈。"
+
+tradeoffs:
+  gains: "彻底消除烟雾、魔法雾气与地板/台阶/石柱相交时的生硬几何切割线；NVIDIA S-Curve 在 0 和 1 处导数归零，比普通 Linear
+    淡出更柔和无折痕；零额外几何修改"
+  sacrifices: "强依赖硬件深度图（低端 GLES 2.0 需回退硬切或顶点距离淡出）；半透明粒子层叠 Overdraw 在大屏高刷手机上极易打爆像素填充率"
+  best_for: "贴地烟雾、爆炸尘浪、魔法光环、瀑布水汽等所有会与场景几何穿插的大体积半透明粒子"
+  avoid_when: "极小碎屑火花/星点（本身不会产生明显穿插硬边，开深度采样纯属浪费带宽与指令）"
+  fallback_to: null
+  upgrade_to: vfx-decals/flipbook
+
+porting_hazards:
+  - vfx_soft_particle_reversed_z_depth_delta
+  - vfx_particle_overdraw_cutout_mesh
+  - water_transparent_zwrite_sorting
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: vfx-arena
+  entry: ./demo.ts
+  external_repos:
+    - engine: Cross-Engine / Paper
+      title: NVIDIA Whitepaper — Soft Particles (Tristan Lorach)
+      url: https://developer.download.nvidia.com/whitepapers/2007/SDK10/SoftParticles_hi.pdf
+      notes: 软粒子经典奠基论文，提出 Contrast S-Curve 深度淡出函数以消除线性淡出在边界处的视觉折痕
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/soft-particles.frag.glsl
+    work_registers: 24
+    uniform_registers: 72
+    stack_spilling: false
+    has_late_zs_update: true
+    shortest_path_cycles:
+      arithmetic: 0.08
+      load_store: 0
+      texture: 0
+      varying: 0.25
+      bound: varying
+    longest_path_cycles:
+      arithmetic: 1.05
+      load_store: 1
+      texture: 0.75
+      varying: 0.75
+      bound: arith_fma

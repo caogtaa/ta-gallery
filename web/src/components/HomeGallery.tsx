@@ -44,6 +44,7 @@ function Hero({
   const second = techById(techniques, 'npr/anime-character-npr');
   const third = techById(techniques, 'water/gerstner-planar-ocean');
   const liveCount = techniques.filter((t) => t.demo.mode !== 'external-only').length;
+  const fieldCount = new Set(techniques.map((t) => t.category)).size;
 
   return (
     <section className="mx-auto max-w-[1340px] px-5 pt-9 pb-14 sm:px-8 lg:pt-14 lg:pb-20">
@@ -90,11 +91,11 @@ function Hero({
           <dl className="mt-10 flex flex-wrap items-center gap-x-7 gap-y-2 border-t border-rule pt-4 font-mono text-[10px] tracking-[0.12em] text-ink-3 uppercase">
             <div className="flex items-baseline gap-2">
               <dt>{t('hero.statFields')}</dt>
-              <dd className="text-ink">10</dd>
+              <dd className="text-ink">{fieldCount}</dd>
             </div>
             <div className="flex items-baseline gap-2">
               <dt>{t('hero.statTechniques')}</dt>
-              <dd className="text-ink">61</dd>
+              <dd className="text-ink">{techniques.length}</dd>
             </div>
             <div className="flex items-baseline gap-2">
               <dt>{t('hero.statLive')}</dt>

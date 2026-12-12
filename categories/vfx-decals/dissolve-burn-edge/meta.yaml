@@ -1,0 +1,92 @@
+id: vfx-decals/dissolve-burn-edge
+title: 噪声溶解、炭化燃烧边与空间擦除 (Noise Dissolve & Burn Edge)
+title_en: Triplanar / Voronoi / Directional Dissolve with Charred Ash & HDR Burn Rim
+category: vfx-decals
+order: 4
+tags:
+  [
+    vfx,
+    dissolve,
+    burn-edge,
+    triplanar,
+    voronoi,
+    directional-wipe,
+    alpha-clip,
+    mobile,
+    gles2
+  ]
+summary: 零离屏 RT 的角色消亡、召唤传送与建筑灼烧核心特效：支持 3D Triplanar 无缝噪声、Voronoi 晶体崩解、方向性世界空间擦除与
+  1-Tap 2D UV 噪声四模式切换，并构建「焦黑炭化过渡带 + 多阶 HDR 灼烧发光边 + 背面闷烧内壁」双层燃烧前沿。
+
+backend:
+  min_api: GLES2
+  webgl_support: webgl2
+  required_features:
+    - texture_2d
+    - fragment_discard_clip
+  precision:
+    world_pos_and_triplanar: highp
+    burn_ramp_shading: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: "手游战斗与演出最高频的单 Pass 材质特效之一：0 额外 RT，低端机切至 1-Tap 2D UV
+    噪声即可极低成本跑满帧；但务必注意「仅在角色实际进入溶解阶段时才切换至带 `discard`
+    的溶解材质/变体（`_DISSOLVE_ON`）」，常态角色严禁常驻 `discard` 破坏 Early-Z！"
+  tbdr_notes: "片元 `discard` 会触发 Arm Mali 的 `has_late_zs_update`，使该网格失去硬件 Early-ZS
+    优化。生产标准做法是平时使用零 `discard` 的默认 Opaque 材质，仅在死亡/传送溶解的 1~2 秒内动态切换材质或开启关键字，避免全场常驻
+    Late-ZS 惩罚"
+  early_z_impact: alpha_test_break
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "1~6 (2D UV 噪声 1 次采样；Triplanar 单层 3 次、双层 6 次采样)"
+  alu_level: low
+  bandwidth_level: very_low
+  memory_notes: "共享 1 张 256² 压缩噪声贴图（ASTC 6x6 约 30 KB），零运行时 RT 显存。"
+
+tradeoffs:
+  gains: "零离屏 RT；双层「焦黑炭化带 + HDR 发光边」比单纯硬切发光线真实得多；3D Triplanar 彻底消除角色躯干与复杂曲面的 UV
+    接缝撕裂；双面渲染配合背面闷烧底色让中空溶解立体感极强"
+  sacrifices: "引入 `discard` 会关闭该 DrawCall 的硬件
+    Early-Z（Late-ZS）；若角色模型为封闭单面未处理背面，开启双面渲染时需翻转背面法线并调暗内壁；阴影投射
+    Pass（ShadowCaster）也必须同步执行相同的 `clip(delta)`，否则消失的模型仍会在地上留下完整黑影！"
+  best_for: "怪物死亡消散、英雄召唤/传送扫描、魔法盾碎裂、纸张/建筑局部灼烧与隐身显现"
+  avoid_when: "常态不溶解的角色网格（切勿在主角色标准 Shader 中常驻 `clip()` 分支）"
+  fallback_to: null
+  upgrade_to: vfx-decals/heat-refraction-distortion
+
+porting_hazards:
+  - vfx_dissolve_shadow_caster_clip_sync
+  - vfx_dissolve_keyword_late_zs_isolation
+  - vfx_dissolve_threshold_edge_remap
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: vfx-arena
+  entry: ./demo.ts
+  external_repos: []
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/dissolve-burn.frag.glsl
+    work_registers: 32
+    uniform_registers: 92
+    stack_spilling: false
+    has_late_zs_update: true
+    shortest_path_cycles:
+      arithmetic: 0.14
+      load_store: 0
+      texture: 0.25
+      varying: 1
+      bound: varying
+    longest_path_cycles:
+      arithmetic: 2.53
+      load_store: 0
+      texture: 1.5
+      varying: 1.38
+      bound: arith_fma

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-06T18:25:06.826Z",
+  "generated_at": "2026-12-12T04:58:22.371Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -374,6 +374,48 @@
           "scenario": "3A 开放世界 8~16+ 材质层 + 道路贴花耦合 + 电影级微几何起伏",
           "recommended_id": "terrain/rvt-and-tessellation",
           "reason": "用运行时虚拟纹理把多层混合烘焙进物理页缓存实现主 Pass O(1) 采样，并由 Compute 驱动无缝细分"
+        }
+      ]
+    },
+    {
+      "id": "vfx-decals",
+      "title": "实时特效与屏幕交互",
+      "title_en": "VFX, Particles & Decals",
+      "decision_guide": [
+        {
+          "scenario": "贴地烟雾 / 爆炸尘浪 / 魔法雾气穿插地表与石柱硬切穿帮",
+          "recommended_id": "vfx-decals/soft-particles",
+          "reason": "复用现有硬件 DepthTexture 与 NVIDIA S-Curve 平滑淡出即可彻底消除几何硬切线，同时需严控叠层 Overdraw"
+        },
+        {
+          "scenario": "远景爆炸或有意保留逐帧节奏",
+          "recommended_id": "vfx-decals/flipbook",
+          "reason": "只加载颜色图集，每片元读取一次当前帧"
+        },
+        {
+          "scenario": "慢动作爆炸或烟雾近景",
+          "recommended_id": "vfx-decals/flipbook-motion-vector",
+          "reason": "使用配套 RG 运动向量对相邻帧做位移补偿，减轻低帧率播放的跳动"
+        },
+        {
+          "scenario": "怪物死亡消散 / 英雄召唤传送 / 建筑灼烧与护盾崩解",
+          "recommended_id": "vfx-decals/dissolve-burn-edge",
+          "reason": "零离屏 RT，单 Pass 提供 3D Triplanar/Voronoi/方向擦除与焦黑炭化+HDR 发光双层燃烧前沿（记得仅在溶解时切材质隔离 Late-ZS）"
+        },
+        {
+          "scenario": "Boss 震地冲击波 / 熔岩上升热浪 / 空间扭曲与隐身迷彩",
+          "recommended_id": "vfx-decals/heat-refraction-distortion",
+          "reason": "复用 2x Bilinear Opaque Texture 实现带 RGB 色散的屏幕空间折射，前景深度防漏色校验根治前景石柱/角色拖影鬼影"
+        },
+        {
+          "scenario": "Boss AoE 地面预警圈 / 爆炸焦痕 / 弹孔血迹贴合阶梯与斜坡",
+          "recommended_id": "vfx-decals/screen-space-decals",
+          "reason": "零 CPU 网格切分、BackSide 包围盒确保相机钻入永不裁黑，dFdx/dFdy 导数法线自动消除台阶竖壁拉丝条纹"
+        },
+        {
+          "scenario": "十万至百万级火星弹跳 / 暴风雪 / 电影级 Curl Noise 能量漩涡",
+          "recommended_id": "vfx-decals/gpu-compute-particles",
+          "reason": "Compute Shader 原子自由链表 + DrawProceduralIndirect 彻底解放 CPU，屏幕深度碰撞实现万级火星真实弹跳（面向 VFX Graph / Niagara）"
         }
       ]
     },
@@ -3706,6 +3748,377 @@
         "spec": "categories/terrain/rvt-and-tessellation/spec.md",
         "core_files": [
           "categories/terrain/rvt-and-tessellation/core/rvt-terrain-sample.hlsl.txt"
+        ]
+      }
+    },
+    {
+      "id": "vfx-decals/soft-particles",
+      "title": "深度软粒子与防硬切穿帮 (Soft Particles & Depth Fade)",
+      "title_en": "Hardware-Depth Soft Particles (Linear & NVIDIA S-Curve Intersection Fade)",
+      "category": "vfx-decals",
+      "tags": [
+        "vfx",
+        "particles",
+        "soft-particles",
+        "depth-fade",
+        "overdraw",
+        "mobile",
+        "gles3"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "depth_texture",
+        "instanced_drawing",
+        "standard_alpha_blend"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 1,
+      "texture_taps": "3 (2×烟雾噪声 + 1×硬件深度图；硬切模式仅 2 次)",
+      "alu_level": "low",
+      "bandwidth_level": "medium",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "彻底消除烟雾、魔法雾气与地板/台阶/石柱相交时的生硬几何切割线；NVIDIA S-Curve 在 0 和 1 处导数归零，比普通 Linear 淡出更柔和无折痕；零额外几何修改",
+      "sacrifices": "强依赖硬件深度图（低端 GLES 2.0 需回退硬切或顶点距离淡出）；半透明粒子层叠 Overdraw 在大屏高刷手机上极易打爆像素填充率",
+      "fallback_to": null,
+      "upgrade_to": "vfx-decals/flipbook",
+      "porting_hazards": [
+        "vfx_soft_particle_reversed_z_depth_delta",
+        "vfx_particle_overdraw_cutout_mesh",
+        "water_transparent_zwrite_sorting",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/vfx-decals/soft-particles/meta.yaml",
+        "spec": "categories/vfx-decals/soft-particles/spec.md",
+        "core_files": [
+          "categories/vfx-decals/soft-particles/core/soft-particles.frag.glsl",
+          "categories/vfx-decals/soft-particles/core/soft-particles.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "vfx-decals/flipbook",
+      "title": "纯 Flipbook 序列帧",
+      "title_en": "Flipbook (Frame Stepping)",
+      "category": "vfx-decals",
+      "tags": [
+        "vfx",
+        "flipbook",
+        "explosion",
+        "sprite-sheet",
+        "particles",
+        "zero-rt"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "texture_2d",
+        "premultiplied_alpha_blend"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 0,
+      "texture_taps": "1（当前帧颜色）",
+      "alu_level": "low",
+      "bandwidth_level": "low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_sfu",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "单次采样保留原始帧的轮廓和节奏，可直接检查图集内容。",
+      "sacrifices": "慢放或帧间位移较大时，轮廓移动呈阶梯状。",
+      "fallback_to": null,
+      "upgrade_to": "vfx-decals/flipbook-motion-vector",
+      "porting_hazards": [
+        "flipbook_cell_bleed",
+        "flipbook_premultiplied_alpha"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/vfx-decals/flipbook/meta.yaml",
+        "spec": "categories/vfx-decals/flipbook/spec.md",
+        "core_files": [
+          "categories/vfx-decals/flipbook/core/flipbook.frag.glsl",
+          "categories/vfx-decals/flipbook/core/flipbook.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "vfx-decals/flipbook-motion-vector",
+      "title": "Flipbook + 运动向量插帧",
+      "title_en": "Flipbook + Motion Vector Interpolation",
+      "category": "vfx-decals",
+      "tags": [
+        "vfx",
+        "flipbook",
+        "explosion",
+        "motion-vector",
+        "particles",
+        "zero-rt"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "texture_2d",
+        "premultiplied_alpha_blend"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 0,
+      "texture_taps": "4（两次向量、两次颜色）",
+      "alu_level": "medium",
+      "bandwidth_level": "medium",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "texture",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "在相同播放时长和源帧数下，连续移动烟雾轮廓，减轻慢放时的跳动。",
+      "sacrifices": "增加一张纹理和三次采样。火花突现或快速膨胀时仍可能出现重影和拉伸。",
+      "fallback_to": "vfx-decals/flipbook",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "flipbook_cell_bleed",
+        "flipbook_premultiplied_alpha",
+        "vfx_motion_vector_green_channel_y_flip",
+        "vfx_motion_vector_linear_srgb_disable"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/vfx-decals/flipbook-motion-vector/meta.yaml",
+        "spec": "categories/vfx-decals/flipbook-motion-vector/spec.md",
+        "core_files": [
+          "categories/vfx-decals/flipbook-motion-vector/core/flipbook-mv.frag.glsl"
+        ]
+      }
+    },
+    {
+      "id": "vfx-decals/dissolve-burn-edge",
+      "title": "噪声溶解、炭化燃烧边与空间擦除 (Noise Dissolve & Burn Edge)",
+      "title_en": "Triplanar / Voronoi / Directional Dissolve with Charred Ash & HDR Burn Rim",
+      "category": "vfx-decals",
+      "tags": [
+        "vfx",
+        "dissolve",
+        "burn-edge",
+        "triplanar",
+        "voronoi",
+        "directional-wipe",
+        "alpha-clip",
+        "mobile",
+        "gles2"
+      ],
+      "min_api": "GLES2",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "texture_2d",
+        "fragment_discard_clip"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 0,
+      "texture_taps": "1~6 (2D UV 噪声 1 次采样；Triplanar 单层 3 次、双层 6 次采样)",
+      "alu_level": "low",
+      "bandwidth_level": "very_low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "零离屏 RT；双层「焦黑炭化带 + HDR 发光边」比单纯硬切发光线真实得多；3D Triplanar 彻底消除角色躯干与复杂曲面的 UV 接缝撕裂；双面渲染配合背面闷烧底色让中空溶解立体感极强",
+      "sacrifices": "引入 `discard` 会关闭该 DrawCall 的硬件 Early-Z（Late-ZS）；若角色模型为封闭单面未处理背面，开启双面渲染时需翻转背面法线并调暗内壁；阴影投射 Pass（ShadowCaster）也必须同步执行相同的 `clip(delta)`，否则消失的模型仍会在地上留下完整黑影！",
+      "fallback_to": null,
+      "upgrade_to": "vfx-decals/heat-refraction-distortion",
+      "porting_hazards": [
+        "vfx_dissolve_shadow_caster_clip_sync",
+        "vfx_dissolve_keyword_late_zs_isolation",
+        "vfx_dissolve_threshold_edge_remap",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/vfx-decals/dissolve-burn-edge/meta.yaml",
+        "spec": "categories/vfx-decals/dissolve-burn-edge/spec.md",
+        "core_files": [
+          "categories/vfx-decals/dissolve-burn-edge/core/dissolve-burn.frag.glsl",
+          "categories/vfx-decals/dissolve-burn-edge/core/dissolve-burn.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "vfx-decals/heat-refraction-distortion",
+      "title": "屏幕空间热浪折射与冲击波扭曲 (Heat Haze & Shockwave)",
+      "title_en": "Screen-Space Heat Haze, Chromatic Shockwave & Foreground Depth Guard",
+      "category": "vfx-decals",
+      "tags": [
+        "vfx",
+        "distortion",
+        "heat-haze",
+        "shockwave",
+        "refraction",
+        "chromatic-aberration",
+        "copy-color",
+        "gles3"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "opaque_color_depth_prepass",
+        "depth_texture",
+        "screen_space_uv_refraction"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 1,
+      "texture_taps": "10 (双层噪声梯度 6× + RGB色散背景 3× + 前景深度校验 1~3×)",
+      "alu_level": "medium",
+      "bandwidth_level": "medium",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "texture",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "极强的冲击波空间扭曲与火焰灼热感；RGB 色散让技能爆发瞬间具备电影镜头质感；前景深度防漏色校验根治扭曲特效最常见的“前景角色/柱子被拉出鬼影”穿帮",
+      "sacrifices": "强依赖全屏 Opaque Color 抓屏（TBDR 内存带宽敏感）；若多个折射特效相互叠加，朴素直接采样方案无法折射“另一个半透明特效”，需改用「先渲染到独立 RG 扭曲缓冲再统一全屏采样」的 2-Pass 架构",
+      "fallback_to": "vfx-decals/soft-particles",
+      "upgrade_to": "vfx-decals/screen-space-decals",
+      "porting_hazards": [
+        "vfx_distortion_foreground_depth_bleed",
+        "vfx_distortion_multi_grabpass_explosion",
+        "water_urp_copy_color_downsampling",
+        "water_reversed_z_depth_linearization",
+        "double_gamma_encoding_in_urp",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/vfx-decals/heat-refraction-distortion/meta.yaml",
+        "spec": "categories/vfx-decals/heat-refraction-distortion/spec.md",
+        "core_files": [
+          "categories/vfx-decals/heat-refraction-distortion/core/heat-distortion.frag.glsl",
+          "categories/vfx-decals/heat-refraction-distortion/core/heat-distortion.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "vfx-decals/screen-space-decals",
+      "title": "屏幕空间延迟贴花 (Screen-Space Projected Decals)",
+      "title_en": "Back-Face Depth-Reconstructed Screen-Space Decals & Angle-Stretch Fade",
+      "category": "vfx-decals",
+      "tags": [
+        "vfx",
+        "decals",
+        "screen-space-decals",
+        "depth-reconstruct",
+        "unity-decal-projector",
+        "dFdx-normal",
+        "gles3"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "depth_texture",
+        "derivative_fwidth",
+        "standard_alpha_blend"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 1,
+      "texture_taps": "2 (1×硬件深度反推世界坐标 + 1×贴花图集采样)",
+      "alu_level": "low",
+      "bandwidth_level": "medium",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "彻底免除离线/运行时 CPU 裁剪贴合地形网格的痛苦；自动严丝合缝贴合 3 级阶梯、斜坡与石柱底座；`BackSide + ZTest Always` 确保相机自由穿入贴花盒内部永不裁黑；`dFdx/dFdy` 法线夹角剔除根治竖壁拉丝条纹",
+      "sacrifices": "无法用普通 Forward 屏幕贴花直接影响主角身上不被污染（必须配合 URP Rendering Layers / Stencil Mask 排除角色！）；`dFdx/dFdy` 导数法线在物体剪影边缘（深度跳变 2×2 Quad）会出现 1 像素法线毛刺；纯 Forward 深度贴花不能直接改写场景金属度/法线（需 DBuffer）",
+      "fallback_to": "vfx-decals/soft-particles",
+      "upgrade_to": "vfx-decals/gpu-compute-particles",
+      "porting_hazards": [
+        "vfx_decal_backface_inside_box_clip",
+        "vfx_decal_angle_stretch_dfdx_artifact",
+        "vfx_decal_rendering_layer_character_bleed",
+        "water_reversed_z_depth_linearization",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/vfx-decals/screen-space-decals/meta.yaml",
+        "spec": "categories/vfx-decals/screen-space-decals/spec.md",
+        "core_files": [
+          "categories/vfx-decals/screen-space-decals/core/screen-space-decal.frag.glsl",
+          "categories/vfx-decals/screen-space-decals/core/screen-space-decal.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "vfx-decals/gpu-compute-particles",
+      "title": "GPU Compute 百万级粒子与深度碰撞 (GPU Compute Particles)",
+      "title_en": "Compute-Driven Million-Particle Simulation, Curl Noise & Depth Collision",
+      "category": "vfx-decals",
+      "tags": [
+        "vfx",
+        "particles",
+        "compute-shader",
+        "vfx-graph",
+        "niagara",
+        "curl-noise",
+        "depth-collision",
+        "indirect-draw",
+        "external-only"
+      ],
+      "min_api": "GLES3.1_Compute",
+      "webgl_support": "none",
+      "required_features": [
+        "compute_shader",
+        "structured_buffer_uav",
+        "draw_indirect_args",
+        "depth_texture"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 3,
+      "texture_taps": "0~1 (Simulate 阶段每粒子 1~3 次深度碰撞采样)",
+      "alu_level": "high",
+      "bandwidth_level": "medium",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "彻底绕开 CPU 逐粒子更新与每帧顶点缓冲 PCIe/内存拷贝瓶颈；支持十万至百万级火星/落雪/能量流粒子；3D Curl Noise 带来无散度的电影级漩涡湍流；屏幕空间深度碰撞让万级火星在任意墙面与台阶真实弹跳",
+      "sacrifices": "强依赖 Compute Shader、Append/Consume Buffer 与 Indirect Draw（WebGL2 无法运行）；屏幕空间深度碰撞只对当前视野内可见表面生效（视角外火星会穿透墙体）；半透明粒子若需要正确前后排序必须额外引入昂贵的 GPU Bitonic / Radix Sort（故生产中常仅对 Additive 发光火星用 GPU 粒子，免排序！）",
+      "fallback_to": "vfx-decals/soft-particles",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "vfx_gpu_particle_additive_sort_free",
+        "vfx_gpu_particle_depth_collision_thickness",
+        "urp_render_graph_compute_pass",
+        "water_reversed_z_depth_linearization"
+      ],
+      "demo_mode": "external-only",
+      "paths": {
+        "meta": "categories/vfx-decals/gpu-compute-particles/meta.yaml",
+        "spec": "categories/vfx-decals/gpu-compute-particles/spec.md",
+        "core_files": [
+          "categories/vfx-decals/gpu-compute-particles/core/gpu-particle-sim.compute.hlsl.txt"
         ]
       }
     },

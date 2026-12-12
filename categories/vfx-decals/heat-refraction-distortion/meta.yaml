@@ -1,0 +1,98 @@
+id: vfx-decals/heat-refraction-distortion
+title: 屏幕空间热浪折射与冲击波扭曲 (Heat Haze & Shockwave)
+title_en: Screen-Space Heat Haze, Chromatic Shockwave & Foreground Depth Guard
+category: vfx-decals
+order: 5
+tags:
+  [
+    vfx,
+    distortion,
+    heat-haze,
+    shockwave,
+    refraction,
+    chromatic-aberration,
+    copy-color,
+    gles3
+  ]
+summary: 采样半/全分辨率不透明场景抓屏（Opaque Color + Depth），在熔炉上升热浪羽流与脉冲奥术冲击波环上施加距离衰减的屏幕 UV
+  折射与 RGB 色散，并内置前景深度防漏色校验（Depth Guard）彻底杜绝位于热浪前方的石柱/角色被错误拖影拉进背景。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - opaque_color_depth_prepass
+    - depth_texture
+    - screen_space_uv_refraction
+  precision:
+    screen_uv_and_depth: highp
+    distortion_offset: mediump
+
+mobile:
+  suitability: conditional
+  tier_guidance: "动作/RPG 手游大招打击感与熔岩氛围的灵魂特效：最大开销在于 URP 开启 `Opaque Texture
+    (CopyColor)` 触发的 TBDR 全屏 Resolve；手游落地务必将 `Opaque Downsampling` 设为 `2x
+    Bilinear`（省 75% 带宽，热浪模糊反而更自然），并尽量与深度折射水体复用同一张 CopyColor！"
+  tbdr_notes: "需要 1 次 Opaque Color + Depth 抓屏；若项目中每帧有 10 个爆炸冲击波同时出现，千万不要在传统
+    Built-in RP 里写 10 个独立的 `GrabPass {}`（会抓屏 10 次直接卡死），务必使用共享单次抓屏（URP
+    `_CameraOpaqueTexture` 或合并到 1 张半分辨率 Distortion Vector Buffer 后统一 Resolve 1
+    次！）"
+  early_z_impact: none
+  overdraw_risk: medium
+
+cost_profile:
+  extra_passes: 1
+  render_targets:
+    - name: opaque_scene_color_depth
+      scale: half_res_or_3q_res
+      format: RGBA8_D24
+      bytes_per_pixel: 8
+  texture_taps_per_pixel: "10 (双层噪声梯度 6× + RGB色散背景 3× + 前景深度校验 1~3×)"
+  alu_level: medium
+  bandwidth_level: medium
+  memory_notes: "若水体已开启 URP 2x Bilinear Opaque Texture，热浪与冲击波可直接零额外显存复用；1080p 半分辨率抓屏约占 4 MB。"
+
+tradeoffs:
+  gains: "极强的冲击波空间扭曲与火焰灼热感；RGB 色散让技能爆发瞬间具备电影镜头质感；前景深度防漏色校验根治扭曲特效最常见的“前景角色/柱子被拉出鬼影”穿帮"
+  sacrifices: "强依赖全屏 Opaque Color 抓屏（TBDR
+    内存带宽敏感）；若多个折射特效相互叠加，朴素直接采样方案无法折射“另一个半透明特效”，需改用「先渲染到独立 RG 扭曲缓冲再统一全屏采样」的
+    2-Pass 架构"
+  best_for: "Boss 震地冲击波、火焰/岩浆热浪、隐身光学迷彩、传送门空间折叠与刀光空间撕裂"
+  avoid_when: "极低端 GLES 2.0 机型或严禁 `CopyColor` 抓屏的超轻功耗管线"
+  fallback_to: vfx-decals/soft-particles
+  upgrade_to: vfx-decals/screen-space-decals
+
+porting_hazards:
+  - vfx_distortion_foreground_depth_bleed
+  - vfx_distortion_multi_grabpass_explosion
+  - water_urp_copy_color_downsampling
+  - water_reversed_z_depth_linearization
+  - double_gamma_encoding_in_urp
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: vfx-arena
+  entry: ./demo.ts
+  external_repos: []
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/heat-distortion.frag.glsl
+    work_registers: 30
+    uniform_registers: 94
+    stack_spilling: false
+    has_late_zs_update: true
+    shortest_path_cycles:
+      arithmetic: 0.08
+      load_store: 0
+      texture: 0
+      varying: 0.25
+      bound: varying
+    longest_path_cycles:
+      arithmetic: 1.46
+      load_store: 1
+      texture: 3
+      varying: 0.38
+      bound: texture

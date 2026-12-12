@@ -256,6 +256,32 @@ const DEMO_LOADERS: Record<string, () => Promise<TechniqueFactory>> = {
     const mod = await import('@categories/sky-clouds/volumetric-raymarched-clouds/demo');
     return mod.createVolumetricRaymarchedCloudsRuntime;
   },
+
+  // VFX, Particles & Decals
+  'vfx-decals/soft-particles': async () => {
+    const mod = await import('@categories/vfx-decals/soft-particles/demo');
+    return mod.createSoftParticlesRuntime;
+  },
+  'vfx-decals/flipbook': async () => {
+    const mod = await import('@categories/vfx-decals/flipbook/demo');
+    return mod.createFlipbookRuntime;
+  },
+  'vfx-decals/flipbook-motion-vector': async () => {
+    const mod = await import('@categories/vfx-decals/flipbook-motion-vector/demo');
+    return mod.createFlipbookMotionVectorRuntime;
+  },
+  'vfx-decals/dissolve-burn-edge': async () => {
+    const mod = await import('@categories/vfx-decals/dissolve-burn-edge/demo');
+    return mod.createDissolveBurnEdgeRuntime;
+  },
+  'vfx-decals/heat-refraction-distortion': async () => {
+    const mod = await import('@categories/vfx-decals/heat-refraction-distortion/demo');
+    return mod.createHeatRefractionDistortionRuntime;
+  },
+  'vfx-decals/screen-space-decals': async () => {
+    const mod = await import('@categories/vfx-decals/screen-space-decals/demo');
+    return mod.createScreenSpaceDecalsRuntime;
+  },
 };
 
 export function hasWebDemo(id: string): boolean {

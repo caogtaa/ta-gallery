@@ -9,6 +9,7 @@ export const CATEGORY_COVER_TECH: Record<string, string> = {
   shadows: 'shadows/pcf-shadow',
   'sky-clouds': 'sky-clouds/billboard-parallax-clouds',
   terrain: 'terrain/triplanar-cliff-terrain',
+  'vfx-decals': 'vfx-decals/screen-space-decals',
   water: 'water/gerstner-planar-ocean',
 };
 
@@ -23,6 +24,7 @@ export const CATEGORY_SHORT_EN: Record<string, string> = {
   shadows: 'SHADOW RENDERING',
   'sky-clouds': 'SKY & VOLUMETRIC CLOUDS',
   terrain: 'TERRAIN & LANDSCAPE LOD',
+  'vfx-decals': 'VFX, PARTICLES & DECALS',
   water: 'WATER & FLUIDS',
 };
 
@@ -37,6 +39,7 @@ export const CATEGORY_BLURB: Record<string, string> = {
   shadows: '从脚下一团假影子，到能动的虚拟阴影贴图。',
   'sky-clouds': '一层渐变天空，或一整套会散射的大气。',
   terrain: '把两张贴图之间的接缝，藏进石头缝里。',
+  'vfx-decals': '软粒子、爆炸序列帧与运动向量插帧、热浪折射，以及贴合台阶的延迟贴花。',
   water: '算出来的反光，和真正起伏的几何海浪。',
 };
 
@@ -50,6 +53,7 @@ export const CATEGORY_BLURB_EN: Record<string, string> = {
   shadows: 'From a fake blob under the feet to movable virtual shadow maps.',
   'sky-clouds': 'A gradient sky, or a whole atmosphere that actually scatters.',
   terrain: 'Hiding the seam between two textures inside a rock crevice.',
+  'vfx-decals': 'Soft smoke, explosion flipbooks with and without motion vectors, heat refraction, and decals on stairs.',
   water: 'Computed reflections, and geometry that genuinely rolls.',
 };
 
@@ -171,6 +175,11 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
   'sky-clouds': [
     { label: '艺术渐变 vs 物理散射天空', label_en: 'Artistic gradient vs scattering sky', leftId: 'sky-clouds/procedural-gradient-sky', rightId: 'sky-clouds/rayleigh-mie-sky' },
     { label: '单散射 vs Hillaire 2020 LUT', label_en: 'Single scattering vs Hillaire 2020 LUT', leftId: 'sky-clouds/rayleigh-mie-sky', rightId: 'sky-clouds/hillaire-atmosphere-lut' },
+  ],
+  'vfx-decals': [
+    { label: '纯 Flipbook vs 运动向量插帧', label_en: 'Flipbook vs Flipbook + Motion Vectors', leftId: 'vfx-decals/flipbook', rightId: 'vfx-decals/flipbook-motion-vector' },
+    { label: '噪声燃烧溶解 vs 热浪冲击波', label_en: 'Burn-edge dissolve vs heat shockwave', leftId: 'vfx-decals/dissolve-burn-edge', rightId: 'vfx-decals/heat-refraction-distortion' },
+    { label: '热浪折射 vs 屏幕空间延迟贴花', label_en: 'Heat distortion vs screen-space decals', leftId: 'vfx-decals/heat-refraction-distortion', rightId: 'vfx-decals/screen-space-decals' },
   ],
 };
 

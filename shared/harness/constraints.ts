@@ -65,6 +65,11 @@ export const SCENE_DEFAULT_LIGHTING: Record<string, Pick<GlobalConstraints, 'lig
     lightAzimuthDeg: 162,
     lightElevationDeg: 11,
   },
+  'vfx-arena': {
+    // Dramatic 3/4 twilight sanctum key light sculpting stepped stone altar & glowing VFX silhouettes
+    lightAzimuthDeg: 38,
+    lightElevationDeg: 42,
+  },
 };
 
 export interface ConstraintPreset {
