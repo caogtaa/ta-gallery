@@ -1,7 +1,7 @@
 id: foliage
 title: 植被与草海渲染
 title_en: Foliage & Grass Sea Rendering
-description: 覆盖现代开放世界与移动端植被系统的七大核心技术：传统 Alpha-Test 交叉草片基线（暴露 Early-Z 破坏与 Overdraw 陷阱）、零 Discard 几何实例化万级草海、持久化 Trail RT 动态压草与风场、树冠球形法线迁移与逆光次表面透光、t3ssel8r 实时 3D 像素风草地与旋转防抖管线、运行时烘焙八面体远景 Impostor 森林，以及 GPU 驱动 Compute 裁剪与微多边形植被架构。
+description: 覆盖现代开放世界与移动端植被系统的八项技术：传统 Alpha-Test 交叉草片基线（暴露 Early-Z 破坏与 Overdraw 陷阱）、零 Discard 几何实例化万级草海、持久化 Trail RT 动态压草与风场、树冠球形法线迁移与逆光次表面透光、t3ssel8r 实时 3D 像素风草地与旋转防抖管线、运行时烘焙八面体远景 Impostor 森林，GPU 驱动 Compute 裁剪与微多边形植被架构，以及 WebGPU 程序化聚簇草海。
 default_scene: foliage-meadow
 comparison_axes:
   - key: overdraw_and_early_z

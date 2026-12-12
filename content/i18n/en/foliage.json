@@ -1,9 +1,20 @@
 {
   "category": {
     "title": "Foliage & Grass Sea Rendering",
-    "description": "Seven core techniques behind modern open-world and mobile vegetation: the legacy alpha-test card baseline that exposes Early-Z breakage and overdraw, zero-discard instanced grass at tens of thousands of blades, persistent trail-RT trampling with wind, spherical normal transfer and backlit translucency for canopies, t3ssel8r's real-time 3D pixel-art grass with rotation-stable texel snapping, runtime-baked octahedral impostors for distant forests, and GPU-driven compute culling with micro-polygon foliage."
+    "description": "Eight techniques behind modern open-world and mobile vegetation: the legacy alpha-test card baseline that exposes Early-Z breakage and overdraw, zero-discard instanced grass at tens of thousands of blades, persistent trail-RT trampling with wind, spherical normal transfer and backlit translucency for canopies, t3ssel8r's real-time 3D pixel-art grass with rotation-stable texel snapping, runtime-baked octahedral impostors for distant forests, GPU-driven compute culling with micro-polygon foliage, and WebGPU grass clumps."
   },
   "techniques": {
+    "foliage/procedural-grass": {
+      "summary": "WebGPU scatters Voronoi clumps on terrain, culls blades and draws cubic curves indirectly. Falls back to the WebGL2 instanced demo.",
+      "mobileTier": "Use the low candidate budget on mobile WebGPU.",
+      "tbdrNotes": "Watch distant triangle density and canvas transfer costs.",
+      "textureTaps": "One final composite sample.",
+      "memoryNotes": "32 bytes per candidate plus terrain, color and depth.",
+      "gains": "GPU placement, culling and indirect rendering.",
+      "sacrifices": "Requires compute and a canvas transfer.",
+      "bestFor": "Wind and clump studies in open meadows.",
+      "avoidWhen": "Only WebGL is available."
+    },
     "foliage/alpha-card-grass": {
       "summary": "The classic GLES 2.0 crossed-quad grass billboard with alpha-test (discard) cutouts. Kept as the baseline for this discipline because it makes the classic mobile TBDR traps visible: discard disables Early-Z (Late-ZS) and stacked transparent pixels explode into overdraw.",
       "mobileTier": "Only for sparse flower or shrub accents, or for ancient vertex-starved GLES 2.0 hardware. Modern large-scale grass should switch to instanced geometric blades, which stop the GPU from wasting 60%+ of its fill rate on transparent pixels.",

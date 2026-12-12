@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-12T04:58:22.371Z",
+  "generated_at": "2026-12-12T18:17:45.682Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -1138,6 +1138,56 @@
         "spec": "categories/foliage/gpu-driven-nanite-foliage/spec.md",
         "core_files": [
           "categories/foliage/gpu-driven-nanite-foliage/core/gpu-foliage-cull.compute.hlsl.txt"
+        ]
+      }
+    },
+    {
+      "id": "foliage/procedural-grass",
+      "title": "程序化草海 · 聚簇、风场与分块 LOD",
+      "title_en": "Procedural Grass · Clumps, Wind and Tile LOD",
+      "category": "foliage",
+      "tags": [
+        "foliage",
+        "webgpu",
+        "compute-shader",
+        "voronoi",
+        "cubic-bezier",
+        "indirect-draw",
+        "lod"
+      ],
+      "min_api": "WebGPU_Vulkan_Metal",
+      "webgl_support": "webgpu",
+      "required_features": [
+        "compute_shader",
+        "indirect_draw",
+        "atomic_append_buffer"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 2,
+      "texture_taps": "草叶零采样，最终合成一次",
+      "alu_level": "high",
+      "bandwidth_level": "medium",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "GPU 完成放置、裁剪、聚簇和间接绘制。",
+      "sacrifices": "需要计算管线和跨画布合成。",
+      "fallback_to": "foliage/instanced-blade-grass",
+      "upgrade_to": "foliage/gpu-driven-nanite-foliage",
+      "porting_hazards": [
+        "foliage_compute_indirect_args_reset_barrier",
+        "foliage_far_subpixel_blade_thinning"
+      ],
+      "demo_mode": "webgpu",
+      "paths": {
+        "meta": "categories/foliage/procedural-grass/meta.yaml",
+        "spec": "categories/foliage/procedural-grass/spec.md",
+        "core_files": [
+          "categories/foliage/procedural-grass/core/meadow.wgsl"
         ]
       }
     },

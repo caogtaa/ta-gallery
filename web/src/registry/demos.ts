@@ -136,6 +136,11 @@ const DEMO_LOADERS: Record<string, () => Promise<TechniqueFactory>> = {
     const mod = await import('@categories/foliage/alpha-card-grass/demo');
     return mod.createAlphaCardGrassRuntime;
   },
+  'foliage/procedural-grass': async () => {
+    const mod = await import('@categories/foliage/procedural-grass/demo');
+    const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
+    return () => mod.createProceduralGrassRuntime(adapter);
+  },
   'foliage/instanced-blade-grass': async () => {
     const mod = await import('@categories/foliage/instanced-blade-grass/demo');
     return mod.createInstancedBladeGrassRuntime;

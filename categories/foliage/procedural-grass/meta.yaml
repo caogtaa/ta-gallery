@@ -1,0 +1,42 @@
+id: foliage/procedural-grass
+title: 程序化草海 · 聚簇、风场与分块 LOD
+title_en: Procedural Grass · Clumps, Wind and Tile LOD
+category: foliage
+order: 8
+tags: [foliage, webgpu, compute-shader, voronoi, cubic-bezier, indirect-draw, lod]
+summary: 在地形上用 Compute Shader 生成 Voronoi 草丛，按视锥和距离压缩可见列表，间接绘制随风弯曲的三次贝塞尔草叶。无 WebGPU 时回退到几何实例化示例。
+backend:
+  min_api: WebGPU_Vulkan_Metal
+  webgl_support: webgpu
+  required_features: [compute_shader, indirect_draw, atomic_append_buffer]
+  precision: {placement: highp, shading: highp}
+mobile:
+  suitability: conditional
+  tier_guidance: 需要 WebGPU，低档降低候选数量。
+  tbdr_notes: 限制远景几何密度并留意跨画布合成带宽。
+  early_z_impact: none
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 2
+  render_targets:
+    - {name: meadow_color, scale: full, format: BGRA8, bytes_per_pixel: 4}
+    - {name: meadow_depth, scale: full, format: depth24plus, bytes_per_pixel: 4}
+  texture_taps_per_pixel: 草叶零采样，最终合成一次
+  alu_level: high
+  bandwidth_level: medium
+  memory_notes: 每个候选预留 32 字节，另需地形与颜色深度缓冲。
+static_analysis:
+  malioc: null
+tradeoffs:
+  gains: GPU 完成放置、裁剪、聚簇和间接绘制。
+  sacrifices: 需要计算管线和跨画布合成。
+  best_for: 近景可辨单叶的草甸与风浪实验
+  avoid_when: 仅支持 WebGL 的设备
+  fallback_to: foliage/instanced-blade-grass
+  upgrade_to: foliage/gpu-driven-nanite-foliage
+porting_hazards: [foliage_compute_indirect_args_reset_barrier, foliage_far_subpixel_blade_thinning]
+demo:
+  mode: webgpu
+  scene: foliage-meadow
+  entry: ./demo.ts
+  external_repos: []
