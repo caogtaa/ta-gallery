@@ -10,10 +10,13 @@ import grassVertRaw from './instanced-blade-grass/core/blade-grass.vert.glsl?raw
 import grassFragRaw from './instanced-blade-grass/core/blade-grass.frag.glsl?raw';
 import { stripGlslVersion } from '@shared/harness/shader-utils';
 
-const TRUNK_VERT = `
+export const TRUNK_VERT = `
 precision highp float;
 in vec3 position;
 in vec3 normal;
+#ifdef GROVE
+in mat4 instanceMatrix;
+#endif
 uniform mat4 modelMatrix;
 uniform mat4 viewMatrix;
 uniform mat4 projectionMatrix;
@@ -22,15 +25,21 @@ uniform float uWindStrength;
 uniform float uTreePhase;
 out vec3 vWorldPos;
 out vec3 vWorldNormal;
+out vec3 vLocal;
 void main() {
-  vec3 wp = (modelMatrix * vec4(position, 1.0)).xyz;
+  vLocal = position;
+  mat4 world = modelMatrix;
+#ifdef GROVE
+  world *= instanceMatrix;
+#endif
+  vec3 wp = (world * vec4(position, 1.0)).xyz;
   // Exact same Tier-1 whole-tree trunk bend as canopy shader so leaves NEVER detach from branches!
   float h = max(position.y, 0.0);
   float trunkMask = clamp(h / 5.5, 0.0, 1.2);
   float trunkWave = sin(uTime * 1.35 + uTreePhase) * 0.24 * trunkMask * trunkMask * uWindStrength;
   wp += vec3(trunkWave, 0.0, trunkWave * 0.62);
   vWorldPos = wp;
-  vWorldNormal = normalize(mat3(modelMatrix) * normal);
+  vWorldNormal = normalize(mat3(world) * normal);
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }
 `;
@@ -60,8 +69,8 @@ void main() {
 }
 `;
 
-/** Keep layout, wind, light and ground identical in both tree demos. */
-export function createTreeStage(trunk: THREE.BufferGeometry) {
+/** Keep layout, wind, light and ground identical across tree demos. */
+export function createTreeStage(trunk: THREE.BufferGeometry, barkShader = TRUNK_FRAG) {
   const scene = new THREE.Scene();
   const sky = createMeadowSkyBackdrop();
   scene.add(sky.mesh);
@@ -111,7 +120,7 @@ export function createTreeStage(trunk: THREE.BufferGeometry) {
     const trunkMat = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3,
       vertexShader: TRUNK_VERT,
-      fragmentShader: TRUNK_FRAG,
+      fragmentShader: stripGlslVersion(barkShader),
       uniforms: {
         uLightDir: { value: lightDir.clone() },
         uCameraPos: { value: new THREE.Vector3() },

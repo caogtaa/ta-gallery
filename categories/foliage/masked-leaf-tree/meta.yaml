@@ -1,0 +1,57 @@
+id: foliage/masked-leaf-tree
+title: 风格化白桦 · 粒子铺叶与径向法线
+title_en: Stylized Birch · Particle Leaf Cards and Radial Normals
+category: foliage
+order: 12
+tags: [foliage, stylized-tree, blender, particles, alpha-test, instancing, radial-normals, webgl2]
+summary: 用 Blender 毛发粒子在白桦的主副树冠上铺设遮罩叶片，按各自冠体编辑径向法线。实心基体托住大块明暗，边缘保留细碎的叶形。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: [instanced_arrays, alpha_cutout_discard, derivatives]
+  precision: {position: highp, shading: highp}
+mobile:
+  suitability: conditional
+  tier_guidance: 近景保留叶片卡，远景林地使用实例化树干与简化的实心树冠。
+  tbdr_notes: 遮罩裁剪可能推迟深度写入。实心内层填补叶片缝隙，减少为补洞而堆叠的卡片。
+  early_z_impact: alpha_test_break
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: 叶片片元读取一次遮罩，树皮与冠体基底零纹理读取。
+  alu_level: medium
+  bandwidth_level: medium
+  memory_notes: GLB 约 186 KB。1024 × 1024 遮罩按 RGBA8 含 Mipmap 约 5.33 MiB，同视口的白桦共享几何和遮罩。
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/crown.frag.glsl
+    work_registers: 32
+    uniform_registers: 56
+    stack_spilling: false
+    has_late_zs_update: true
+    shortest_path_cycles: {arithmetic: 0.56, load_store: 0, texture: 0.25, varying: 0.62, bound: varying}
+    longest_path_cycles: {arithmetic: 2.17, load_store: 0, texture: 0.25, varying: 1.38, bound: arith_fma}
+tradeoffs:
+  gains: 实心冠体负责连续明暗，遮罩叶片丰富边缘。整片远景白桦林只增加两次实例绘制。
+  sacrifices: 叠加的叶片会增加片元开销，实心基体阻断冠内视线。未实现逐叶投影。
+  best_for: 圆冠卡通树、白桦林和动画风格的中近景植被
+  avoid_when: 需要透过枝叶观察树冠内部，或片元预算极低
+  fallback_to: foliage/foliage-lod-impostor
+  upgrade_to: foliage/solid-leaf-tree
+porting_hazards: [foliage_alpha_test_early_z_late_zs, foliage_alpha_mipmap_coverage_fade, foliage_normal_transfer_offline_vs_runtime, foliage_trunk_canopy_wind_detachment]
+demo:
+  mode: webgl2
+  scene: foliage-meadow
+  entry: ./demo.ts
+  external_repos:
+    - engine: Bilibili
+      title: Rymn · 我是如何为我的游戏制作风格化树木的（教程）- 免费游戏资源
+      url: https://www.bilibili.com/video/BV1jbopYrEy7/
+      notes: OKblender 发布。参考冠体塑形、毛发粒子铺叶、径向法线和遮罩材质。
+    - engine: Blender
+      title: Rymn · WardLeaves.png
+      url: https://www.mediafire.com/file/11ctcvf1sf54f0e/WardLeaves.png/file
+      notes: 用户提供的教程配套遮罩。对外分发前应确认原作者的使用条款。

@@ -1,9 +1,24 @@
 {
   "category": {
     "title": "Foliage & Grass Sea Rendering",
-    "description": "Eleven foliage techniques covering cutout cards, instanced blades, painterly meadows, fluffy grass, interactive wind and trampling, pixel grass, WebGPU grass, canopy normal transfer, solid leaves with warm backlighting, distant impostors and GPU culling."
+    "description": "Twelve foliage techniques covering cutout cards, instanced blades, painterly meadows, fluffy grass, interactive wind and trampling, pixel grass, WebGPU grass, canopy normal transfer, solid leaves with warm backlighting, masked birch canopies, distant impostors and GPU culling."
   },
   "techniques": {
+    "foliage/masked-leaf-tree": {
+      "summary": "Blender hair particles distribute masked leaf cards over two solid birch crowns. Edited radial normals keep the light continuous across the leaf patches.",
+      "mobileTier": "Use detailed cards on foreground trees. The background grove uses instanced trunks and simplified solid crowns.",
+      "tbdrNotes": "Leaf cutouts can delay depth updates. The opaque core fills gaps without adding more leaf layers.",
+      "textureTaps": "One mask read per leaf fragment. No texture reads on the bark or inner crown.",
+      "memoryNotes": "The GLB is 186 KB. The 1024 × 1024 RGBA8 mask uses about 5.33 MiB with mipmaps. Trees share buffers within the viewport.",
+      "gains": "The rounded inner crown carries the shading while masked leaves break up its silhouette. The distant grove uses two instanced draws.",
+      "sacrifices": "Overlapping cutouts cost fill rate. The solid core blocks views through the crown. No individual leaf shadows.",
+      "bestFor": "Stylized birches and rounded woodland silhouettes",
+      "avoidWhen": "Sparse crowns, individual branches or very low fragment budgets matter",
+      "externalRepos": [
+        { "engine": "Bilibili", "title": "Rymn · Stylized trees for my game, reposted by OKblender", "url": "https://www.bilibili.com/video/BV1jbopYrEy7/", "notes": "Reference for shaping an icosphere, scattering leaf cards, editing normals and setting up the mask." },
+        { "engine": "Blender", "title": "Rymn · WardLeaves.png", "url": "https://www.mediafire.com/file/11ctcvf1sf54f0e/WardLeaves.png/file", "notes": "The user supplied the mask linked in the tutorial. Check the original terms before redistribution." }
+      ]
+    },
     "foliage/round-tuft-grass": {
       "summary": "Each tuft uses one camera-facing quad and one of four rounded masks. Tufts sample the terrain at their roots. Mipmaps soften distant colors as density falls.",
       "mobileTier": "Low quality caps the field at 24,000 tufts. Reduce size or density to limit overlap at grazing angles.",

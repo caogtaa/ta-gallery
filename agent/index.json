@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-13T14:11:55.080Z",
+  "generated_at": "2026-12-13T14:41:53.049Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -56,6 +56,11 @@
       "title": "植被与草海渲染",
       "title_en": "Foliage & Grass Sea Rendering",
       "decision_guide": [
+        {
+          "scenario": "需要圆润饱满的卡通树冠，近看能辨认叶片，远处仍有连贯的明暗",
+          "recommended_id": "foliage/masked-leaf-tree",
+          "reason": "在 Blender 中沿树冠分布叶片卡并编辑径向法线，保留内层基体填补遮罩空隙。远景白桦林只绘制简化树冠和树干。"
+        },
         {
           "scenario": "希望近景草簇矮圆蓬松，远景像柔和的色块",
           "recommended_id": "foliage/round-tuft-grass",
@@ -1430,6 +1435,61 @@
         "core_files": [
           "categories/foliage/round-tuft-grass/core/tuft.frag.glsl",
           "categories/foliage/round-tuft-grass/core/tuft.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "foliage/masked-leaf-tree",
+      "title": "风格化白桦 · 粒子铺叶与径向法线",
+      "title_en": "Stylized Birch · Particle Leaf Cards and Radial Normals",
+      "category": "foliage",
+      "tags": [
+        "foliage",
+        "stylized-tree",
+        "blender",
+        "particles",
+        "alpha-test",
+        "instancing",
+        "radial-normals",
+        "webgl2"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "instanced_arrays",
+        "alpha_cutout_discard",
+        "derivatives"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 0,
+      "texture_taps": "叶片片元读取一次遮罩，树皮与冠体基底零纹理读取。",
+      "alu_level": "medium",
+      "bandwidth_level": "medium",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "实心冠体负责连续明暗，遮罩叶片丰富边缘。整片远景白桦林只增加两次实例绘制。",
+      "sacrifices": "叠加的叶片会增加片元开销，实心基体阻断冠内视线。未实现逐叶投影。",
+      "fallback_to": "foliage/foliage-lod-impostor",
+      "upgrade_to": "foliage/solid-leaf-tree",
+      "porting_hazards": [
+        "foliage_alpha_test_early_z_late_zs",
+        "foliage_alpha_mipmap_coverage_fade",
+        "foliage_normal_transfer_offline_vs_runtime",
+        "foliage_trunk_canopy_wind_detachment"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/foliage/masked-leaf-tree/meta.yaml",
+        "spec": "categories/foliage/masked-leaf-tree/spec.md",
+        "core_files": [
+          "categories/foliage/masked-leaf-tree/core/birch.frag.glsl",
+          "categories/foliage/masked-leaf-tree/core/crown.frag.glsl",
+          "categories/foliage/masked-leaf-tree/core/crown.vert.glsl"
         ]
       }
     },
