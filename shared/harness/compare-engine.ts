@@ -12,6 +12,7 @@ export type SceneCameraPreset =
   | 'post-stage'
   | 'terrain-ridge'
   | 'foliage-meadow'
+  | 'foliage-tree'
   | 'nav-arena'
   | 'water-cove'
   | 'open-ocean'
@@ -47,6 +48,10 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
   'terrain-ridge': {
     pos: [-6.4, 10.6, 22.8],
     target: [0.8, 3.2, -3.5],
+  },
+  'foliage-tree': {
+    pos: [3.85, 4.1, 7.56],
+    target: [-4.1, 5.53, 2.0],
   },
   'foliage-meadow': {
     pos: [0.4, 4.4, 14.8],
@@ -179,6 +184,9 @@ export class CompareEngine {
     if (this.cameraPreset === 'npr-portrait') {
       this.controls.minDistance = 0.32;
       this.controls.maxPolarAngle = Math.PI * 0.5;
+    } else if (this.cameraPreset === 'foliage-tree') {
+      this.controls.minDistance = 1;
+      this.controls.maxPolarAngle = Math.PI * 0.58;
     } else if (this.cameraPreset === 'water-cove' || this.cameraPreset === 'open-ocean') {
       // Allow all water scenes to orbit/dive smoothly below Y = 0 and look up toward Snell's Window
       this.controls.maxPolarAngle = Math.PI * 0.92;

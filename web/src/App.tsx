@@ -179,7 +179,11 @@ export function App() {
     initialParams.get('right') ?? findDefaultPartner(initialParams.get('tech') ?? 'shadows/pcf-shadow')
   );
   const [layoutMode, setLayoutMode] = React.useState<CompareLayoutMode>(initialLayoutMode);
-  const [constraints, setConstraints] = React.useState<GlobalConstraints>(DEFAULT_CONSTRAINTS);
+  const [constraints, setConstraints] = React.useState<GlobalConstraints>(() => {
+    // Opening a lab URL should use the same lighting as navigating from the gallery.
+    const scene = catalog.techniques.find(t => t.id === leftId)?.demo.scene;
+    return { ...DEFAULT_CONSTRAINTS, ...(scene ? SCENE_DEFAULT_LIGHTING[scene] : {}) };
+  });
 
   const applySceneLightingIfChanged = React.useCallback((prevTechId: string, nextTechId: string) => {
     const prevScene = catalog.techniques.find((t) => t.id === prevTechId)?.demo.scene;

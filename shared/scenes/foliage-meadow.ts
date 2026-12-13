@@ -719,13 +719,8 @@ function mergeSimpleGeometries(parts: THREE.BufferGeometry[]): THREE.BufferGeome
   return merged;
 }
 
-/**
- * Builds a sculptural Ghibli-inspired broadleaf hero tree:
- * - Tapered slightly curved main trunk + 4 secondary limbs (`trunkGeo`)
- * - Dense multi-lobe volumetric leaf cards (`canopyGeo`) storing each lobe's spherical
- *   normal-transfer center in `aCanopyCenter` (vec3) and per-card wind phase in `aLeafPhase`.
- */
-export function createProceduralTreeGeometry(lodLevel: 0 | 1 = 0): ProceduralTreeParts {
+/** Shared by the cutout canopy, its impostor and the solid leaf version. */
+export function createTreeTrunk(lodLevel: 0 | 1 = 0): THREE.BufferGeometry {
   const trunkParts: THREE.BufferGeometry[] = [];
   const radialSegs = lodLevel === 0 ? 10 : 6;
 
@@ -757,17 +752,22 @@ export function createProceduralTreeGeometry(lodLevel: 0 | 1 = 0): ProceduralTre
     bGeo.translate(0.08, br.yStart, 0);
     trunkParts.push(bGeo);
   }
-  const trunkGeo = mergeSimpleGeometries(trunkParts);
+  return mergeSimpleGeometries(trunkParts);
+}
 
-  // 5 overlapping volumetric canopy cloud lobes
-  const lobes: Array<{ cx: number; cy: number; cz: number; rx: number; ry: number; rz: number; cards: number }> = [
+export function treeLobes(lodLevel: 0 | 1 = 0) {
+  return [
     { cx: 0.0, cy: 4.55, cz: 0.0, rx: 1.65, ry: 1.35, rz: 1.65, cards: lodLevel === 0 ? 52 : 24 },
     { cx: 1.25, cy: 3.65, cz: 0.65, rx: 1.25, ry: 1.05, rz: 1.25, cards: lodLevel === 0 ? 34 : 16 },
     { cx: -1.2, cy: 3.75, cz: 0.55, rx: 1.30, ry: 1.05, rz: 1.25, cards: lodLevel === 0 ? 34 : 16 },
     { cx: 0.25, cy: 3.55, cz: -1.25, rx: 1.32, ry: 1.08, rz: 1.28, cards: lodLevel === 0 ? 34 : 16 },
     { cx: -0.75, cy: 3.35, cz: -0.95, rx: 1.15, ry: 0.95, rz: 1.15, cards: lodLevel === 0 ? 28 : 12 },
   ];
+}
 
+export function createProceduralTreeGeometry(lodLevel: 0 | 1 = 0): ProceduralTreeParts {
+  const trunkGeo = createTreeTrunk(lodLevel);
+  const lobes = treeLobes(lodLevel);
   const totalCards = lobes.reduce((acc, l) => acc + l.cards, 0);
   const positions = new Float32Array(totalCards * 4 * 3);
   const normals = new Float32Array(totalCards * 4 * 3);

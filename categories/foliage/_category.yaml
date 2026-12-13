@@ -1,7 +1,7 @@
 id: foliage
 title: 植被与草海渲染
 title_en: Foliage & Grass Sea Rendering
-description: 覆盖现代开放世界与移动端植被系统的八项技术：传统 Alpha-Test 交叉草片基线（暴露 Early-Z 破坏与 Overdraw 陷阱）、零 Discard 几何实例化万级草海、持久化 Trail RT 动态压草与风场、树冠球形法线迁移与逆光次表面透光、t3ssel8r 实时 3D 像素风草地与旋转防抖管线、运行时烘焙八面体远景 Impostor 森林，GPU 驱动 Compute 裁剪与微多边形植被架构，以及 WebGPU 程序化聚簇草海。
+description: 收录十项植被渲染技术，覆盖裁剪草片、实例化草叶、吉卜力风格草坡、交互压草、像素草地、WebGPU 程序化草海、树冠法线迁移、实体叶片与暖色背光、远景森林替身和 GPU 驱动裁剪。
 default_scene: foliage-meadow
 comparison_axes:
   - key: overdraw_and_early_z
@@ -17,6 +17,12 @@ comparison_axes:
     label: 广域大森林 LOD 扩展性
     description: 万级草叶与大片远景森林下的 DrawCall、三角形预算与跨 LOD 过渡平滑度
 decision_guide:
+  - scenario: 希望近景能看到弯曲的草叶，远景仍像手绘的动画背景
+    recommended_id: foliage/ghibli-grass
+    reason: 用草根位置从坡面取色，让几何草叶组成连续色块，叠加风浪和成簇的野花。
+  - scenario: 近景树木需要清晰的单叶轮廓，希望减少层叠卡片的片元开销
+    recommended_id: foliage/solid-leaf-tree
+    reason: 用封闭几何贴合叶形，传递叶簇法线并加入暖色透光，可对比深度预绘前后的重叠层。
   - scenario: 极低端 GLES 2.0 机型或稀疏灌木点缀（对照基线，警惕 Overdraw！）
     recommended_id: foliage/alpha-card-grass
     reason: 顶点数极低且兼容老旧 GLES 2.0，但 `discard` 破坏 Early-Z 且近景层叠 Overdraw 严重，大面积草海慎用

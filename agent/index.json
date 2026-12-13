@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-13T04:13:59.508Z",
+  "generated_at": "2026-12-13T10:19:28.354Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -56,6 +56,16 @@
       "title": "植被与草海渲染",
       "title_en": "Foliage & Grass Sea Rendering",
       "decision_guide": [
+        {
+          "scenario": "希望近景能看到弯曲的草叶，远景仍像手绘的动画背景",
+          "recommended_id": "foliage/ghibli-grass",
+          "reason": "用草根位置从坡面取色，让几何草叶组成连续色块，叠加风浪和成簇的野花。"
+        },
+        {
+          "scenario": "近景树木需要清晰的单叶轮廓，希望减少层叠卡片的片元开销",
+          "recommended_id": "foliage/solid-leaf-tree",
+          "reason": "用封闭几何贴合叶形，传递叶簇法线并加入暖色透光，可对比深度预绘前后的重叠层。"
+        },
         {
           "scenario": "极低端 GLES 2.0 机型或稀疏灌木点缀（对照基线，警惕 Overdraw！）",
           "recommended_id": "foliage/alpha-card-grass",
@@ -1255,6 +1265,111 @@
         "spec": "categories/foliage/procedural-grass/spec.md",
         "core_files": [
           "categories/foliage/procedural-grass/core/meadow.wgsl"
+        ]
+      }
+    },
+    {
+      "id": "foliage/solid-leaf-tree",
+      "title": "风格化树木 · 实体叶片、法线传递与 Early-Z",
+      "title_en": "Stylized Trees · Solid Leaves, Normal Transfer and Early-Z",
+      "category": "foliage",
+      "tags": [
+        "foliage",
+        "stylized-tree",
+        "normal-transfer",
+        "low-poly",
+        "instancing",
+        "backlighting",
+        "early-z",
+        "overdraw"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "instanced_arrays",
+        "depth_test",
+        "derivatives"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 1,
+      "texture_taps": "叶片零纹理采样",
+      "alu_level": "medium",
+      "bandwidth_level": "low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "叶片轮廓由几何决定，局部朝向不同的叶片呈现连续的体积明暗。",
+      "sacrifices": "每片叶有 24 个三角形，开启预绘会重复提交树冠。密集远景可能受微三角形限制。",
+      "fallback_to": "foliage/stylized-tree-foliage",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "foliage_normal_transfer_offline_vs_runtime",
+        "foliage_trunk_canopy_wind_detachment",
+        "foliage_far_subpixel_blade_thinning"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/foliage/solid-leaf-tree/meta.yaml",
+        "spec": "categories/foliage/solid-leaf-tree/spec.md",
+        "core_files": [
+          "categories/foliage/solid-leaf-tree/core/leaf.frag.glsl",
+          "categories/foliage/solid-leaf-tree/core/leaf.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "foliage/ghibli-grass",
+      "title": "吉卜力风格草坡 · 模型草与地表取色",
+      "title_en": "Ghibli-Style Meadow · Instanced Grass and Root Color",
+      "category": "foliage",
+      "tags": [
+        "foliage",
+        "stylized-grass",
+        "instancing",
+        "root-color",
+        "wind",
+        "webgl2",
+        "lod",
+        "frustum-culling"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "instanced_arrays",
+        "vertex_texture_fetch"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 0,
+      "texture_taps": "草叶片元零采样，顶点阶段读取三次 RG8 数据",
+      "alu_level": "medium",
+      "bandwidth_level": "low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "varying",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "分块剔除视野外草叶，按距离渐进减密。保留一次实例绘制和稳定的草根取色。",
+      "sacrifices": "分块数据占用额外内存，转动相机时需要重新压紧并上传部分实例数据。省略逐叶投影。",
+      "fallback_to": "foliage/alpha-card-grass",
+      "upgrade_to": "foliage/interactive-trampling-wind",
+      "porting_hazards": [
+        "foliage_root_terrain_color_matching",
+        "foliage_far_subpixel_blade_thinning"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/foliage/ghibli-grass/meta.yaml",
+        "spec": "categories/foliage/ghibli-grass/spec.md",
+        "core_files": [
+          "categories/foliage/ghibli-grass/core/meadow.frag.glsl",
+          "categories/foliage/ghibli-grass/core/meadow.vert.glsl",
+          "categories/foliage/ghibli-grass/core/sky.frag.glsl"
         ]
       }
     },

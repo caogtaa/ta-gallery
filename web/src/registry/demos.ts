@@ -157,6 +157,14 @@ const DEMO_LOADERS: Record<string, () => Promise<TechniqueFactory>> = {
     const mod = await import('@categories/foliage/interactive-trampling-wind/demo');
     return mod.createInteractiveTramplingWindRuntime;
   },
+  'foliage/ghibli-grass': async () => {
+    const mod = await import('@categories/foliage/ghibli-grass/demo');
+    return mod.createGhibliGrassRuntime;
+  },
+  'foliage/solid-leaf-tree': async () => {
+    const mod = await import('@categories/foliage/solid-leaf-tree/demo');
+    return mod.createSolidLeafTreeRuntime;
+  },
   'foliage/stylized-tree-foliage': async () => {
     const mod = await import('@categories/foliage/stylized-tree-foliage/demo');
     return mod.createStylizedTreeFoliageRuntime;

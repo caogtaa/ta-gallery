@@ -1,9 +1,39 @@
 {
   "category": {
     "title": "Foliage & Grass Sea Rendering",
-    "description": "Eight techniques behind modern open-world and mobile vegetation: the legacy alpha-test card baseline that exposes Early-Z breakage and overdraw, zero-discard instanced grass at tens of thousands of blades, persistent trail-RT trampling with wind, spherical normal transfer and backlit translucency for canopies, t3ssel8r's real-time 3D pixel-art grass with rotation-stable texel snapping, runtime-baked octahedral impostors for distant forests, GPU-driven compute culling with micro-polygon foliage, and WebGPU grass clumps."
+    "description": "Ten foliage techniques covering cutout cards, instanced blades, painterly meadows, interactive wind and trampling, pixel grass, WebGPU grass, canopy normal transfer, solid leaves with warm backlighting, distant impostors and GPU culling."
   },
   "techniques": {
+    "foliage/ghibli-grass": {
+      "summary": "Instanced blades sample the hillside palette at their roots. Wind sweeps past clusters of yellow flowers under a bank of clouds.",
+      "mobileTier": "Low quality caps the field at 44,000 blades. Shorten the LOD range to reduce distant geometry.",
+      "tbdrNotes": "Opaque blades write depth without cutouts. Thin triangles still cost vertex and binning work.",
+      "textureTaps": "Three RG8 reads per grass vertex and none per grass fragment.",
+      "memoryNotes": "The cell data and the draw buffer use 5.04 MB each at 36 bytes per blade. The draw buffer also resides on the GPU. The shared noise field uses 128 KiB.",
+      "gains": "Frustum culling and gradual thinning keep root colors stable and retain a single draw for the blades.",
+      "sacrifices": "Cells require additional memory. Moving the camera can trigger compaction and buffer uploads. No individual blade shadows.",
+      "bestFor": "Stylized hillsides, flower meadows and animation backgrounds",
+      "avoidWhen": "Precise shadows, persistent footprints or very large landscapes are essential",
+      "externalRepos": [
+        { "engine": "Blender", "title": "Kristof Dedene · Ghibli/BoTW Anime Stylized Grass in Blender", "url": "https://www.youtube.com/watch?v=6hyztL8btlY", "notes": "The source tutorial covers hair particles, terrain color and emission shading." },
+        { "engine": "Bilibili", "title": "Blender Open Subtitles · Grass (EEVEE)", "url": "https://www.bilibili.com/video/BV1NK411g7jF/?p=4", "notes": "Part four presents the same tutorial with Chinese subtitles." }
+      ]
+    },
+    "foliage/solid-leaf-tree": {
+      "summary": "Closed low-poly leaves inherit the normals of ellipsoidal clusters. Compare warm backlighting and coverage before and after a depth prepass.",
+      "mobileTier": "Use on nearby trees. Reduce leaf density and test both depth modes on the target device.",
+      "tbdrNotes": "The opaque shader permits early depth tests. Tilers may already remove hidden surfaces, making the extra geometry pass costly.",
+      "textureTaps": "No leaf texture reads.",
+      "memoryNotes": "72 bytes per leaf instance. Three trees share a buffer and reuse the current depth attachment.",
+      "gains": "Solid silhouettes and coherent lighting across differently oriented leaves.",
+      "sacrifices": "24 triangles per leaf, submitted twice with the prepass on.",
+      "bestFor": "Close views of stylized tree crowns",
+      "avoidWhen": "Most leaves are smaller than one pixel",
+      "externalRepos": [
+        { "engine": "Bilibili", "title": "迷有事 · Styling trees", "url": "https://www.bilibili.com/video/BV1iTC1z7EgB/", "notes": "Reference for grouped lighting and warm backlight." },
+        { "engine": "WebGL", "title": "MDN · depthFunc", "url": "https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/depthFunc", "notes": "Depth comparison modes." }
+      ]
+    },
     "foliage/procedural-grass": {
       "summary": "WebGPU scatters Voronoi clumps on terrain, culls blades and draws cubic curves indirectly. Falls back to the WebGL2 instanced demo.",
       "mobileTier": "Use the low candidate budget on mobile WebGPU.",

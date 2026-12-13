@@ -1,0 +1,57 @@
+id: foliage/solid-leaf-tree
+title: 风格化树木 · 实体叶片、法线传递与 Early-Z
+title_en: Stylized Trees · Solid Leaves, Normal Transfer and Early-Z
+category: foliage
+order: 9
+tags: [foliage, stylized-tree, normal-transfer, low-poly, instancing, backlighting, early-z, overdraw]
+summary: 用封闭的低多边形叶片代替透明裁剪卡片。把椭球叶簇的法线传给单叶，给背光的薄边补上暖色，用深度预绘和覆盖热力图观察重叠。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: [instanced_arrays, depth_test, derivatives]
+  precision: {position: highp, shading: highp}
+mobile:
+  suitability: conditional
+  tier_guidance: 优先用于近景树木。先降低叶片密度，再在目标设备上比较单遍和深度预绘。
+  tbdr_notes: 不透明封闭几何允许硬件提前进行深度测试。分块 GPU 可能已消除隐藏表面，预绘会增加顶点和分箱成本。
+  early_z_impact: none
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 1
+  render_targets: []
+  texture_taps_per_pixel: 叶片零纹理采样
+  alu_level: medium
+  bandwidth_level: low
+  memory_notes: 每个叶片实例 18 个浮点数，共 72 字节。三棵树共用一个实例缓冲。预绘复用当前深度缓冲。
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/leaf.frag.glsl
+    work_registers: 32
+    uniform_registers: 64
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles: {arithmetic: 2.5, load_store: 0, texture: 0, varying: 1.12, bound: arith_fma}
+    longest_path_cycles: {arithmetic: 2.5, load_store: 0, texture: 0, varying: 1.12, bound: arith_fma}
+tradeoffs:
+  gains: 叶片轮廓由几何决定，局部朝向不同的叶片呈现连续的体积明暗。
+  sacrifices: 每片叶有 24 个三角形，开启预绘会重复提交树冠。密集远景可能受微三角形限制。
+  best_for: 可环绕观察的近景风格化树冠
+  avoid_when: 叶片小于像素或大规模森林远景
+  fallback_to: foliage/stylized-tree-foliage
+  upgrade_to: null
+porting_hazards: [foliage_normal_transfer_offline_vs_runtime, foliage_trunk_canopy_wind_detachment, foliage_far_subpixel_blade_thinning]
+demo:
+  mode: webgl2
+  scene: foliage-meadow
+  entry: ./demo.ts
+  external_repos:
+    - engine: Bilibili
+      title: 迷有事 · 风格化的树木怎么做才好看
+      url: https://www.bilibili.com/video/BV1iTC1z7EgB/
+      notes: 参考树冠明暗分组和背光配色，本例使用不透明实体几何。
+    - engine: WebGL
+      title: MDN · depthFunc
+      url: https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/depthFunc
+      notes: 比较 LESS 与 EQUAL 的通过条件。
