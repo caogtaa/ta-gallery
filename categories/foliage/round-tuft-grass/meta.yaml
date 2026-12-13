@@ -1,0 +1,53 @@
+id: foliage/round-tuft-grass
+title: 绒绒草 · 圆瓣草簇与地表取色
+title_en: Fluffy Grass · Rounded Billboards and Terrain Color
+category: foliage
+order: 11
+tags: [foliage, stylized-grass, billboard, alpha-test, instancing, root-color, mipmap, lod, webgl2]
+summary: 每簇草用一个面向相机的四边面。四种矮圆轮廓在坡面上随机铺开，从脚下取色，远处用 Mipmap 柔化色块并逐步减少草簇。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: [instanced_arrays, vertex_texture_fetch, alpha_cutout_discard]
+  precision: {position: highp, shading: highp}
+mobile:
+  suitability: conditional
+  tier_guidance: 低档最多 24,000 簇。低机位重叠多，优先减小草簇或降低密度。
+  tbdr_notes: 弧面深度缓解草簇交叠跳变，但显式写深度可能推迟深度测试。关闭弧面深度可比较低机位的填充开销。
+  early_z_impact: depth_write_break
+  overdraw_risk: high
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: 每个草簇片元读一次轮廓，每顶点读取两次属性和一次地表色。坡面每片元读一次地表色。
+  alu_level: medium
+  bandwidth_level: medium
+  memory_notes: 64,000 簇的静态属性占 2.05 MB，动态编号最多 256 KB。颜色和遮罩含 Mipmap 合计约 384 KiB，共享噪声为 128 KiB。
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/tuft.frag.glsl
+    work_registers: 23
+    uniform_registers: 30
+    stack_spilling: false
+    has_late_zs_update: true
+    shortest_path_cycles: {arithmetic: 0.09, load_store: 0, texture: 0.25, varying: 0.38, bound: varying}
+    longest_path_cycles: {arithmetic: 0.47, load_store: 0, texture: 0.25, varying: 1.12, bound: varying}
+tradeoffs:
+  gains: 一次实例绘制，每簇两个三角形。地面和草簇延续同一片颜色，减密后间隙也能自然衔接。
+  sacrifices: 四边面随视角旋转，缺少单叶视差和投影。近处的草片重叠会增加片元开销。
+  best_for: 卡通草甸、俯视探索场景、低矮彩色地被
+  avoid_when: 需要贴地观察单片草叶、真实光照或大面积低角度透视
+  fallback_to: foliage/alpha-card-grass
+  upgrade_to: foliage/ghibli-grass
+porting_hazards: [foliage_alpha_test_early_z_late_zs, foliage_alpha_mipmap_coverage_fade, foliage_root_terrain_color_matching]
+demo:
+  mode: webgl2
+  scene: foliage-meadow
+  entry: ./demo.ts
+  external_repos:
+    - engine: Bilibili
+      title: 猫见樱 · 星布谷地的绒绒草效果真不错，学了。
+      url: https://www.bilibili.com/video/BV1BcCFz9EHk/
+      notes: 参考草簇的矮圆轮廓、绿色与金黄色块及远景层次。

@@ -1,9 +1,23 @@
 {
   "category": {
     "title": "Foliage & Grass Sea Rendering",
-    "description": "Ten foliage techniques covering cutout cards, instanced blades, painterly meadows, interactive wind and trampling, pixel grass, WebGPU grass, canopy normal transfer, solid leaves with warm backlighting, distant impostors and GPU culling."
+    "description": "Eleven foliage techniques covering cutout cards, instanced blades, painterly meadows, fluffy grass, interactive wind and trampling, pixel grass, WebGPU grass, canopy normal transfer, solid leaves with warm backlighting, distant impostors and GPU culling."
   },
   "techniques": {
+    "foliage/round-tuft-grass": {
+      "summary": "Each tuft uses one camera-facing quad and one of four rounded masks. Tufts sample the terrain at their roots. Mipmaps soften distant colors as density falls.",
+      "mobileTier": "Low quality caps the field at 24,000 tufts. Reduce size or density to limit overlap at grazing angles.",
+      "tbdrNotes": "Curved depth reduces popping between overlapping tufts but may delay depth tests. Toggle it off to compare fill cost at grazing angles.",
+      "textureTaps": "One mask read per tuft fragment. Two attribute reads and one terrain color read per vertex. One color read per ground fragment.",
+      "memoryNotes": "64,000 tufts use 2.05 MB of static attributes and up to 256 KB of IDs. Color and mask textures with mipmaps use about 384 KiB plus 128 KiB of shared noise.",
+      "gains": "Two triangles per tuft in one instanced draw. The shared palette keeps gaps consistent with the surrounding grass at lower densities.",
+      "sacrifices": "Cards rotate with the view and lack individual blade parallax and shadows. Close overlap increases fragment cost.",
+      "bestFor": "Cartoon meadows, overhead exploration and low colorful ground cover",
+      "avoidWhen": "The camera needs to resolve individual blades or realistic lighting at grazing angles",
+      "externalRepos": [
+        { "engine": "Bilibili", "title": "猫见樱 · Fluffy grass inspired by Petit Planet", "url": "https://www.bilibili.com/video/BV1BcCFz9EHk/", "notes": "Visual reference for rounded tufts, patches of green and gold and soft distant colors." }
+      ]
+    },
     "foliage/ghibli-grass": {
       "summary": "Instanced blades sample the hillside palette at their roots. Wind sweeps past clusters of yellow flowers under a bank of clouds.",
       "mobileTier": "Low quality caps the field at 44,000 blades. Shorten the LOD range to reduce distant geometry.",

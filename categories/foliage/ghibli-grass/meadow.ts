@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GrassLod } from './lod';
 
 const tau = Math.PI * 2;
-function sequence(seed: number) {
+export function sequence(seed: number) {
   return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
 }
 

@@ -156,6 +156,7 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
     { label: '高度混合 vs 三平面悬崖', label_en: 'Height blend vs triplanar cliffs', leftId: 'terrain/height-blend-terrain', rightId: 'terrain/triplanar-cliff-terrain' },
   ],
   foliage: [
+    { label: '绒绒草 vs 吉卜力模型草', label_en: 'Round tufts vs modeled blades', leftId: 'foliage/round-tuft-grass', rightId: 'foliage/ghibli-grass' },
     { label: '吉卜力风格草坡 vs 几何草海', label_en: 'Painted hillside vs lit blades', leftId: 'foliage/ghibli-grass', rightId: 'foliage/instanced-blade-grass' },
     { label: '树冠 · 裁剪卡片 vs 实体叶片', label_en: 'Canopy · Cutout cards vs solid leaves', leftId: 'foliage/stylized-tree-foliage', rightId: 'foliage/solid-leaf-tree' },
     { label: '实例化草叶 vs WebGPU 聚簇草海', label_en: 'Instanced blades vs WebGPU clumps', leftId: 'foliage/instanced-blade-grass', rightId: 'foliage/procedural-grass' },
