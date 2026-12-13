@@ -3,4 +3,5 @@ dist/
 .DS_Store
 Thumbs.db
 *.local
+/web/local-aoi/
 web/src/generated/

@@ -26,7 +26,7 @@ const PLAZA_MAX_Z = 3.2;
 class SharedPlanarLocomotionController {
   private keys = new Set<string>();
   private initialized = false;
-  private lastManualFrameTime = 0;
+  private lastManualFrameTime?: number;
 
   // Persistent manual state
   private manualX = 0;
@@ -84,12 +84,9 @@ class SharedPlanarLocomotionController {
     this.ensureKeyboardBound();
 
     if (mode === 'manual') {
-      const now = performance.now();
-      const dt = this.lastManualFrameTime > 0 ? Math.min((now - this.lastManualFrameTime) / 1000, 0.05) : 0;
-      if (dt >= 0.004) {
-        this.lastManualFrameTime = now;
-        this.stepManual(animate ? dt : 0, gait);
-      }
+      const dt = Math.min(elapsedSeconds - (this.lastManualFrameTime ?? elapsedSeconds), 0.05);
+      this.lastManualFrameTime = elapsedSeconds;
+      if (animate && dt > 0) this.stepManual(dt, gait);
       return {
         x: this.manualX,
         z: this.manualZ,
@@ -102,7 +99,7 @@ class SharedPlanarLocomotionController {
     }
 
     // Reset manual timer when in patrol mode
-    this.lastManualFrameTime = 0;
+    this.lastManualFrameTime = undefined;
 
     if (gait === 'idle') {
       return {

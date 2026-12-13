@@ -1,0 +1,48 @@
+id: npr/face-shadow-lab
+title: 动漫角色控影 · 面部 SDF、包围盒与刘海投影
+title_en: Anime Portrait Shadows · Face SDF, Box Proxy and Fringe
+category: npr
+order: 10
+tags: [anime-npr, face-sdf, material-id, shadow-map, aabb, depth-texture, character]
+summary: 导入本地早川葵模型，观察待机、行走和奔跑时的面部明暗、自阴影与刘海投影。可逐项查看光源深度、材质分区与偏移遮挡。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: [depth_texture]
+  precision: {depth: highp, shadow: highp}
+mobile:
+  suitability: conditional
+  tier_guidance: 移动端可先降低光源阴影图分辨率。
+  tbdr_notes: 材质 ID 与相机深度共用一次绘制，跨 Pass 读取需要保存附件。
+  early_z_impact: alpha_test_break
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 2
+  render_targets:
+    - {name: light_color, scale: shadow, format: RGBA8, bytes_per_pixel: 4}
+    - {name: character_id, scale: full, format: RGBA8, bytes_per_pixel: 4}
+    - {name: character_depth, scale: full, format: D24, bytes_per_pixel: 4}
+    - {name: light_depth, scale: shadow, format: D24, bytes_per_pixel: 4}
+  texture_taps_per_pixel: 面部两次距离场采样，偏移深度和材质 ID 各一次，每次光源可见性查询按质量做 1、4 或 9 次比较。
+  alu_level: medium
+  bandwidth_level: medium
+  memory_notes: 视口 RGBA8 与 D24，方形光源目标，另有 1344 × 192 的单通道面部图集。
+static_analysis:
+  malioc: null
+tradeoffs:
+  gains: 脸部阴影形状、环境投影、发丝与衣领遮挡分开控制。
+  sacrifices: 屏幕外遮挡缺失，包围盒内的外物可能被跳过。
+  best_for: 动漫人物近景、角色展示和美术调光
+  avoid_when: 大量人群或必须保留精确接触阴影的画面
+  fallback_to: npr/anime-character-npr
+  upgrade_to: npr/stylized-multibuffer-pipeline
+porting_hazards: [reversed_z_depth_linearization, screen_space_rim_viewport_uv_flip, depth_rim_perspective_scale_clamp]
+demo:
+  mode: webgl2
+  scene: npr-stage
+  entry: ./demo.ts
+  external_repos:
+    - engine: FBX
+      title: 早川葵 · BOOTH 免费下载
+      url: https://booth.pm/en/items/5405703
+      notes: © 2024 WARPSTORE。下载并解包后从实验室导入模型文件夹，发布包不包含原始模型或贴图。

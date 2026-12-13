@@ -246,6 +246,11 @@ function stripHorizontalHipsDrift(clip: THREE.AnimationClip): THREE.AnimationCli
   return cloned;
 }
 
+export async function loadXbotMotion() {
+  const { gltf, clips } = await getCharacterBundle('xbot');
+  return { source: SkeletonUtils.clone(gltf.scene), clips };
+}
+
 function getCharacterBundle(id: NprCharacterId): Promise<CachedCharacterBundle> {
   let p = bundlePromises.get(id);
   if (!p) {

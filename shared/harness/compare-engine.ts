@@ -8,6 +8,7 @@ export type SceneCameraPreset =
   | 'fog-valley'
   | 'fog-basin'
   | 'npr-stage'
+  | 'npr-portrait'
   | 'post-stage'
   | 'terrain-ridge'
   | 'foliage-meadow'
@@ -34,6 +35,10 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
   'npr-stage': {
     pos: [0.8, 2.85, 8.8],
     target: [0.0, 1.05, -0.4],
+  },
+  'npr-portrait': {
+    pos: [0.038, 1.44, 1.19],
+    target: [0, 1.43, 0.65],
   },
   'post-stage': {
     pos: [0.4, 2.55, 6.4],
@@ -88,6 +93,8 @@ export interface CompareEngineCallbacks {
 export class CompareEngine {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly camera: THREE.PerspectiveCamera;
+  private readonly followCamera = new THREE.PerspectiveCamera();
+  private framedPortrait = false;
   private readonly controls: OrbitControls;
   private readonly container: HTMLElement;
   private readonly callbacks: CompareEngineCallbacks;
@@ -167,7 +174,12 @@ export class CompareEngine {
   }
 
   private applyControlsLimits() {
-    if (this.cameraPreset === 'water-cove' || this.cameraPreset === 'open-ocean') {
+    this.camera.near = this.cameraPreset === 'npr-portrait' ? 0.02 : 0.25;
+    this.camera.updateProjectionMatrix();
+    if (this.cameraPreset === 'npr-portrait') {
+      this.controls.minDistance = 0.32;
+      this.controls.maxPolarAngle = Math.PI * 0.5;
+    } else if (this.cameraPreset === 'water-cove' || this.cameraPreset === 'open-ocean') {
       // Allow all water scenes to orbit/dive smoothly below Y = 0 and look up toward Snell's Window
       this.controls.maxPolarAngle = Math.PI * 0.92;
       this.controls.minDistance = 2.0;
@@ -184,6 +196,14 @@ export class CompareEngine {
     if (applyImmediately) {
       this.resetCamera();
     }
+  }
+
+  public frameFullPortrait() {
+    if (this.cameraPreset !== 'npr-portrait') return;
+    this.controls.target.set(0, 0.83, 0.65);
+    this.camera.position.set(0.12, 1.03, 0.65 + Math.max(2.36, 1.15 / this.camera.aspect));
+    this.controls.update();
+    this.camera.updateMatrixWorld();
   }
 
   public resetCamera() {
@@ -364,7 +384,17 @@ export class CompareEngine {
     this.renderer.clear(true, true, true);
 
     if (runtime) {
-      runtime.renderViewport(this.renderer, this.camera, vp, this.constraints);
+      const offsets = this.cameraPreset === 'npr-portrait' && runtime.portraitOffsets;
+      let camera = this.camera;
+      if (offsets) {
+        if (!this.framedPortrait) this.frameFullPortrait();
+        // Keep the OrbitControls camera independent of the moving subject.
+        camera = this.followCamera.copy(this.camera);
+        camera.position.add(this.controls.target.y > 1.2 ? offsets.face : offsets.body);
+        camera.updateMatrixWorld();
+      }
+      this.framedPortrait = !!offsets;
+      runtime.renderViewport(this.renderer, camera, vp, this.constraints);
     }
   }
 

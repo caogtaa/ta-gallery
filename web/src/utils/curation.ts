@@ -142,6 +142,7 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
     { label: '光线步进 vs Froxel 体积雾', label_en: 'Raymarch vs froxel volumetrics', leftId: 'fog/raymarched-volumetric-fog', rightId: 'fog/froxel-volumetric-fog' },
   ],
   npr: [
+    { label: '面部投影 vs 深度边缘光', label_en: 'Face shadows vs depth rim', leftId: 'npr/face-shadow-lab', rightId: 'npr/anime-character-npr' },
     { label: '法线外扩 vs 屏幕空间描边', label_en: 'Inverted hull vs screen-space outline', leftId: 'npr/inverted-hull-outline', rightId: 'npr/screen-space-outline' },
     { label: '赛璐璐角色 vs 油画滤镜', label_en: 'Cel character vs painterly filter', leftId: 'npr/anime-character-npr', rightId: 'npr/kuwahara-painterly' },
   ],

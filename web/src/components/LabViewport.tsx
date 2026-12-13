@@ -469,6 +469,14 @@ export const LabViewport: React.FC<LabViewportProps> = ({
               <span className="hidden font-mono text-[11px] text-slate-500 sm:inline">
                 {t('lab.fps', { n: fps })}
               </span>
+              {activeScene === 'npr-portrait' && (
+                <button
+                  onClick={() => engineRef.current?.frameFullPortrait()}
+                  className="rounded-lg border border-slate-700 bg-[#0d0b08] px-2.5 py-1 text-xs text-slate-300 hover:border-cyan-500/50"
+                >
+                  {lang === 'en' ? 'Full body' : '全身视角'}
+                </button>
+              )}
               <button
                 onClick={() => engineRef.current?.resetCamera()}
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-[#0d0b08] px-2.5 py-1 text-xs text-slate-300 transition hover:border-cyan-500/50 hover:text-cyan-200"
@@ -581,6 +589,10 @@ export const LabViewport: React.FC<LabViewportProps> = ({
 
         {/* Right: Hardware Constraints & Technique Params */}
         <ConstraintPanel
+          onLoadPortrait={leftId === 'npr/face-shadow-lab' || (isComparing && rightId === 'npr/face-shadow-lab') ? files => {
+            leftRuntimeRef.current?.loadLocalFiles?.(files);
+            rightRuntimeRef.current?.loadLocalFiles?.(files);
+          } : undefined}
           activeScene={activeScene}
           constraints={constraints}
           onChangeConstraints={onChangeConstraints}

@@ -75,14 +75,8 @@ export interface NprStageController {
   dispose: () => void;
 }
 
-/**
- * Unified NPR stage combining:
- * - Stylized procedural courtyard (`npr-courtyard`)
- * - Stylized sky backdrop
- * - Asynchronous humanoid character loader with per-style default + runtime character switching
- * - Synchronized anti-foot-sliding planar locomotion controller (patrol + WASD manual)
- */
-export function createNprStage(options: NprStageOptions): NprStageController {
+/** The common environment can also host a technique's own rig. */
+export function createNprEnvironment(options: Pick<NprStageOptions, 'createMaterial' | 'linearOutput'>) {
   const scene = new THREE.Scene();
 
   // Sky backdrop
@@ -162,6 +156,31 @@ export function createNprStage(options: NprStageOptions): NprStageController {
   );
   scene.add(courtyard.root);
 
+  return {
+    scene,
+    courtyard,
+    contactDisc,
+    updateSky(camera: THREE.Camera, lightDir: THREE.Vector3) {
+      viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      invViewProj.copy(viewProj).invert();
+      skyMat.uniforms.uInvViewProj.value.copy(invViewProj);
+      skyMat.uniforms.uCameraPos.value.copy(camera.position);
+      skyMat.uniforms.uLightDir.value.copy(lightDir);
+    },
+    dispose() {
+      courtyard.dispose();
+      skyGeo.dispose();
+      skyMat.dispose();
+      contactGeo.dispose();
+      contactMat.dispose();
+    },
+  };
+}
+
+/** Shared environment plus the selectable, animated humanoid. */
+export function createNprStage(options: NprStageOptions): NprStageController {
+  const environment = createNprEnvironment(options);
+  const { scene, courtyard, contactDisc } = environment;
   // Humanoid character lifecycle (supports instant hot-swap when user switches character override!)
   let activeCharacter: LoadedHumanoidInstance | null = null;
   let desiredCharId: NprCharacterId = options.defaultCharacter;
@@ -219,7 +238,7 @@ export function createNprStage(options: NprStageOptions): NprStageController {
     getCharacter: () => activeCharacter,
     getActiveCharacterId: () => desiredCharId,
     getLastPose: () => lastPose,
-    update: (elapsedSeconds, constraints, lightDir) => {
+    update: (elapsedSeconds, constraints) => {
       desiredCharId = constraints.nprCharacter === 'auto' ? options.defaultCharacter : constraints.nprCharacter;
       ensureCharacter(desiredCharId);
 
@@ -238,15 +257,8 @@ export function createNprStage(options: NprStageOptions): NprStageController {
       if (activeCharacter) {
         activeCharacter.applyPose(pose, constraints.animate ? dt : 0);
       }
-      skyMat.uniforms.uLightDir.value.copy(lightDir);
     },
-    updateSky: (camera, lightDir) => {
-      viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-      invViewProj.copy(viewProj).invert();
-      skyMat.uniforms.uInvViewProj.value.copy(invViewProj);
-      skyMat.uniforms.uCameraPos.value.copy(camera.position);
-      skyMat.uniforms.uLightDir.value.copy(lightDir);
-    },
+    updateSky: environment.updateSky,
     dispose: () => {
       disposed = true;
       loadSeq++;
@@ -255,11 +267,7 @@ export function createNprStage(options: NprStageOptions): NprStageController {
         activeCharacter.dispose();
         activeCharacter = null;
       }
-      courtyard.dispose();
-      skyGeo.dispose();
-      skyMat.dispose();
-      contactGeo.dispose();
-      contactMat.dispose();
+      environment.dispose();
     },
   };
 }

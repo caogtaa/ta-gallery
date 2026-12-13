@@ -235,6 +235,10 @@ export interface ViewportRect {
 }
 
 export interface TechniqueRuntime {
+  /** Resolve false to preserve the existing gallery shot when local assets are unavailable. */
+  readonly readyForCapture?: Promise<boolean>;
+  readonly portraitOffsets?: { body: THREE.Vector3; face: THREE.Vector3 };
+  loadLocalFiles?(files: File[]): void;
   readonly id: string;
   getControls(): TechniqueControlDef[];
   getParams(): Record<string, number | boolean | string>;

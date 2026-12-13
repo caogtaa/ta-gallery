@@ -122,7 +122,14 @@ async function run(job: Job) {
       waitUntil: 'domcontentloaded',
       timeout: 60_000,
     });
-    await page.waitForFunction(() => document.body.dataset.demoReady === '1', undefined, { timeout: 45_000 });
+    const status = await page.waitForFunction(() => {
+      const ready = document.body.dataset.demoReady;
+      return ready === '1' || ready === 'skip' ? ready : false;
+    }, undefined, { timeout: 45_000 });
+    if (await status.jsonValue() === 'skip') {
+      console.log(`SKIPPED ${job.id}: local assets unavailable, preserving existing shot`);
+      return;
+    }
     await page.waitForTimeout(job.settleMs);
     await page.locator('[data-capture-canvas] canvas').screenshot({
       path: job.out,

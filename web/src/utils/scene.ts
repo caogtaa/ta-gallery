@@ -15,6 +15,7 @@ const SCENE_PRESETS: Record<string, SceneCameraPreset> = {
 };
 
 export function scenePresetFor(scene: string, ...techniques: string[]): SceneCameraPreset {
+  if (scene === 'npr-stage' && techniques.includes('npr/face-shadow-lab') && techniques.every(id => !id || id === 'npr/face-shadow-lab')) return 'npr-portrait';
   // Keep both sides on the same camera when inspecting the valley floor.
   if (scene === 'fog-valley' && techniques.includes('fog/interactive-ground-fog')) return 'fog-basin';
   if (scene === 'water-cove' && techniques.includes('water/cascaded-fft-ocean')) return 'open-ocean';

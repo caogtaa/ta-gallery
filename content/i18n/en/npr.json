@@ -4,6 +4,20 @@
     "description": "The full practical NPR stack: GLES 2.0 MatCap and cel ramps, inverted-hull outlines with smooth normals, hand-drawn hatching and halftone dots, depth-offset anime rim light, screen-space crease outlines, surface-stable 3D fractal dithering (Obra Dinn-style 1-bit and CMYK print), high-cost anisotropic Kuwahara painterly strokes, and a next-gen optical-flow stylization pipeline."
   },
   "techniques": {
+    "npr/face-shadow-lab": {
+      "summary": "Import a local copy of Hayakawa Aoi to inspect facial shading, self-shadowing and fringe shadows while she stands, walks or runs.",
+      "mobileTier": "WebGL 2. Lower the shadow resolution first on mobile.",
+      "tbdrNotes": "Depth and material IDs share one pass. Sample only across different material groups.",
+      "textureTaps": "Two SDF samples, depth and ID lookups and 1, 4 or 9 comparisons per shadow query.",
+      "memoryNotes": "RGBA8 IDs and D24 depth at viewport resolution plus a square shadow target.",
+      "gains": "Independent artistic control over the face, cast shadows and hair.",
+      "sacrifices": "Screen-space shadows cannot see off-screen occluders.",
+      "bestFor": "Anime portraits and toon lighting studies.",
+      "avoidWhen": "Crowds or scenes requiring accurate contact shadows.",
+      "externalRepos": [
+        { "engine": "FBX", "title": "Hayakawa Aoi · Free download on BOOTH", "url": "https://booth.pm/en/items/5405703", "notes": "© 2024 WARPSTORE. Import your own local copy. The original asset is not bundled." }
+      ]
+    },
     "npr/matcap-stylized": {
       "summary": "Maps the view-space normal directly into spherical texture UVs, baking complex lighting, environment reflection, and artistic rim light into one sample. Zero real-time lighting math makes it the cheapest stylization shortcut on mobile.",
       "mobileTier": "Usable on every mobile tier, including the oldest GLES 2.0 hardware. A great fit for crowds of props, metal, jade, and ceramic looks, and character showcase screens.",

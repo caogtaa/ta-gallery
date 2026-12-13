@@ -17,6 +17,9 @@ comparison_axes:
     label: 移动端成本与资产管线代价
     description: 额外几何/全屏 Pass、带宽与离线烘焙（平滑法线、ILM/SDF 通道贴图）的综合成本
 decision_guide:
+  - scenario: 动漫人物特写，需要控制鼻影、刘海投影和环境遮挡
+    recommended_id: npr/face-shadow-lab
+    reason: 用面部 SDF、包围盒代理采样和材质 ID 将三类阴影分开调节。
   - scenario: 极限低端机 / 陶瓷玉石特质材质 / 无需响应动态太阳光
     recommended_id: npr/matcap-stylized
     reason: 单次视空间法线贴图采样即可伪造复杂打光质感，ALU 极致低廉但光向固定

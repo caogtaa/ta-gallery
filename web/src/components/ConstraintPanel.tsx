@@ -14,6 +14,7 @@ import type {
 import { useI18n } from '../i18n';
 
 interface ConstraintPanelProps {
+  onLoadPortrait?: (files: File[]) => void;
   activeScene: SceneCameraPreset;
   constraints: GlobalConstraints;
   onChangeConstraints: (next: GlobalConstraints) => void;
@@ -108,6 +109,7 @@ function ParamControlList({
 }
 
 export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
+  onLoadPortrait,
   activeScene,
   constraints,
   onChangeConstraints,
@@ -157,10 +159,28 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
 
   return (
     <aside className={`flex h-full flex-col gap-4 overflow-y-auto border-l border-slate-800 bg-[#12100d] p-4 ${
-      activeScene === 'fog-basin' || activeScene === 'open-ocean' ? 'lg:max-h-[clamp(600px,100dvh-56px,900px)]' : ''
+      onLoadPortrait || activeScene === 'fog-basin' || activeScene === 'open-ocean' ? 'lg:max-h-[clamp(600px,100dvh-56px,900px)]' : ''
     }`}>
+      {onLoadPortrait && (
+        <section className="space-y-2 rounded-xl border border-slate-800 bg-[#17150f] p-3 text-xs">
+          <div className="flex items-center justify-between">
+            <strong className="text-slate-200">{lang === 'en' ? 'Hayakawa Aoi' : '早川葵'}</strong>
+            <a href="https://booth.pm/en/items/5405703" target="_blank" rel="noopener noreferrer" className="text-cyan-300 underline underline-offset-2">
+              {lang === 'en' ? 'Free on BOOTH ↗' : 'BOOTH 免费下载 ↗'}
+            </a>
+          </div>
+          <label className="block cursor-pointer rounded-md border border-slate-700 px-2 py-1.5 text-center text-slate-200 hover:border-cyan-500">
+            {lang === 'en' ? 'Choose unpacked model folder' : '导入已解包的模型文件夹'}
+            <input type="file" className="sr-only" multiple {...{webkitdirectory:''}} onChange={e=>{
+              if (e.target.files?.length) onLoadPortrait(Array.from(e.target.files));
+              e.target.value='';
+            }}/>
+          </label>
+          <p className="text-[10px] text-slate-400">{lang === 'en' ? 'FBX + textures · Local only' : 'FBX 与贴图仅在本地读取'} · © 2024 WARPSTORE</p>
+        </section>
+      )}
       {/* NPR Character & Anti-Foot-Sliding Locomotion Controls */}
-      {activeScene === 'npr-stage' && (
+      {(activeScene === 'npr-stage' || activeScene === 'npr-portrait') && (
         <section className="space-y-3 rounded-xl border border-indigo-500/30 bg-[#17150f] p-3.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-100">
@@ -170,7 +190,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
             <span className="font-mono text-[10px] text-indigo-300">{t('npr.mixamo')}</span>
           </div>
 
-          <div className="space-y-1">
+          {activeScene === 'npr-stage' ? <div className="space-y-1">
             <div className="text-[11px] font-medium text-slate-400">{t('npr.model')}</div>
             <select
               value={constraints.nprCharacter}
@@ -182,7 +202,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
               <option value="michelle">{t('npr.michelle')}</option>
               <option value="soldier">{t('npr.soldier')}</option>
             </select>
-          </div>
+          </div> : <div className="text-[11px] text-slate-400">{lang === 'en' ? 'For the locally loaded Aoi model' : '动作仅适用于本地加载的早川葵'}</div>}
 
           <div className="space-y-1">
             <div className="flex items-center justify-between text-[11px] text-slate-400">

@@ -19,14 +19,33 @@ export function CaptureStage({ tech }: { tech: CatalogTechnique }) {
 
     const scene = tech.demo.scene;
     const constraints = { ...DEFAULT_CONSTRAINTS, ...(SCENE_DEFAULT_LIGHTING[scene] ?? {}) };
+    const preset = scenePresetFor(scene, tech.id);
+    if (preset === 'npr-portrait') {
+      constraints.nprGait = 'idle';
+      constraints.animate = false;
+    }
     const engine = new CompareEngine(host, constraints);
-    engine.setCameraPreset(scenePresetFor(scene, tech.id), true);
+    engine.setCameraPreset(preset, true);
     engine.setLayoutMode('single');
 
-    loadTechniqueFactory(tech.id).then((factory) => {
+    loadTechniqueFactory(tech.id).then(async (factory) => {
       if (cancelled) return;
       const runtime = factory ? factory() : null;
       engine.setRuntimes(runtime, null);
+      if (runtime?.readyForCapture) {
+        const ready = await runtime.readyForCapture;
+        if (cancelled) return;
+        if (!ready) {
+          document.body.dataset.demoReady = 'skip';
+          return;
+        }
+      }
+      if (preset === 'npr-portrait') {
+        // Return to the face after the lab's initial full-body framing.
+        await new Promise(requestAnimationFrame);
+        if (cancelled) return;
+        engine.resetCamera();
+      }
       document.body.dataset.demoReady = runtime ? '1' : '0';
     });
 

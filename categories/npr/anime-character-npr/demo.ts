@@ -88,7 +88,7 @@ export function createAnimeCharacterNprRuntime(): TechniqueRuntime {
         glslVersion: THREE.GLSL3,
         vertexShader: animeVert,
         fragmentShader: animeFrag,
-        defines: isSkinned ? { USE_SKINNING: '' } : undefined,
+        defines: isSkinned ? { USE_SKINNING: '' } : {},
         uniforms: {
           uSceneDepth: { value: null },
           uBaseMap: { value: map ?? whiteTex },

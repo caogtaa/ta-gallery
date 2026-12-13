@@ -58,6 +58,10 @@ const DEMO_LOADERS: Record<string, () => Promise<TechniqueFactory>> = {
     const mod = await import('@categories/npr/hatching-halftone/demo');
     return mod.createHatchingHalftoneRuntime;
   },
+  'npr/face-shadow-lab': async () => {
+    const mod = await import('@categories/npr/face-shadow-lab/demo');
+    return mod.createFaceShadowRuntime;
+  },
   'npr/anime-character-npr': async () => {
     const mod = await import('@categories/npr/anime-character-npr/demo');
     return mod.createAnimeCharacterNprRuntime;

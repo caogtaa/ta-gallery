@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createNprStage } from '@shared/scenes/npr-stage';
+import { createNprStage, type NprStageOptions } from '@shared/scenes/npr-stage';
 import { NPR_COLORS } from '@shared/scenes/npr-courtyard';
 import { getSharedWhiteTexture } from '@shared/scenes/humanoid-rig';
 import { computeLightDirection, countGeometryTriangles, stripGlslVersion } from '@shared/harness/shader-utils';
@@ -13,12 +13,36 @@ import type {
 import celVertRaw from './core/cel-toon.vert.glsl?raw';
 import celFragRaw from './core/cel-toon.frag.glsl?raw';
 
-export function createCelToonRampRuntime(): TechniqueRuntime {
-  const lightDir = new THREE.Vector3(0.5, 0.6, 0.6).normalize();
+export function createCelMaterialFactory(lightDir: THREE.Vector3): NprStageOptions['createMaterial'] {
   const whiteTex = getSharedWhiteTexture();
   const vertSrc = stripGlslVersion(celVertRaw);
   const fragSrc = stripGlslVersion(celFragRaw);
 
+  return ({ color, map, isSkinned, isGround }) =>
+    new THREE.RawShaderMaterial({
+      glslVersion: THREE.GLSL3,
+      vertexShader: vertSrc,
+      fragmentShader: fragSrc,
+      defines: isSkinned ? { USE_SKINNING: '' } : {},
+      uniforms: {
+        uBaseMap: { value: map ?? whiteTex },
+        uAlbedo: { value: color.clone() },
+        uIsGround: { value: isGround ? 1.0 : 0.0 },
+        uLightDir: { value: lightDir },
+        uCameraPos: { value: new THREE.Vector3() },
+        uSunColor: { value: NPR_COLORS.sunColor.clone() },
+        uShadowTint: { value: NPR_COLORS.shadowCoolTint.clone() },
+        uBandCount: { value: 3 },
+        uShadowThreshold: { value: 0.52 },
+        uFeather: { value: 0.032 },
+        uSpecSize: { value: 0.06 },
+        uRimIntensity: { value: 0.55 },
+      },
+    });
+}
+
+export function createCelToonRampRuntime(): TechniqueRuntime {
+  const lightDir = new THREE.Vector3(0.5, 0.6, 0.6).normalize();
   const params: Record<string, number | boolean | string> = {
     bandCount: '3',
     shadowThreshold: 0.52,
@@ -29,27 +53,7 @@ export function createCelToonRampRuntime(): TechniqueRuntime {
 
   const stage = createNprStage({
     defaultCharacter: 'xbot',
-    createMaterial: ({ color, map, isSkinned, isGround }) =>
-      new THREE.RawShaderMaterial({
-        glslVersion: THREE.GLSL3,
-        vertexShader: vertSrc,
-        fragmentShader: fragSrc,
-        defines: isSkinned ? { USE_SKINNING: '' } : undefined,
-        uniforms: {
-          uBaseMap: { value: map ?? whiteTex },
-          uAlbedo: { value: color.clone() },
-          uIsGround: { value: isGround ? 1.0 : 0.0 },
-          uLightDir: { value: lightDir.clone() },
-          uCameraPos: { value: new THREE.Vector3() },
-          uSunColor: { value: NPR_COLORS.sunColor.clone() },
-          uShadowTint: { value: NPR_COLORS.shadowCoolTint.clone() },
-          uBandCount: { value: 3 },
-          uShadowThreshold: { value: 0.52 },
-          uFeather: { value: 0.032 },
-          uSpecSize: { value: 0.06 },
-          uRimIntensity: { value: 0.55 },
-        },
-      }),
+    createMaterial: createCelMaterialFactory(lightDir),
   });
 
   const controls: TechniqueControlDef[] = [
@@ -72,7 +76,6 @@ export function createCelToonRampRuntime(): TechniqueRuntime {
 
   const syncMat = (mat: THREE.Material, wireframe: boolean) => {
     if (!(mat instanceof THREE.RawShaderMaterial)) return;
-    mat.uniforms.uLightDir.value.copy(lightDir);
     mat.uniforms.uBandCount.value = parseInt(String(params.bandCount), 10);
     mat.uniforms.uShadowThreshold.value = Number(params.shadowThreshold);
     mat.uniforms.uFeather.value = Number(params.feather);

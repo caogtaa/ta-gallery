@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-12T20:11:18.921Z",
+  "generated_at": "2026-12-13T04:13:59.508Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -172,6 +172,11 @@
       "title": "风格化渲染 (NPR)",
       "title_en": "Non-Photorealistic Rendering",
       "decision_guide": [
+        {
+          "scenario": "动漫人物特写，需要控制鼻影、刘海投影和环境遮挡",
+          "recommended_id": "npr/face-shadow-lab",
+          "reason": "用面部 SDF、包围盒代理采样和材质 ID 将三类阴影分开调节。"
+        },
         {
           "scenario": "极限低端机 / 陶瓷玉石特质材质 / 无需响应动态太阳光",
           "recommended_id": "npr/matcap-stylized",
@@ -2396,6 +2401,57 @@
         "spec": "categories/npr/stylized-multibuffer-pipeline/spec.md",
         "core_files": [
           "categories/npr/stylized-multibuffer-pipeline/core/temporal-brush-reproject.hlsl.txt"
+        ]
+      }
+    },
+    {
+      "id": "npr/face-shadow-lab",
+      "title": "动漫角色控影 · 面部 SDF、包围盒与刘海投影",
+      "title_en": "Anime Portrait Shadows · Face SDF, Box Proxy and Fringe",
+      "category": "npr",
+      "tags": [
+        "anime-npr",
+        "face-sdf",
+        "material-id",
+        "shadow-map",
+        "aabb",
+        "depth-texture",
+        "character"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "depth_texture"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 2,
+      "texture_taps": "面部两次距离场采样，偏移深度和材质 ID 各一次，每次光源可见性查询按质量做 1、4 或 9 次比较。",
+      "alu_level": "medium",
+      "bandwidth_level": "medium",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "脸部阴影形状、环境投影、发丝与衣领遮挡分开控制。",
+      "sacrifices": "屏幕外遮挡缺失，包围盒内的外物可能被跳过。",
+      "fallback_to": "npr/anime-character-npr",
+      "upgrade_to": "npr/stylized-multibuffer-pipeline",
+      "porting_hazards": [
+        "reversed_z_depth_linearization",
+        "screen_space_rim_viewport_uv_flip",
+        "depth_rim_perspective_scale_clamp"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/npr/face-shadow-lab/meta.yaml",
+        "spec": "categories/npr/face-shadow-lab/spec.md",
+        "core_files": [
+          "categories/npr/face-shadow-lab/core/face-field.ts",
+          "categories/npr/face-shadow-lab/core/portrait.frag.glsl",
+          "categories/npr/face-shadow-lab/core/portrait.vert.glsl"
         ]
       }
     },
