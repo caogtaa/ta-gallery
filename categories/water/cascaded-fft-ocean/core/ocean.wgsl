@@ -22,7 +22,7 @@ fn project(p:vec3f)->vec4f {
 fn band(i:u32)->bool { return mode()<2u || mode()>4u || mode()==i+2u; }
 fn local(p:vec2f)->vec4f {
   let uv=localUV(p);
-  if(any(abs(uv-.5)>.499) || (mode()>=2u && mode()<=4u)) {return vec4f(0);}
+  if(any(abs(uv-.5)>vec2f(.499)) || (mode()>=2u && mode()<=4u)) {return vec4f(0);}
   return textureSampleLevel(ripple,bilinear,uv,0.);
 }
 fn sampleUV(p:vec2f,i:u32)->vec2f { return p/f.sizes[i]+.5/256.; }
@@ -66,11 +66,12 @@ fn atmosphere(d:vec3f)->vec3f {
   let clouds=.54*noise(coord)+.27*noise(coord*2.4)+.13*noise(coord*5.1)+.06*noise(coord*11.);
   var col=mix(atmosphere(d),vec3f(1.,.979,.937),smoothstep(.5,.79,clouds)*.79);
   let xz=d.xz;
-  let ridge=.12*noise(xz*7.)+.044*noise(xz*26.)+.016*noise(xz*100.);
-  col=mix(col,vec3f(.49,.64,.73)+.18*noise(xz*35.),1.-smoothstep(ridge-.032,ridge-.029,d.y));
-  let near=.075*noise(xz*11.)+.02*noise(xz*62.)+.009*noise(xz*194.);
-  col=mix(col,vec3f(.28,.46,.56)+.13*noise(xz*44.),1.-smoothstep(near-.028,near-.026,d.y));
-  return vec4f(mix(col,vec3f(.73,.83,.88),.55*exp(-24.*abs(d.y))),1.);
+  let ridge=.094*noise(xz*5.)+.034*noise(xz*26.)+.011*noise(xz*100.);
+  let rock=noise(xz*48.+d.y*27.)*.06+noise(xz*185.-d.y*142.)*.04;
+  col=mix(col,vec3f(.50,.65,.75)+rock,1.-smoothstep(ridge-.032,ridge-.029,d.y));
+  let near=.059*noise(xz*9.)+.018*noise(xz*62.)+.006*noise(xz*194.);
+  col=mix(col,vec3f(.25,.44,.54)+rock,1.-smoothstep(near-.028,near-.026,d.y));
+  return vec4f(mix(col,vec3f(.68,.81,.88),1.-smoothstep(-.018,.043,d.y)),1.);
 }
 
 struct Grid { @builtin(position) clip:vec4f, @location(0) p:vec3f, @location(1) uv:vec2f, @location(2) cell:vec2f }
@@ -82,7 +83,7 @@ struct Grid { @builtin(position) clip:vec4f, @location(0) p:vec3f, @location(1) 
   let side=select(-1.,1.,eye.y>=0.);
   let t=min(194.,max(.35,abs(eye.y))/max(.0001,-side*d.y));
   let uv=eye.xz+d.xz*t;
-  let p=vec3f(uv.x,0.,uv.y)+displacement(uv,t);
+  let p=vec3f(uv.x,0.,uv.y)+displacement(uv,t)*(1.-smoothstep(135.,193.,t));
   return Grid(project(p),p,uv,cell);
 }
 fn relative(p:vec2f)->vec2f {
@@ -134,7 +135,7 @@ fn relative(p:vec2f)->vec2f {
   let fresnel=.023+.977*pow(1.-clamp(dot(n,V),0.,1.),5.);
   let flat=project(vec3f(o.p.x,0.,o.p.z));
   let uv=flat.xy/flat.w*vec2f(.5,-.5)+.5+n.xz*.064;
-  let reflected=textureSampleLevel(mirror,bilinear,clamp(uv,vec2f(.002),vec2f(.998)),0.);
+  let reflected=select(textureSampleLevel(mirror,bilinear,clamp(uv,vec2f(.002),vec2f(.998)),0.),vec4f(0.),mode()>=2u && mode()<=4u);
   let env=atmosphere(vec3f(R.x,abs(R.y),R.z));
   let skyLight=env*(1.-reflected.w)+reflected.xyz;
   let diffuse=clamp(dot(n,light),0.,1.);
@@ -146,7 +147,7 @@ fn relative(p:vec2f)->vec2f {
   let lobe=rough/pow(max(.0001,1.+(rough-1.)*hn*hn),2.);
   col+=vec3f(1.,.92,.74)*min(1.65,lobe*(.007+.021*fresnel))*diffuse;
   col=mix(col,vec3f(.76,.91,.94)+.09*diffuse,foam*.95);
-  return vec4f(mix(col,vec3f(.68,.81,.88),smoothstep(12.,211.,dist)*.91),1.);
+  return vec4f(mix(col,vec3f(.68,.81,.88),smoothstep(12.,177.,dist)),1.);
 }
 
 // Rigid hull. Four samples produce heave and two finite-difference tilts.
@@ -170,8 +171,10 @@ fn vessel(pos:vec3f,color:vec3f,flip:f32)->ObjectVertex {
 fn signedColor(x:f32)->vec3f {
   return mix(vec3f(.025,.07,.135),select(vec3f(.08,.68,1.),vec3f(1.,.47,.12),x>0.),clamp(abs(x),0.,1.));
 }
-@fragment fn diagnostic(o:Screen)->@location(0) vec4f {
-  let uv=o.xy*vec2f(.5,-.5)*f.grid.zw/min(f.grid.z,f.grid.w)+.5;
+@fragment fn inspectField(o:Screen)->@location(0) vec4f {
+  let offset=(o.xy*vec2f(.5,-.5)+.5-f.panel.xy)*f.grid.zw;
+  let extent=f.panel.zw*f.grid.zw;
+  let uv=offset/min(extent.x,extent.y)+.5;
   let i=u32(f.opts.w);
   let texel=vec2u(fract(uv)*256.);
   let a=textureLoad(disp,texel,i,0);
@@ -192,11 +195,11 @@ fn signedColor(x:f32)->vec3f {
     case 9u: {col=vec3f(.015,.048,.093)+vec3f(b.w,b.z*.89,b.z*.87);}
     case 11u: {
       let r=textureLoad(ripple,texel,0);
-      col=signedColor(r.x*12.)+vec3f(.21,.49,.36)*r.z;
+      col=mix(signedColor(r.x*19.),vec3f(.25,1.,.67),.83*r.z);
     }
     case 13u,14u,15u: {col=signedColor(a[mode()-13u]/scale);}
     default: {}
   }
-  if(any(abs(uv-.5)>.5)) {col=select(col*.22,vec3f(.018,.04,.073),mode()==11u);}
+  if(any(abs(uv-.5)>vec2f(.5))) {col=select(col*.22,vec3f(.018,.04,.073),mode()==11u);}
   return vec4f(col,1.);
 }

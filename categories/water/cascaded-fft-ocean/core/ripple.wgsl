@@ -16,11 +16,14 @@ fn propagate(@builtin(global_invocation_id) id:vec3u) {
   let relative=p-f.boat.xy;
   let stern=dot(relative,f.boat.zw)+1.65;
   let beam=dot(relative,crosswind(f.boat.zw));
-  let thrust=exp(-4.*stern*stern-2.*beam*beam);
+  // Zero-mean pressure pulses leave a trough around each crest.
+  let radius=4.*stern*stern+2.*beam*beam;
+  let thrust=exp(-radius);
   let click=distance(f.brush.xy,p);
   let impulse=f.brush.z*exp(-click*click*3.);
   let edge=1.-smoothstep(.42,.5,max(abs(uv.x-.5),abs(uv.y-.5)));
-  let v=(h.y+dt*(16.*lap/(step*step)-.85*h.y+thrust*11.)+impulse*3.)*edge;
+  let force=(1.-radius)*thrust*24.;
+  let v=(h.y+dt*(16.*lap/(step*step)-.68*h.y+force)+impulse*7.*(1.-click*click*3.))*edge;
   let elevation=clamp(h.x+dt*v,-.7,.7)*edge;
   let white=max(h.z*exp(-1.2*dt),max(thrust,impulse));
   textureStore(next,q,vec4f(elevation,v,white,1.));

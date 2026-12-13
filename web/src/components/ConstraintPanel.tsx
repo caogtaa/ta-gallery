@@ -313,7 +313,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
           <span className="text-[10px] text-slate-500">{t('hw.sync')}</span>
         </div>
 
-        {activeScene !== 'npr-stage' && activeScene !== 'post-stage' && activeScene !== 'terrain-ridge' && activeScene !== 'foliage-meadow' && activeScene !== 'nav-arena' && activeScene !== 'water-cove' && activeScene !== 'gi-gallery' && activeScene !== 'sky-vista' && activeScene !== 'vfx-arena' && (
+        {activeScene !== 'npr-stage' && activeScene !== 'post-stage' && activeScene !== 'terrain-ridge' && activeScene !== 'foliage-meadow' && activeScene !== 'nav-arena' && activeScene !== 'water-cove' && activeScene !== 'open-ocean' && activeScene !== 'gi-gallery' && activeScene !== 'sky-vista' && activeScene !== 'vfx-arena' && (
           <>
             <div className="grid grid-cols-2 gap-1.5">
               {CONSTRAINT_PRESETS.map((preset) => (

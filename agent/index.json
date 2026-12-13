@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-12T18:35:37.327Z",
+  "generated_at": "2026-12-12T20:11:18.921Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -429,6 +429,11 @@
       "title": "水体与流体模拟",
       "title_en": "Water & Fluid Simulation",
       "decision_guide": [
+        {
+          "scenario": "需要在浏览器中检查海浪频谱、各尺度位移、折浪白沫与局部尾流",
+          "recommended_id": "water/cascaded-fft-ocean",
+          "reason": "WebGPU 并行计算三级联方向谱，用投影网格显示海浪，可逐级查看频域和空间域数据。"
+        },
         {
           "scenario": "中低端手游 / 极低带宽湖泊河流 / 远景海面",
           "recommended_id": "water/mobile-fresnel-water",
@@ -4742,6 +4747,61 @@
         "spec": "categories/water/fft-ocean-sph-fluid/spec.md",
         "core_files": [
           "categories/water/fft-ocean-sph-fluid/core/fft-ocean-spectrum.compute.hlsl.txt"
+        ]
+      }
+    },
+    {
+      "id": "water/cascaded-fft-ocean",
+      "title": "三级联 FFT 海洋 · 频谱与波场调试",
+      "title_en": "Cascaded FFT Ocean · Spectral Diagnostics",
+      "category": "water",
+      "tags": [
+        "water",
+        "webgpu",
+        "fft",
+        "jonswap",
+        "projected-grid",
+        "foam",
+        "compute-shader"
+      ],
+      "min_api": "WebGPU_Vulkan_Metal",
+      "webgl_support": "webgpu",
+      "required_features": [
+        "compute_shader"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 5,
+      "texture_taps": "各级位移和斜率分开采样，另采局部波场与平面反射。",
+      "alu_level": "high",
+      "bandwidth_level": "high",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "同时表现大尺度涌浪与细碎风浪，能逐级查看 GPU 数据。",
+      "sacrifices": "周期域会重复，高度场无法表达卷浪空腔。",
+      "fallback_to": "water/projected-grid-ocean",
+      "upgrade_to": "water/fft-ocean-sph-fluid",
+      "porting_hazards": [
+        "water_fft_cascade_non_harmonic_patch_sizes",
+        "water_fft_checkerboard_sign_flip",
+        "water_wave_pde_rgba16f_required",
+        "urp_render_graph_compute_pass"
+      ],
+      "demo_mode": "webgpu",
+      "paths": {
+        "meta": "categories/water/cascaded-fft-ocean/meta.yaml",
+        "spec": "categories/water/cascaded-fft-ocean/spec.md",
+        "core_files": [
+          "categories/water/cascaded-fft-ocean/core/frame.wgsl",
+          "categories/water/cascaded-fft-ocean/core/ocean.wgsl",
+          "categories/water/cascaded-fft-ocean/core/ripple.wgsl",
+          "categories/water/cascaded-fft-ocean/core/spectrum.wgsl",
+          "categories/water/cascaded-fft-ocean/core/transform.wgsl",
+          "categories/water/cascaded-fft-ocean/core/variance.wgsl"
         ]
       }
     }
