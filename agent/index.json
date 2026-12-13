@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-13T10:19:28.354Z",
+  "generated_at": "2026-12-13T13:23:42.842Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -1334,7 +1334,8 @@
         "wind",
         "webgl2",
         "lod",
-        "frustum-culling"
+        "frustum-culling",
+        "vertex-texture-fetch"
       ],
       "min_api": "GLES3",
       "webgl_support": "webgl2",
@@ -1344,7 +1345,7 @@
       ],
       "mobile_suitability": "conditional",
       "extra_passes": 0,
-      "texture_taps": "草叶片元零采样，顶点阶段读取三次 RG8 数据",
+      "texture_taps": "草叶片元零采样，顶点读取两次 RGBA32F 草叶属性和三次 RG8 噪声",
       "alu_level": "medium",
       "bandwidth_level": "low",
       "malioc_gpu": "Mali-G78",
@@ -1354,8 +1355,8 @@
       "gc_alloc_bytes": null,
       "multithreading_friendly": null,
       "cpu_bench_500_ms": null,
-      "gains": "分块剔除视野外草叶，按距离渐进减密。保留一次实例绘制和稳定的草根取色。",
-      "sacrifices": "分块数据占用额外内存，转动相机时需要重新压紧并上传部分实例数据。省略逐叶投影。",
+      "gains": "草叶属性常驻 GPU。裁剪结果变化时每片仅更新 4 字节编号，保留一次实例绘制和渐进 LOD。",
+      "sacrifices": "每个顶点额外读取两个浮点纹素。相机运动时 CPU 仍需筛选草块、合并编号。省略逐叶投影。",
       "fallback_to": "foliage/alpha-card-grass",
       "upgrade_to": "foliage/interactive-trampling-wind",
       "porting_hazards": [

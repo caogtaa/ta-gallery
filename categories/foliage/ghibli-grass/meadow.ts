@@ -65,7 +65,7 @@ export function grassGeometry(count: number) {
     -1, 0, 0, 1, 0, 0, -.71, .52, 0, .71, .52, 0, 0, 1, 0,
   ], 3));
   geo.setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4]);
-  const blades = new Float32Array(count * GrassLod.stride);
+  const blades = GrassLod.allocate(count);
   const random = sequence(871);
   for (let i = 0; i < count; i++) {
     const x = (random() - .5) * 42;
@@ -74,9 +74,9 @@ export function grassGeometry(count: number) {
     const taper = 1 - THREE.MathUtils.smoothstep(Math.max(Math.abs(x), Math.abs(z + 3) * .95), 17, 21);
     const length = (.32 + random() * .41) * taper;
     blades.set([x, height(x, z) - .028, z, length,
-      Math.sin(angle), Math.cos(angle), .032 + random() * .036, random(), i], GrassLod.stride * i);
+      Math.sin(angle), Math.cos(angle), .032 + random() * .036, random()], GrassLod.stride * i);
   }
-  return new GrassLod(geo, blades);
+  return new GrassLod(geo, blades, count);
 }
 
 // A sprig of buttercups with tapered stalks, pairs of leaves and five petals.

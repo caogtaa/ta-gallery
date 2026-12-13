@@ -2,13 +2,11 @@
 precision highp float;
 in vec3 position;
 #ifdef GRASS
-in vec4 aShape;
-in float aRank;
+in highp uint aBladeId;
+uniform highp sampler2D uBlades;
 #endif
 #ifdef FLOWERS
 in vec3 aColor;
-#endif
-#ifndef GROUND
 in vec4 aRoot;
 #endif
 uniform mat4 viewMatrix, projectionMatrix;
@@ -36,6 +34,14 @@ vec3 meadow(float x, float wash) {
 }
 
 void main() {
+#ifdef GRASS
+  // One ID per instance, always two adjacent texels on the same row.
+  int offset = int(aBladeId) * 2;
+  int stride = textureSize(uBlades, 0).x;
+  ivec2 coord = ivec2(offset % stride, offset / stride);
+  vec4 aRoot = texelFetch(uBlades, coord, 0);
+  vec4 aShape = texelFetch(uBlades, coord + ivec2(1,0), 0);
+#endif
 #ifdef GROUND
   vec3 root = position;
 #else
@@ -56,7 +62,7 @@ void main() {
   float lod = uLod.w*smoothstep(uLod.y,uLod.z,distanceToEye);
 #ifdef GRASS
   // The same blade always has the same rank, independent of visible cell order.
-  float rank = aRank*uLod.x;
+  float rank = float(aBladeId)*uLod.x;
   float cutoff = mix(1.+uThinning.y,uThinning.x,lod);
   float growth = rank < uThinning.x ? 1. : smoothstep(0.,uThinning.y,cutoff-rank);
   tip = position.y;

@@ -3,7 +3,7 @@ title: 吉卜力风格草坡 · 模型草与地表取色
 title_en: Ghibli-Style Meadow · Instanced Grass and Root Color
 category: foliage
 order: 10
-tags: [foliage, stylized-grass, instancing, root-color, wind, webgl2, lod, frustum-culling]
+tags: [foliage, stylized-grass, instancing, root-color, wind, webgl2, lod, frustum-culling, vertex-texture-fetch]
 summary: 草叶与山坡共享一张程序生成的色彩图。草根固定取色，草尖随风弯曲，黄花和积云点缀蓝绿与黄绿交错的草坡。
 backend:
   min_api: GLES3
@@ -19,10 +19,10 @@ mobile:
 cost_profile:
   extra_passes: 0
   render_targets: []
-  texture_taps_per_pixel: 草叶片元零采样，顶点阶段读取三次 RG8 数据
+  texture_taps_per_pixel: 草叶片元零采样，顶点读取两次 RGBA32F 草叶属性和三次 RG8 噪声
   alu_level: medium
   bandwidth_level: low
-  memory_notes: 每片实例 36 字节。按最高档预留的分块源数据和绘制缓冲各 5.04 MB，后者还会上传到 GPU。共享噪声场为 128 KiB。
+  memory_notes: 按 14 万片上限预留 4.49 MB 属性纹理，CPU 分块编号与动态索引缓冲各 0.56 MB。GPU 保存属性纹理与动态索引缓冲。共享噪声场为 128 KiB。
 static_analysis:
   malioc:
     gpu: Mali-G78
@@ -35,8 +35,8 @@ static_analysis:
     shortest_path_cycles: {arithmetic: 0.02, load_store: 0, texture: 0, varying: 0.38, bound: varying}
     longest_path_cycles: {arithmetic: 0.05, load_store: 0, texture: 0, varying: 0.38, bound: varying}
 tradeoffs:
-  gains: 分块剔除视野外草叶，按距离渐进减密。保留一次实例绘制和稳定的草根取色。
-  sacrifices: 分块数据占用额外内存，转动相机时需要重新压紧并上传部分实例数据。省略逐叶投影。
+  gains: 草叶属性常驻 GPU。裁剪结果变化时每片仅更新 4 字节编号，保留一次实例绘制和渐进 LOD。
+  sacrifices: 每个顶点额外读取两个浮点纹素。相机运动时 CPU 仍需筛选草块、合并编号。省略逐叶投影。
   best_for: 动画风格的开阔山坡、花田与中景背景
   avoid_when: 需要精确阴影、足迹交互或超大范围草原
   fallback_to: foliage/alpha-card-grass

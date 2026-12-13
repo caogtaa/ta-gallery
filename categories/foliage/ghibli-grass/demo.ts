@@ -33,6 +33,7 @@ export function createGhibliGrassRuntime(): TechniqueRuntime {
   const lod = grassGeometry(budgets.high);
   const uniforms = {
     uLod: {value: lod.range}, uThinning: {value: lod.thinning},
+    uBlades: {value: lod.attributes},
     uField: {value: field}, uTime: {value: 0}, uLight: {value: new THREE.Vector3()},
     uDebug: {value: 0}, uScale: {value: 1}, uInherit: {value: 1}, uAutumn: {value: 0},
     uWind: {value: 0}, uHeight: {value: 1},
@@ -116,7 +117,7 @@ export function createGhibliGrassRuntime(): TechniqueRuntime {
       stats.note = `草叶提交 ${submitted} / ${budget} 片 · ${3 * submitted} 三角形`;
       stats.diagnostic = +params.view === 4 ? {
         title: stats.note,
-        hint: '绿为全密度，黄为逐渐减密，红为远景保留层。切换草叶优化模式比较提交量。',
+        hint: `索引列表 ${(submitted * Uint32Array.BYTES_PER_ELEMENT / 1024).toFixed(1)} KiB，累计更新 ${lod.indexUpdates} 次。绿为全密度，黄为渐进减密，红为远景保留层。`,
       } : undefined;
     },
     getStats: () => ({ ...stats }),
@@ -125,6 +126,7 @@ export function createGhibliGrassRuntime(): TechniqueRuntime {
         m.geometry.dispose();
         m.material.dispose();
       }
+      lod.attributes.dispose();
       field.dispose();
     },
   };
