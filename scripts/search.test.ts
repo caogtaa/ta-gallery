@@ -17,6 +17,9 @@ test('all fields, techniques and parent links resolve', () => {
 
 test('bilingual aliases, punctuation, partial phrases and typos', () => {
   assert.equal(ids('植被')[0], 'foliage');
+  assert.equal(ids('HPWater')[0], 'water/tidal-shallows');
+  assert.equal(ids('浅水方程1.6')[0], 'water/tidal-shallows');
+  assert.equal(ids('水波纹')[0], 'water/shallow-water-ripples');
   assert.equal(ids('星布谷地')[0], 'foliage/round-tuft-grass');
   assert.equal(ids('雷扫描')[0], 'shader01/radar-scan');
   assert.equal(ids('ＵＶ rotation 雷达')[0], 'shader01/radar-scan');

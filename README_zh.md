@@ -56,7 +56,7 @@
 | 雾与大气散射 | 5 | 解析高度雾 → 指数雾 → Froxel / 光线步进体积雾 |
 | 天空、大气与体积云 | 6 | 渐变天空 → Rayleigh–Mie → Hillaire LUT → 光线步进云 |
 | 植被与草地 | 7 | Alpha 卡片 vs. 实例化草叶、风场与踩踏、t3ssel8r 实时 3D 像素草与旋转防抖、LOD Impostor |
-| 水体与流体模拟 | 9 | 移动端 Fresnel / Tiled Directional Flow → 风之杖卡通水体 → 深度折射焦散 → Gerstner → 投影网格 & Bruneton 抗闪烁 BRDF & 干仓裁剪 → 水上/水下弯月面与斯涅尔之窗 → 浅水波 PDE → Navier-Stokes → FFT / SPH |
+| 水体与流体模拟 | 11 | 移动端 Fresnel / Tiled Directional Flow → 风之杖卡通水体 → 深度折射焦散 → Gerstner → 投影网格 & Bruneton 抗闪烁 BRDF & 干仓裁剪 → 水上/水下弯月面与斯涅尔之窗 → 浅水波 PDE → [浅水方程交互礁滩](categories/water/tidal-shallows/spec.md) → Navier-Stokes → 级联 FFT / SPH |
 | 地形与景观 LOD | 6 | Splatmap、高度混合、三平面悬崖、防平铺、Clipmap / CDLOD |
 | 非真实感渲染（NPR） | 9 | 色阶 Ramp、反向外扩 vs. 屏幕空间描边、排线、表面稳定分形抖动、Kuwahara、MatCap |
 | 后处理与 HDR 管线 | 10 | Tonemap / LUT / 色彩调节、双重 Kawase 辉光、SSAO / GTAO、10 种图像模糊与景深、故障艺术、像素化、边缘检测、暗角、FXAA / SMAA、TAA 与超分 |
@@ -123,7 +123,8 @@ pnpm run build
 | GPU Frame Time | WebGL2 使用 EXT_disjoint_timer_query_webgl2，预热后异步取得单侧视口的 GPU 时间，包含离屏工作。WebGPU 使用 timestamp-query，每六帧尝试采样，从原生首个计算 Pass 到最后的渲染 Pass，不含 WebGL 展示拷贝。展示最近最多 30 个有效样本的均值。缺少计时支持时显示不可用。 |
 | Pass、DC、Tri | 约每 250 ms 展示一个采样帧。WebGL 按 Three 的 render 提交和实际绘制计数。WebGPU 按当前计算、渲染分支统计，间接绘制的草叶数为异步回读的最近样本。 |
 | 纹理、RT | WebGL 按采样材质的活跃纹理对象去重，括号内为其中的 RT 附件。RT 统计读写过的离屏目标。WebGPU 按原生资源统计，颜色、深度附件分开计数。MiB/f 是案例公式估算的每帧数据量，输入冻结时隐藏。 |
-| 屏幕填充率、Overdraw 热力图 | 用原着色器低分辨率重绘屏幕颜色 Pass，最长边 512 像素，保留 discard、关闭深度遮挡。覆盖率为触及的像素比例，填充为每屏幕像素的平均层数，MP/f 为估算的每帧百万片元数。每像素上限 16 层，出现 ≥ 时为下界。离屏模拟、深度预绘和硬件 Early Z 的收益不在这个视图内。重绘在查询区间外，仍会影响整机负载，正式测时建议切回正常渲染。 |
+| 屏幕填充率、Overdraw 热力图 | 以最长边 512 像素重绘屏幕绘制。**几何覆盖**忽略深度与 discard。**深度测试**（默认）恢复深度比较、写入及预绘。**可见片元**再保留 discard。仅颜色绘制累计层数，包括透明叠层和后来被覆盖的片元。离屏 Pass 和提交前已剔除的物体不计入。 |
+| 覆盖率、填充与深度剔除估算 | 覆盖率为触及的像素占比，填充为整个视口的平均层数，MP/f 为估算的每帧百万片元数。每隔至少 650 ms 做一次同帧对照，深度剔除估算 = 1 − 深度测试填充 / 几何填充。两者均跳过颜色 Pass 的 discard，裁剪孔洞也可能写深度。该值不能直接推算硬件 Early-Z 命中率、着色器调用次数或节省的时间。RGBA8 每像素以 120 层封顶，≥ 表示下界，无几何覆盖或深度计数饱和时显示 —。调试重绘在 GPU 计时区间外，仍会影响 FPS，正式测时请切回正常渲染。 |
 
 「移动端」页按 GLSL 文件和宏变体显示 Mali 离线报告。工作寄存器、Uniform 寄存器和 16 位运算占比是独立指标，无法从占比推导 FP16 和 FP32 的寄存器数。WGSL 未纳入。安装 malioc 后执行 `pnpm run bench:malioc --inventory --write` 并运行 `pnpm run build:index` 刷新报告。构建时按源码哈希过滤失效报告。
 

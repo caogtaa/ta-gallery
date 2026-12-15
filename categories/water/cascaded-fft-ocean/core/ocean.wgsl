@@ -90,6 +90,7 @@ fn relative(p:vec2f)->vec2f {
   let v=p-f.boat.xy;
   return vec2f(dot(v,f.boat.zw),dot(v,crosswind(f.boat.zw)));
 }
+override skipHullDiscard: bool = false;
 @fragment fn ocean(o:Grid)->@location(0) vec4f {
   let p=o.uv;
   let view=f.eyeTime.xyz-o.p;
@@ -99,7 +100,7 @@ fn relative(p:vec2f)->vec2f {
   let edges=vec3f(o.cell,o.cell.x+o.cell.y);
   let lines=abs(fract(edges+.5)-.5)/max(fwidth(edges),vec3f(.0001));
   let pixel=max(length(dpdx(p)),length(dpdy(p)));
-  if(f.flags.x==0. && (mode()<2u || mode()>4u) && abs(hull.y)<.57-.43*smoothstep(.75,2.1,hull.x) && abs(hull.x)<1.92) {discard;}
+  if(!skipHullDiscard && f.flags.x==0. && (mode()<2u || mode()>4u) && abs(hull.y)<.57-.43*smoothstep(.75,2.1,hull.x) && abs(hull.x)<1.92) {discard;}
   if(mode()==10u) {
     return vec4f(mix(vec3f(.02,.1,.17),vec3f(.27,.97,.94),1.-smoothstep(.12,.84,min(lines.x,min(lines.y,lines.z)))),1.);
   }

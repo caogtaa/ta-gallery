@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-15T05:00:41.071Z",
+  "generated_at": "2026-12-15T10:21:32.918Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -459,6 +459,11 @@
       "title": "水体与流体模拟",
       "title_en": "Water & Fluid Simulation",
       "decision_guide": [
+        {
+          "scenario": "需要物体排水、浪头冲滩、干湿转换与白沫绕礁",
+          "recommended_id": "water/tidal-shallows",
+          "reason": "GPU 有限体积求解水深和水平流量，地形和球体改变水柱，折射光随波面汇聚。"
+        },
         {
           "scenario": "需要在浏览器中检查海浪频谱、各尺度位移、折浪白沫与局部尾流",
           "recommended_id": "water/cascaded-fft-ocean",
@@ -5151,6 +5156,68 @@
           "categories/water/cascaded-fft-ocean/core/spectrum.wgsl",
           "categories/water/cascaded-fft-ocean/core/transform.wgsl",
           "categories/water/cascaded-fft-ocean/core/variance.wgsl"
+        ]
+      }
+    },
+    {
+      "id": "water/tidal-shallows",
+      "title": "浅水方程交互礁滩 · 推水、冲滩与焦散",
+      "title_en": "Interactive Shallows · Wakes, Run-up and Caustics",
+      "category": "water",
+      "tags": [
+        "water",
+        "shallow-water-equations",
+        "swe",
+        "hpwater",
+        "interactive",
+        "wetting-drying",
+        "caustics",
+        "foam",
+        "finite-volume"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "render_to_texture_pingpong",
+        "color_buffer_half_float",
+        "vertex_texture_fetch"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 8,
+      "texture_taps": "水面读取中心和四邻域、折射底床和焦散。每次通量扫掠另读三列状态与床高。",
+      "alu_level": "high",
+      "bandwidth_level": "high",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "同一份水深和动量驱动冲滩、绕障、泡沫与动态焦散。",
+      "sacrifices": "一阶数值耗散会削弱短波，单层高度场不支持翻卷浪和离体水花。",
+      "fallback_to": "water/shallow-water-ripples",
+      "upgrade_to": "water/fft-ocean-sph-fluid",
+      "porting_hazards": [
+        "water_wave_pde_cfl_explosion_fixed_dt",
+        "water_wave_pde_rgba16f_required",
+        "water_wave_pde_neumann_wall_reflection"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/water/tidal-shallows/meta.yaml",
+        "spec": "categories/water/tidal-shallows/spec.md",
+        "core_files": [
+          "categories/water/tidal-shallows/core/flux.frag.glsl",
+          "categories/water/tidal-shallows/core/focus.frag.glsl",
+          "categories/water/tidal-shallows/core/focus.vert.glsl",
+          "categories/water/tidal-shallows/core/resolve.frag.glsl",
+          "categories/water/tidal-shallows/core/screen.vert.glsl",
+          "categories/water/tidal-shallows/core/shore.frag.glsl",
+          "categories/water/tidal-shallows/core/shore.vert.glsl",
+          "categories/water/tidal-shallows/core/tide.frag.glsl",
+          "categories/water/tidal-shallows/core/tide.vert.glsl",
+          "categories/water/tidal-shallows/core/wake.frag.glsl"
         ]
       }
     }

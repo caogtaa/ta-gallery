@@ -1,7 +1,7 @@
 {
   "category": {
     "title": "Water & Fluid Simulation",
-    "description": "From mobile zero-RT dual-normal, Valve flow-map, and tiled directional flow water, iconic Wind Waker cel-shaded toon ocean, through depth-buffer Beer-Lambert absorption, refraction, and underwater caustics, Gerstner physical waves with oblique planar reflection, infinite projected-grid oceans with Bruneton slope-variance BRDF and wave-overlay hull clipping, seamless above/below waterline meniscus transitions with Snell's Window, to GPU real-time 2D shallow-water PDE ripples, Eulerian Navier-Stokes vortices, and flagship compute FFT oceans with SPH particle fluids."
+    "description": "From mobile zero-RT dual-normal, Valve flow-map, and tiled directional flow water, iconic Wind Waker cel-shaded toon ocean, through depth-buffer Beer-Lambert absorption, refraction, and underwater caustics, Gerstner physical waves with oblique planar reflection, infinite projected-grid oceans with Bruneton slope-variance BRDF and wave-overlay hull clipping, seamless above/below waterline meniscus transitions with Snell's Window, to GPU real-time 2D shallow-water PDE ripples, tidal shallows with wetting and drying, Eulerian Navier-Stokes vortices, and flagship compute FFT oceans with SPH particle fluids."
   },
   "techniques": {
     "water/cascaded-fft-ocean": {
@@ -130,6 +130,21 @@
           "notes": "Modern open-source Unity URP/HDRP ocean benchmark featuring water surface masks, curved waterline meniscus cuts, volumetric underwater fog, and Snell's Window."
         }
       ]
+    },
+    "water/tidal-shallows": {
+      "externalRepos": [
+        {"engine":"Unity HDRP","title":"AshenOneArt / Unity-SWE","url":"https://github.com/AshenOneArt/Unity-SWE","notes":"Shallow water reference linked from the original video."},
+        {"engine":"Unity HDRP","title":"AshenOneArt / HPWater","url":"https://github.com/AshenOneArt/HPWater","notes":"Wave propagation and interactive caustics source preview, MPL-2.0."}
+      ],
+      "summary": "Drag a sphere through breaking waves. Watch foam travel around rocks, flood a dry bed or trace light beneath a calm pool.",
+      "mobileTier": "160², 224² or 320² cells. Check float attachments and vertex sampling on the target GPU.",
+      "tbdrNotes": "Two floating-point sweeps and a short wave step per time step plus surface reconstruction and a double-resolution caustic target.",
+      "textureTaps": "Five surface samples plus a refracted bed and light lookup. Three cells per directional flux sweep.",
+      "memoryNotes": "Six render targets occupy 3.06 MiB at medium quality, excluding the static bed. Eight extra passes assume two time steps.",
+      "gains": "Depth and discharge drive run-up, wake foam and caustics together.",
+      "sacrifices": "Short waves diffuse and the surface cannot overturn.",
+      "bestFor": "Shorelines, displaced water and flooding experiments.",
+      "avoidWhen": "Deep ocean dispersion or three-dimensional breaking waves are essential."
     },
     "water/shallow-water-ripples": {
       "summary": "Solves the 2D wave equation in real time on a 256x256 RGBA16F ping-pong offscreen target (d2h/dt2 = c2 laplacian h), with built-in Neumann zero-flux boundary conditions at pillars and shorelines. Floating-ball wakes and raindrop ripples physically reflect off walls, diffract around corners, and interfere at crests.",

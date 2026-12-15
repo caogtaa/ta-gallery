@@ -238,6 +238,10 @@ const DEMO_LOADERS: Record<string, () => Promise<TechniqueFactory>> = {
     const mod = await import('@categories/water/underwater-transition/demo');
     return mod.createUnderwaterTransitionRuntime;
   },
+  'water/tidal-shallows': async () => {
+    const mod = await import('@categories/water/tidal-shallows/demo');
+    return mod.createTidalShallows;
+  },
   'water/shallow-water-ripples': async () => {
     const mod = await import('@categories/water/shallow-water-ripples/demo');
     return mod.createShallowWaterRipplesRuntime;

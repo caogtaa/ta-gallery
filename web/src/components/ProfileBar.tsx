@@ -1,4 +1,4 @@
-import type { CoverageMode } from '@shared/harness/overdraw';
+import type { CoverageLayer, CoverageMode } from '@shared/harness/overdraw';
 import type { CatalogTechnique, RuntimeStats } from '@shared/types/technique';
 import { useI18n } from '../i18n';
 
@@ -7,17 +7,19 @@ interface Props {
   sides: Side[];
   core: boolean;
   mode: CoverageMode;
+  layer: CoverageLayer;
+  onLayer(layer: CoverageLayer): void;
   onCore(value: boolean): void;
   onMode(mode: CoverageMode): void;
 }
 
-function Readout({ side, label, sampling }: { side: Side; label: string; sampling: boolean }) {
+function Readout({ side, label, layer }: { side: Side; label: string; layer?: CoverageLayer }) {
   const { lang } = useI18n();
   const en = lang === 'en';
   const { tech, stats } = side;
   if (tech.demo.mode === 'external-only') return null;
   const p = stats?.profile;
-  const fill = p?.fill;
+  const fill = p?.fill?.layer === layer ? p?.fill : undefined;
   const gpu = !p?.timerSupported
     ? en
       ? 'Unavailable'
@@ -37,6 +39,24 @@ function Readout({ side, label, sampling }: { side: Side; label: string; samplin
             GPU Frame Time <strong>{gpu}</strong>
             {p.native ? ' · WebGPU' : ''}
           </span>
+          {layer && (
+            <span
+              title={
+                en
+                  ? '1 − depth-tested layers / geometry layers. Estimated from the same frame, without discard.'
+                  : '1 − 深度测试层数 / 几何覆盖层数。同帧估算，两者均忽略 discard。'
+              }
+            >
+              {en ? 'Depth rejection (est.)' : '深度剔除估算'}{' '}
+              <b>
+                {!fill
+                  ? '…'
+                  : fill.depthSavings === undefined
+                    ? '—'
+                    : (fill.savingsLowerBound ? '≥' : '') + (100 * fill.depthSavings).toFixed(1) + '%'}
+              </b>
+            </span>
+          )}
           <span className={p.coreOnly ? 'text-amber-300' : 'text-slate-400'}>
             {p.coreOnly
               ? p.frozenInputs
@@ -83,7 +103,7 @@ function Readout({ side, label, sampling }: { side: Side; label: string; samplin
               SM <b>{stats.shadowMapRes}²</b>
             </span>
           )}
-          {sampling &&
+          {layer &&
             (fill ? (
               <>
                 <span>
@@ -111,7 +131,7 @@ function Readout({ side, label, sampling }: { side: Side; label: string; samplin
             ))}
         </>
       ) : (
-        <span>{en?'Collecting frame…':'采样中…'}</span>
+        <span>{en ? 'Collecting frame…' : '采样中…'}</span>
       )}
       {stats?.cpuStepMs !== undefined && (
         <span>
@@ -123,7 +143,7 @@ function Readout({ side, label, sampling }: { side: Side; label: string; samplin
   );
 }
 
-export function ProfileBar({ sides, core, mode, onCore, onMode }: Props) {
+export function ProfileBar({ sides, core, mode, layer, onCore, onMode, onLayer }: Props) {
   const en = useI18n().lang === 'en';
   const available = sides.some((s) => s.stats?.profile);
   const canIsolate = sides.some((s) => s.stats?.profile?.canIsolate);
@@ -153,6 +173,18 @@ export function ProfileBar({ sides, core, mode, onCore, onMode }: Props) {
             {(en ? ['Render', 'Fill rate', 'Overdraw'] : ['正常渲染', '屏幕填充率', 'Overdraw 热力图'])[i]}
           </button>
         ))}
+        {mode !== 'off' && (
+          <select
+            className="ml-1 rounded border border-white/15 bg-[#191b21] px-2 py-1 text-cyan-200"
+            aria-label={en ? 'Overdraw metric' : 'Overdraw 统计方式'}
+            value={layer}
+            onChange={(e) => onLayer(e.target.value as CoverageLayer)}
+          >
+            <option value="geometry">{en ? 'Geometry' : '几何覆盖'}</option>
+            <option value="depth">{en ? 'Depth-tested' : '深度测试'}</option>
+            <option value="visible">{en ? 'Visible · discard' : '可见片元 · discard'}</option>
+          </select>
+        )}
         {mode === 'heat' &&
           ['1', '2', '3–4', '5–8', '9+'].map((v, i) => (
             <span key={v} className="ml-2 inline-flex items-center gap-1 font-mono">
@@ -190,8 +222,18 @@ export function ProfileBar({ sides, core, mode, onCore, onMode }: Props) {
             </p>
             <p>
               {en
-                ? 'Screen replay excludes offscreen passes and depth rejection. Coverage counts touched pixels. Fill counts all layers per viewport pixel, capped at 16. Sampling affects FPS, outside GPU timing.'
-                : '仅对屏幕颜色绘制做低分辨率重绘，保留 discard，忽略深度遮挡和离屏绘制。覆盖率为触及的像素占比，填充为每屏幕像素平均层数，16 层封顶。调试重绘影响 FPS，位于 GPU 计时区间外。'}
+                ? 'Geometry ignores depth and discard. Depth-tested restores depth tests, writes and prepasses, still ignoring discard. Visible also applies discard. Transparent layers and later occluded draws can count.'
+                : '几何覆盖忽略深度和 discard。深度测试恢复深度比较、写入及预绘，仍忽略颜色 Pass 的 discard。可见片元再保留 discard，含透明叠层和后来被覆盖的片元。'}
+            </p>
+            <p>
+              {en
+                ? 'Estimated rejection = 1 − depth-tested fill / geometry fill. Cutout holes may write depth in this comparison. This does not measure Early-Z or shader invocations. — means no coverage or saturated depth counts.'
+                : '深度剔除估算 = 1 − 深度测试填充 / 几何填充。此时裁剪孔洞也可能写深度。结果不等于硬件 Early-Z 命中率或着色器调用次数。无覆盖或深度计数饱和时显示 —。'}
+            </p>
+            <p>
+              {en
+                ? 'Screen color draws only. Coverage measures touched pixels. Fill averages layers per viewport pixel, capped at 120. Low-resolution replay affects FPS but runs outside GPU queries.'
+                : '只累计屏幕颜色绘制。覆盖率为触及的像素比例，填充为每屏幕像素平均层数，120 层封顶。低分辨率重绘在 GPU 计时区间外，仍会影响 FPS。'}
             </p>
           </div>
         </details>
@@ -201,7 +243,7 @@ export function ProfileBar({ sides, core, mode, onCore, onMode }: Props) {
           key={i}
           side={side}
           label={sides.length === 1 ? '' : i ? 'B' : 'A'}
-          sampling={mode !== 'off'}
+          layer={mode === 'off' ? undefined : layer}
         />
       ))}
     </div>

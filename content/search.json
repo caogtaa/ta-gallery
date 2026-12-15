@@ -26,6 +26,7 @@
     "post-processing/dual-kawase-bloom": ["泛光","辉光","光晕","发光","炫光"],
     "post-processing/glitch-art": ["故障","色差","RGB shift"],
     "water/depth-refraction-caustics": ["焦散","水下光斑"],
+    "water/tidal-shallows": ["浅水方程","浅水交互","交互水","浅水方程1.6","浅水方程1.5","HPWater","Unity-SWE","唯我憨批","AshenOneArt","干湿边界","白沫","冲滩","拖球","绕流","动态焦散","SWE","wave run-up","wetting and drying"],
     "water/shallow-water-ripples": ["水波纹","水波","涟漪"],
     "vfx-decals/fluid-fire": ["火把","火桶","火焰","2D流体","二维流体","流体模拟","圆环","火盆","火星","烟气","涡量","火舌","flame","rAnMA"],
     "vfx-decals/dissolve-burn-edge": ["消融","溶解","燃烧溶解","消散"],

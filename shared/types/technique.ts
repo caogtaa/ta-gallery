@@ -208,7 +208,12 @@ export interface TechniqueControlDef {
   defaultValue: number | boolean | string;
 }
 
+export type CoverageLayer = 'geometry' | 'depth' | 'visible';
+
 export interface FillSample {
+  layer?: CoverageLayer;
+  depthSavings?: number;
+  savingsLowerBound?: boolean;
   coverage: number;
   layers: number;
   peak: number;
@@ -265,7 +270,7 @@ export interface TechniqueRuntime {
   /** Capture scene-color/depth inputs once for dependent effects such as post FX. */
   readonly inputScenes?: readonly THREE.Object3D[];
   readonly externalGpu?: boolean;
-  configureNative?(core: boolean, mode: 'off'|'sample'|'heat'): boolean;
+  configureNative?(core: boolean, mode: 'off' | 'sample' | 'heat', layer: CoverageLayer): boolean;
   /** Resolve false to preserve the existing gallery shot when local assets are unavailable. */
   readonly readyForCapture?: Promise<boolean>;
   readonly portraitOffsets?: { body: THREE.Vector3; face: THREE.Vector3 };

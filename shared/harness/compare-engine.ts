@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FrameProfiler } from './frame-profiler';
-import type { CoverageMode } from './overdraw';
+import type { CoverageLayer, CoverageMode } from './overdraw';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { GlobalConstraints, RuntimeStats, TechniqueRuntime, ViewportRect } from '../types/technique';
 
@@ -16,6 +16,7 @@ export type SceneCameraPreset =
   | 'foliage-meadow'
   | 'foliage-tree'
   | 'nav-arena'
+  | 'tidal-shallows'
   | 'water-cove'
   | 'open-ocean'
   | 'gi-gallery'
@@ -66,6 +67,10 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
   'open-ocean': {
     pos: [-2.4, 4.6, 15.8],
     target: [0.2, 0.25, -5.2],
+  },
+  'tidal-shallows': {
+    pos: [-1.55, 10.6, 8.35],
+    target: [0, 0, -1.85],
   },
   'water-cove': {
     pos: [-2.4, 7.4, 15.8],
@@ -236,8 +241,8 @@ export class CompareEngine {
     this.layoutMode = mode;
   }
 
-  public setProfiling(coreOnly: boolean, mode: CoverageMode) {
-    this.profiler?.configure(coreOnly, mode);
+  public setProfiling(coreOnly: boolean, mode: CoverageMode, layer: CoverageLayer = 'depth') {
+    this.profiler?.configure(coreOnly, mode, layer);
   }
 
   public resetSamples() { this.profiler?.reset(); }

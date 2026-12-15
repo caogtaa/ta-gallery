@@ -1,0 +1,67 @@
+id: water/tidal-shallows
+title: 浅水方程交互礁滩 · 推水、冲滩与焦散
+title_en: Interactive Shallows · Wakes, Run-up and Caustics
+category: water
+order: 11
+tags: [water, shallow-water-equations, swe, hpwater, interactive, wetting-drying, caustics, foam, finite-volume]
+summary: 拖动球体排水，观察涌浪绕过岩礁，白沫随水流涌上沙滩再退回海中。切换静水焦散或干床注水，逐项查看水深、流速、泡沫和折射光斑。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: [render_to_texture_pingpong, color_buffer_half_float, vertex_texture_fetch]
+  precision: {flux: highp, water_depth: highp, refraction: highp}
+mobile:
+  suitability: conditional
+  tier_guidance: 低档 160²，中档 224²，高档 320²。低端设备优先降低网格密度，实测浮点附件与顶点纹理读取成本。
+  tbdr_notes: 每个时间步分 X 和 Z 两次扫掠和一次细波更新，跨 Pass 交换浮点附件。焦散以两倍边长栅格化。
+  early_z_impact: alpha_test_break
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 8
+  render_targets:
+    - {name: column_a, scale: fixed_224x224, format: RGBA32F, bytes_per_pixel: 16}
+    - {name: column_b, scale: fixed_224x224, format: RGBA32F, bytes_per_pixel: 16}
+    - {name: wake_a, scale: fixed_224x224, format: RG16F, bytes_per_pixel: 4}
+    - {name: wake_b, scale: fixed_224x224, format: RG16F, bytes_per_pixel: 4}
+    - {name: surface, scale: fixed_224x224, format: RGBA16F, bytes_per_pixel: 8}
+    - {name: irradiance, scale: fixed_448x448, format: RGBA8, bytes_per_pixel: 4}
+  texture_taps_per_pixel: 水面读取中心和四邻域、折射底床和焦散。每次通量扫掠另读三列状态与床高。
+  alu_level: high
+  bandwidth_level: high
+  memory_notes: 中档六个 RT 共约 3.06 MiB，另有静态地形。额外 Pass 按两个时间步估计，实际每帧随步数变化。
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/tide.frag.glsl
+    work_registers: 64
+    uniform_registers: 128
+    stack_spilling: false
+    has_late_zs_update: true
+    shortest_path_cycles:
+      arithmetic: 0.02
+      load_store: 0
+      texture: 0.25
+      varying: 0.25
+      bound: varying/texture
+    longest_path_cycles:
+      arithmetic: 12.5
+      load_store: 0
+      texture: 2
+      varying: 0.63
+      bound: arith_fma
+tradeoffs:
+  gains: 同一份水深和动量驱动冲滩、绕障、泡沫与动态焦散。
+  sacrifices: 一阶数值耗散会削弱短波，单层高度场不支持翻卷浪和离体水花。
+  best_for: 可拖动物体、浅滩、河床注水与潮线观察
+  avoid_when: 大范围深海色散、三维翻浪、极低带宽设备
+  fallback_to: water/shallow-water-ripples
+  upgrade_to: water/fft-ocean-sph-fluid
+porting_hazards: [water_wave_pde_cfl_explosion_fixed_dt, water_wave_pde_rgba16f_required, water_wave_pde_neumann_wall_reflection]
+demo:
+  mode: webgl2
+  scene: water-cove
+  entry: ./demo.ts
+  external_repos:
+    - {engine: Unity HDRP, title: AshenOneArt / Unity-SWE, url: "https://github.com/AshenOneArt/Unity-SWE", notes: 原版视频简介中的浅水模拟项目。}
+    - {engine: Unity HDRP, title: AshenOneArt / HPWater, url: "https://github.com/AshenOneArt/HPWater", notes: 波动方程与交互式焦散源码预览，MPL-2.0。}

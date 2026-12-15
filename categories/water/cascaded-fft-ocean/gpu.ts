@@ -70,7 +70,7 @@ export function createSimulation(device: GPUDevice, canvas: HTMLCanvasElement) {
   const vertical = kernel(fft, 'vertical', [null, { buffer: rows }, disp, slope, { buffer: foam }], [256, 3]);
   const propagate = waves.map((w, i) => kernel(wave, 'propagate', [w, waves[1 - i]], [32, 32]));
   const module = shader(ocean);
-  function renderPipeline(vertex: string, fragment: string, mesh = false, heat = false) {
+  function renderPipeline(vertex: string, fragment: string, mesh = false, heat?: typeof coverage.layer) {
     return device.createRenderPipeline({
       layout: 'auto',
       vertex: {
@@ -88,8 +88,13 @@ export function createSimulation(device: GPUDevice, canvas: HTMLCanvasElement) {
             ]
           : [],
       },
-      fragment: { module, entryPoint: fragment, targets: [heat ? countTarget() : { format }] },
-      depthStencil: heat
+      fragment: {
+        module,
+        entryPoint: fragment,
+        constants: fragment === 'ocean' ? { skipHullDiscard: Number(heat === 'geometry' || heat === 'depth') } : undefined,
+        targets: [heat ? countTarget() : { format }],
+      },
+      depthStencil: heat === 'geometry'
         ? undefined
         : { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less-equal' },
     });
@@ -98,7 +103,7 @@ export function createSimulation(device: GPUDevice, canvas: HTMLCanvasElement) {
   const hullGroups = (pipeline: GPURenderPipeline) =>
     waves.map((w) => bind(pipeline, [disp, null, sampler, w]));
   const reflected = hullGroups(reflection);
-  function layers(heat: boolean) {
+  function layers(heat?: typeof coverage.layer) {
     const sky = renderPipeline('fullscreen', 'sky', false, heat);
     const surface = renderPipeline('grid', 'ocean', false, heat);
     const data = renderPipeline('fullscreen', 'inspectField', false, heat);
@@ -137,7 +142,7 @@ export function createSimulation(device: GPUDevice, canvas: HTMLCanvasElement) {
   }
   let depth: GPUTexture, mirror: GPUTexture, mirrorDepth: GPUTexture;
   let normal: ReturnType<typeof layers>;
-  let debug: typeof normal | undefined;
+  const debug: Partial<Record<typeof coverage.layer, typeof normal>> = {};
   function resize(w: number, h: number) {
     if (depth && w === canvas.width && h === canvas.height) return false;
     canvas.width = w;
@@ -149,9 +154,9 @@ export function createSimulation(device: GPUDevice, canvas: HTMLCanvasElement) {
     depth = device.createTexture({ size: [w, h], format: 'depth24plus', usage: T.RENDER_ATTACHMENT });
     mirrorDepth = device.createTexture({ size: half, format: 'depth24plus', usage: T.RENDER_ATTACHMENT });
     mirror = device.createTexture({ size: half, format, usage: T.RENDER_ATTACHMENT | T.TEXTURE_BINDING });
-    if (!normal) normal = layers(false);
+    if (!normal) normal = layers();
     else {
-      for (const layer of [normal, debug]) {
+      for (const layer of [normal, ...Object.values(debug)]) {
         if (layer)
           layer.surfaceGroups = waves.map((w) =>
             bind(layer.surface, [disp, slope, sampler, w, null, mirror.createView(), { buffer: energy }]),
@@ -239,7 +244,7 @@ export function createSimulation(device: GPUDevice, canvas: HTMLCanvasElement) {
     screen(pass, normal);
     pass.end();
     timer.submit(encoder);
-    coverage.replay(output, viewport, (p) => screen(p, (debug ??= layers(true))));
+    coverage.replay(output, viewport, (p, layer) => screen(p, (debug[layer] ??= layers(layer))));
     return {
       changed,
       profile: {
@@ -264,9 +269,9 @@ export function createSimulation(device: GPUDevice, canvas: HTMLCanvasElement) {
   }
   return {
     draw,
-    configure(core: boolean, mode: typeof coverage.mode) {
+    configure(core: boolean, mode: typeof coverage.mode, layer: typeof coverage.layer) {
       timer.reset();
-      coverage.configure(core, mode);
+      coverage.configure(core, mode, layer);
     },
     rows: timer.rows,
     dispose: () => {

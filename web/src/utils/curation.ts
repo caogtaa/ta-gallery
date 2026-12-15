@@ -170,6 +170,7 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
     { label: '流场 vs ORCA 避障', label_en: 'Flow field vs ORCA avoidance', leftId: 'navigation/flow-field-crowd', rightId: 'navigation/orca-rvo2-avoidance' },
   ],
   water: [
+    { label: '礁滩浅水方程 vs 涟漪波动方程', label_en: 'Tidal shallows vs wave ripples', leftId: 'water/tidal-shallows', rightId: 'water/shallow-water-ripples' },
     { label: '频谱海浪 vs 六波投影海面', label_en: 'FFT vs six-wave projected ocean', leftId: 'water/cascaded-fft-ocean', rightId: 'water/projected-grid-ocean' },
     { label: 'Gerstner vs 三级联 FFT', label_en: 'Gerstner vs cascaded FFT', leftId: 'water/gerstner-planar-ocean', rightId: 'water/cascaded-fft-ocean' },
     { label: '风之杖卡通水 vs 深度折射', label_en: 'Wind Waker toon vs depth refraction', leftId: 'water/wind-waker-toon-water', rightId: 'water/depth-refraction-caustics' },

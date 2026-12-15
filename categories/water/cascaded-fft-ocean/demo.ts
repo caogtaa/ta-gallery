@@ -232,9 +232,9 @@ export function createOceanRuntime(adapter?: GPUAdapter | null): TechniqueRuntim
   void init().catch(recover);
   return {
     id,
-    configureNative(core,mode) {
+    configureNative(core, mode, layer) {
       if (!ocean) return false;
-      ocean.configure(core,mode);
+      ocean.configure(core, mode, layer);
       return true;
     },
     get externalGpu() { return !fallback; },

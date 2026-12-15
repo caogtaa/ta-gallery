@@ -56,7 +56,7 @@ Every entry is an engineering decision aid rather than a pretty picture: what it
 | Fog & Atmospheric Scattering | 5 | Analytical height fog → exponential fog → froxel / ray-marched volumetrics |
 | Sky, Atmosphere & Volumetric Clouds | 6 | Gradient sky → Rayleigh–Mie → Hillaire LUT → ray-marched clouds |
 | Foliage & Grass Rendering | 7 | Alpha cards vs. instanced blades, wind & trampling, t3ssel8r 3D pixel-art grass, LOD impostors |
-| Water & Fluid Simulation | 9 | Mobile Fresnel / Tiled Flow → Wind Waker cel toon ocean → depth refraction / caustics → Gerstner → projected grid & Bruneton BRDF → underwater meniscus / Snell's Window → PDE ripples → Navier-Stokes → FFT / SPH |
+| Water & Fluid Simulation | 11 | Mobile Fresnel / Tiled Flow → Wind Waker cel toon ocean → depth refraction / caustics → Gerstner → projected grid & Bruneton BRDF → underwater meniscus / Snell's Window → PDE ripples → [Interactive shallows](categories/water/tidal-shallows/spec.md) → Navier-Stokes → cascaded FFT / SPH |
 | Terrain Rendering & Landscape LOD | 6 | Splatmaps, height blending, triplanar cliffs, anti-tiling, clipmap / CDLOD |
 | Non-Photorealistic Rendering (NPR) | 9 | Cel ramps, inverted-hull vs. screen-space outlines, hatching, surface-stable fractal dither, Kuwahara, MatCap |
 | Post-Processing & HDR Pipeline | 10 | Tonemap / LUT / Color Adjustment, Dual Kawase bloom, SSAO / GTAO, 10-mode image blur & DoF, glitch art, pixelize, edge detection, vignette, FXAA / SMAA, TAA & upscaling |
@@ -129,7 +129,9 @@ Use **Core only** above the canvas to hide supporting objects in both views. Fir
 
 GPU Frame Time averages up to 30 valid asynchronous samples per view. WebGL2 times the viewport including offscreen work. WebGPU samples native compute through render every six frames, excluding the WebGL presentation copy. Unsupported timers show no estimate. Draw and resource counters update about four times a second. WebGL counts unique linked textures and offscreen targets. WebGPU counts native color and depth attachments separately. MiB/frame is an estimate.
 
-**Fill rate** and **Overdraw** replay screen color geometry at up to 512 pixels on the long edge, keeping discard but disabling depth rejection. Coverage counts touched pixels. Fill averages layers across the viewport, capped at 16 per pixel. Debug draws run outside GPU queries but still affect FPS. Use normal rendering for timing.
+**Fill rate** and **Overdraw** replay screen draws at up to 512 pixels on the long edge. Choose **Geometry** to ignore depth and discard, **Depth-tested** (default) to restore depth tests, depth writes and prepasses, or **Visible** to also honor discard. Only color draws add layers. Transparent layers and fragments covered later still count. Offscreen passes and objects culled before submission are excluded.
+
+Coverage measures touched pixels. Fill averages layers over the entire viewport. MP/f estimates millions of fragments per frame. Every 650 ms at most, the profiler compares the same frame with and without depth rejection using 1 − depth-tested fill / geometry fill. Both replays skip color-pass discard, so cutout holes can write depth. This estimates rejected coverage rather than hardware Early-Z hits, shader invocations or time saved. RGBA8 counts cap at 120 per pixel. ≥ marks a lower bound and — means no geometry or saturated depth counts. Replays run outside GPU queries but affect FPS. Switch back to normal rendering for timing.
 
 The mobile tab lists offline GLSL reports by stage and variant. Run `pnpm run bench:malioc --inventory --write` followed by `pnpm run build:index` to refresh them. Source hashes filter stale reports. The compiler provides work and uniform counts and the share of 16-bit arithmetic. It does not break out FP16 and FP32 register counts or analyze WGSL.
 

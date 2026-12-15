@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { FrameProfile, RuntimeStats, TechniqueRuntime, ViewportRect } from '../types/technique';
 import { GpuTimer } from './gpu-timer';
-import { Overdraw, type CoverageMode, type ScreenDraw } from './overdraw';
+import { Overdraw, type CoverageLayer, type CoverageMode, type ScreenDraw } from './overdraw';
 
 interface Sample {
   passes: number;
@@ -56,16 +56,18 @@ export class FrameProfiler {
   private readonly probes = new Map<TechniqueRuntime, Overdraw>();
   private inputs = new WeakMap<THREE.RenderTarget, number>();
   private mode: CoverageMode = 'off';
+  private layer: CoverageLayer = 'depth';
   private coreOnly = false;
 
   constructor(private renderer: THREE.WebGLRenderer) {
     this.timer = new GpuTimer(renderer.getContext() as WebGL2RenderingContext);
   }
 
-  configure(coreOnly: boolean, mode: CoverageMode) {
-    if (this.coreOnly === coreOnly && this.mode === mode) return;
+  configure(coreOnly: boolean, mode: CoverageMode, layer: CoverageLayer = 'depth') {
+    if (this.coreOnly === coreOnly && this.mode === mode && this.layer === layer) return;
     this.coreOnly = coreOnly;
     this.mode = mode;
+    this.layer = layer;
     this.reset();
   }
 
@@ -91,7 +93,7 @@ export class FrameProfiler {
   measure(runtime: TechniqueRuntime, vp: ViewportRect, render: () => void) {
     const age = this.frames.get(runtime) ?? 0;
     if (runtime.externalGpu) {
-      if (!age && runtime.configureNative?.(this.coreOnly, this.mode)) this.frames.set(runtime, 1);
+      if (!age && runtime.configureNative?.(this.coreOnly, this.mode, this.layer)) this.frames.set(runtime, 1);
       render();
       this.results.delete(runtime);
       return;
@@ -146,13 +148,16 @@ export class FrameProfiler {
       hidden.clear();
     };
 
-    let wroteColor = false;
+    let materials: ScreenDraw['materials'] | undefined;
     if (capture || this.readCounters)
       renderer.renderBufferDirect = (camera, scene, geo, material, object, group) => {
         const before = renderer.info.render.calls;
         direct.call(renderer, camera, scene, geo, material, object, group);
         if (renderer.info.render.calls > before) {
-          wroteColor ||= material.colorWrite;
+          if (materials && !renderer.getRenderTarget()) {
+            const mesh = object as THREE.Mesh;
+            materials.set(mesh, mesh.material);
+          }
           if (this.readCounters) recordMaterial(sample, renderer, material, object);
         }
       };
@@ -162,7 +167,7 @@ export class FrameProfiler {
       if (input && cached(target)) return;
       if (target) sample.targets.add(target);
       const viewport = !target && capture ? renderer.getViewport(new THREE.Vector4()) : undefined;
-      wroteColor = false;
+      materials = viewport ? new Map() : undefined;
       const info = renderer.info.render;
       const calls = renderer.info.autoReset ? 0 : info.calls;
       const tris = renderer.info.autoReset ? 0 : info.triangles;
@@ -172,7 +177,9 @@ export class FrameProfiler {
       } finally {
         restore();
       }
-      if (wroteColor && viewport) screen.push({ scene, camera, viewport });
+      if (viewport && materials?.size) {
+        screen.push({ scene, camera, viewport, materials, override: (scene as THREE.Scene).overrideMaterial });
+      }
       if (input) this.inputs.set(target, target.texture.version);
       sample.passes++;
       sample.calls += info.calls - calls;
@@ -188,7 +195,7 @@ export class FrameProfiler {
     if (probe && capture) {
       hide();
       try {
-        probe.replay(renderer, vp, screen, this.mode === 'heat');
+        probe.replay(renderer, vp, screen, this.mode === 'heat', this.layer);
       } finally {
         restore();
       }

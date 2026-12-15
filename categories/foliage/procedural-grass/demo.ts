@@ -54,7 +54,7 @@ function createField(device: GPUDevice) {
   }
   const place = device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint: 'place' } });
   const computeGroup = bind(place, [0, 1, 2, 3]);
-  function pipeline(entryPoint: string, slots: number[], lines = false, heat = false) {
+  function pipeline(entryPoint: string, slots: number[], lines = false, heat?: typeof coverage.layer) {
     const p = device.createRenderPipeline({
       layout: 'auto',
       vertex: {
@@ -71,13 +71,13 @@ function createField(device: GPUDevice) {
         targets: [heat ? countTarget() : { format }],
       },
       primitive: { topology: lines ? 'line-list' : 'triangle-list' },
-      depthStencil: heat
+      depthStencil: heat === 'geometry'
         ? undefined
         : { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less-equal' },
     });
     return { p, group: bind(p, slots) };
   }
-  function layers(heat: boolean) {
+  function layers(heat?: typeof coverage.layer) {
     return {
       sky: pipeline('sky', [0], false, heat),
       floor: pipeline('floorVS', [0, 1], false, heat),
@@ -85,8 +85,8 @@ function createField(device: GPUDevice) {
       wire: pipeline('blade', [0, 4], true, heat),
     };
   }
-  const normal = layers(false);
-  let debug: typeof normal | undefined;
+  const normal = layers();
+  const debug: Partial<Record<typeof coverage.layer, typeof normal>> = {};
   const edges = blade.indices.flatMap((a, i, t) => [a, t[i % 3 === 2 ? i - 2 : i + 1]]);
   const lines = upload(new Uint32Array(edges), U.INDEX);
   // WGSL already outputs display colors. Keep the canvas upload on the RGBA8
@@ -184,7 +184,11 @@ function createField(device: GPUDevice) {
     const sample = frames++ % 20 === 0 && counter.mapState === 'unmapped';
     if (sample) encoder.copyBufferToBuffer(args, 4, counter, 0, 4);
     timer.submit(encoder);
-    coverage.replay(output, rect, (p) => draw(p, (debug ??= layers(true))));
+    coverage.replay(output, rect, (p, layer) => {
+      // Grass has no fragment discard. Share the depth pipeline with Visible.
+      const key = layer === 'visible' ? 'depth' : layer;
+      draw(p, (debug[key] ??= layers(key)));
+    });
     if (sample)
       void counter
         .mapAsync(GPUMapMode.READ)
@@ -205,9 +209,9 @@ function createField(device: GPUDevice) {
   return {
     frame,
     render,
-    configure(core: boolean, mode: typeof coverage.mode) {
+    configure(core: boolean, mode: typeof coverage.mode, layer: typeof coverage.layer) {
       timer.reset();
-      coverage.configure(core, mode);
+      coverage.configure(core, mode, layer);
     },
     get metrics() {
       const profile: FrameProfile = {
@@ -285,9 +289,9 @@ export function createProceduralGrassRuntime(adapter?: GPUAdapter | null): Techn
   let time = 0;
   return {
     id: 'foliage/procedural-grass',
-    configureNative(core, mode) {
+    configureNative(core, mode, layer) {
       if (!field) return false;
-      field.configure(core, mode);
+      field.configure(core, mode, layer);
       return true;
     },
     get externalGpu() {

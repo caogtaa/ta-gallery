@@ -1,5 +1,5 @@
 import React from 'react';
-import type { CoverageMode } from '@shared/harness/overdraw';
+import type { CoverageLayer, CoverageMode } from '@shared/harness/overdraw';
 import { ProfileBar } from './ProfileBar';
 import {
   ArrowLeftRight,
@@ -166,6 +166,7 @@ export const LabViewport: React.FC<LabViewportProps> = ({
   const { t, lang, category: categoryText, tech: techText } = useI18n();
   const [core, setCore] = React.useState(false);
   const [mode, setMode] = React.useState<CoverageMode>('off');
+  const [layer, setLayer] = React.useState<CoverageLayer>('depth');
   const canvasHostRef = React.useRef<HTMLDivElement | null>(null);
   const engineRef = React.useRef<CompareEngine | null>(null);
   const leftRuntimeRef = React.useRef<TechniqueRuntime | null>(null);
@@ -210,8 +211,8 @@ export const LabViewport: React.FC<LabViewportProps> = ({
   }, []);
 
   React.useEffect(() => {
-    engineRef.current?.setProfiling(core, mode);
-  }, [core, mode]);
+    engineRef.current?.setProfiling(core, mode, layer);
+  }, [core, mode, layer]);
 
   // Switch camera preset whenever the active testbed scene changes (shadow-gym <-> fog-valley)
   React.useEffect(() => {
@@ -420,6 +421,8 @@ export const LabViewport: React.FC<LabViewportProps> = ({
             onCore={setCore}
             mode={mode}
             onMode={setMode}
+            layer={layer}
+            onLayer={setLayer}
           />
           {/* 3D WebGL Canvas Stage */}
           <div className="relative min-h-[420px] w-full flex-1 overflow-hidden bg-[#17150f]">
