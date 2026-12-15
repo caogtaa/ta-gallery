@@ -79,6 +79,8 @@ export function createDepthRefractionCausticsRuntime(): TechniqueRuntime {
 
   return {
     id: 'water/depth-refraction-caustics',
+    auxiliary: [rig.opaqueGroup],
+    inputScenes: [rig.opaqueScene],
 
     getControls(): TechniqueControlDef[] {
       return [

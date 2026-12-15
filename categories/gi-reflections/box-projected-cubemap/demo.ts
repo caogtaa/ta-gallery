@@ -63,6 +63,7 @@ export function createBoxProjectedCubemapRuntime(): TechniqueRuntime {
 
   return {
     id: 'gi-reflections/box-projected-cubemap',
+    auxiliary: gallery.auxiliary,
 
     getControls(): TechniqueControlDef[] {
       return [

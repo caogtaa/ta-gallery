@@ -210,6 +210,7 @@ export function createImageBlurRuntime(): TechniqueRuntime {
 
   return {
     id: 'post-processing/image-blur',
+    inputScenes: [mainScene],
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

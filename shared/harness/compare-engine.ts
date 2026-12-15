@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { FrameProfiler } from './frame-profiler';
+import type { CoverageMode } from './overdraw';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { GlobalConstraints, RuntimeStats, TechniqueRuntime, ViewportRect } from '../types/technique';
 
@@ -96,6 +98,8 @@ export interface CompareEngineCallbacks {
  * Uses stencil: true so Planar Shadow stencil masking works identically in all modes.
  */
 export class CompareEngine {
+  private readonly profiler?: FrameProfiler;
+  private elapsed = 0;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly camera: THREE.PerspectiveCamera;
   private readonly followCamera = new THREE.PerspectiveCamera();
@@ -139,6 +143,7 @@ export class CompareEngine {
       powerPreference: 'high-performance',
     });
     this.renderer.autoClear = false;
+    if (callbacks.onStats) this.profiler = new FrameProfiler(this.renderer);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.setClearColor(new THREE.Color('#131722'), 1.0);
@@ -173,8 +178,11 @@ export class CompareEngine {
   private handleResize() {
     if (this.disposed) return;
     const rect = this.container.getBoundingClientRect();
-    this.width = Math.max(1, Math.floor(rect.width));
-    this.height = Math.max(1, Math.floor(rect.height));
+    const width = Math.max(1, Math.floor(rect.width));
+    const height = Math.max(1, Math.floor(rect.height));
+    if (width !== this.width || height !== this.height) this.profiler?.reset();
+    this.width = width;
+    this.height = height;
     this.renderer.setSize(this.width, this.height, false);
   }
 
@@ -224,14 +232,24 @@ export class CompareEngine {
   }
 
   public setLayoutMode(mode: CompareLayoutMode) {
+    if (mode !== this.layoutMode) this.profiler?.reset();
     this.layoutMode = mode;
   }
 
+  public setProfiling(coreOnly: boolean, mode: CoverageMode) {
+    this.profiler?.configure(coreOnly, mode);
+  }
+
+  public resetSamples() { this.profiler?.reset(); }
+
   public setSplitRatio(ratio: number) {
-    this.splitRatio = THREE.MathUtils.clamp(ratio, 0.04, 0.96);
+    const next = THREE.MathUtils.clamp(ratio, 0.04, 0.96);
+    if (this.splitRatio !== next) this.profiler?.reset();
+    this.splitRatio = next;
   }
 
   public setConstraints(next: GlobalConstraints) {
+    this.profiler?.reset();
     const wasAnimating = this.constraints.animate;
     this.constraints = { ...next };
     if (!wasAnimating && next.animate) {
@@ -240,6 +258,7 @@ export class CompareEngine {
   }
 
   public setRuntimes(left: TechniqueRuntime | null, right: TechniqueRuntime | null) {
+    this.profiler?.reset();
     if (this.leftRuntime && this.leftRuntime !== left && this.leftRuntime !== right) {
       this.leftRuntime.dispose();
     }
@@ -271,13 +290,14 @@ export class CompareEngine {
       }
       this.lastFrameTime = now;
 
-      this.renderFrame(elapsed);
+      const sampleCounters = now - this.lastStatsEmit >= 250;
+      this.renderFrame(elapsed, sampleCounters);
 
-      if (this.callbacks.onStats && now - this.lastStatsEmit >= 250) {
+      if (this.callbacks.onStats && this.profiler && sampleCounters) {
         this.lastStatsEmit = now;
         this.callbacks.onStats(
-          this.leftRuntime ? this.leftRuntime.getStats() : null,
-          this.layoutMode !== 'single' && this.rightRuntime ? this.rightRuntime.getStats() : null,
+          this.leftRuntime ? this.profiler.stats(this.leftRuntime) : null,
+          this.layoutMode !== 'single' && this.rightRuntime ? this.profiler.stats(this.rightRuntime) : null,
           this.currentFps
         );
       }
@@ -285,7 +305,7 @@ export class CompareEngine {
     this.rafId = requestAnimationFrame(tick);
   }
 
-  private renderFrame(elapsed: number) {
+  private renderFrame(elapsed: number, sampleCounters: boolean) {
     const w = this.width;
     const h = this.height;
     if (w <= 0 || h <= 0) return;
@@ -293,20 +313,8 @@ export class CompareEngine {
     const activeLeft = this.leftRuntime;
     const activeRight = this.layoutMode !== 'single' ? this.rightRuntime : null;
 
-    // 1. Update animations & offscreen passes (e.g. shadow depth maps) with scissor disabled
-    this.renderer.setScissorTest(false);
-    if (activeLeft) {
-      activeLeft.update(elapsed, this.constraints);
-      activeLeft.prepareFrame(this.renderer, this.constraints);
-    }
-    if (activeRight && activeRight !== activeLeft) {
-      activeRight.update(elapsed, this.constraints);
-      activeRight.prepareFrame(this.renderer, this.constraints);
-    }
-
-    // 2. Render to default framebuffer according to comparison mode
-    this.renderer.setRenderTarget(null);
-    this.renderer.setScissorTest(true);
+    this.profiler?.poll(sampleCounters);
+    this.elapsed = elapsed;
 
     if (this.layoutMode === 'single') {
       this.camera.aspect = w / h;
@@ -386,7 +394,18 @@ export class CompareEngine {
 
   private renderSide(runtime: TechniqueRuntime | null, vp: ViewportRect) {
     if (vp.scissorWidth <= 0 || vp.scissorHeight <= 0) return;
+    const draw = () => this.drawSide(runtime, vp);
+    if (runtime && this.profiler) this.profiler.measure(runtime, vp, draw);
+    else draw();
+  }
 
+  private drawSide(runtime: TechniqueRuntime | null, vp: ViewportRect) {
+    // Each viewport owns one contiguous timer query, including its offscreen work.
+    this.renderer.setScissorTest(false);
+    runtime?.update(this.elapsed, this.constraints);
+    runtime?.prepareFrame(this.renderer, this.constraints);
+    this.renderer.setRenderTarget(null);
+    this.renderer.setScissorTest(true);
     this.renderer.setViewport(vp.x, vp.y, vp.width, vp.height);
     this.renderer.setScissor(vp.scissorX, vp.scissorY, vp.scissorWidth, vp.scissorHeight);
     this.renderer.clear(true, true, true);
@@ -417,6 +436,7 @@ export class CompareEngine {
       this.rafId = null;
     }
     this.resizeObserver.disconnect();
+    this.profiler?.reset();
     if (this.leftRuntime) this.leftRuntime.dispose();
     if (this.rightRuntime && this.rightRuntime !== this.leftRuntime) {
       this.rightRuntime.dispose();

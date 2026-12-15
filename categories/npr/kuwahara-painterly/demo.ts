@@ -144,6 +144,7 @@ export function createKuwaharaPainterlyRuntime(): TechniqueRuntime {
 
   return {
     id: 'npr/kuwahara-painterly',
+    auxiliary: stage.auxiliary,
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

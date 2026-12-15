@@ -98,6 +98,7 @@ export function createPixelizeRuntime(): TechniqueRuntime {
 
   return {
     id: 'post-processing/pixelize',
+    inputScenes: [mainScene],
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

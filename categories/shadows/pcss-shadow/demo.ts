@@ -157,6 +157,7 @@ export function createPcssShadowRuntime(): TechniqueRuntime {
 
   return {
     id: 'shadows/pcss-shadow',
+    auxiliary: gym.casters.map(c=>c.mesh),
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

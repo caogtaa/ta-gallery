@@ -98,6 +98,8 @@ export function createGerstnerPlanarOceanRuntime(): TechniqueRuntime {
 
   return {
     id: 'water/gerstner-planar-ocean',
+    auxiliary: [rig.opaqueGroup],
+    inputScenes: [rig.opaqueScene],
 
     getControls(): TechniqueControlDef[] {
       return [

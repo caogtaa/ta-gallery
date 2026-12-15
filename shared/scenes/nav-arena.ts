@@ -10,6 +10,7 @@ import {
 } from './nav-arena-data';
 
 export interface NavArenaSceneRig {
+  auxiliary: THREE.Object3D[];
   scene: THREE.Scene;
   root: THREE.Group;
   keyLight: THREE.DirectionalLight;
@@ -385,6 +386,7 @@ export function createNavArenaScene(maxAgents = 512): NavArenaSceneRig {
   return {
     scene,
     root,
+    auxiliary: root.children.filter(o => o!==agentArrows && o!==agentBodies),
     keyLight,
     dynamicGateMesh,
     goalBeaconA,

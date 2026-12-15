@@ -78,6 +78,7 @@ export function createMeadowRuntime(options: MeadowOptions): TechniqueRuntime {
   };
   return {
     id,
+    auxiliary: [ground, sky, flowers],
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam(key, value) {

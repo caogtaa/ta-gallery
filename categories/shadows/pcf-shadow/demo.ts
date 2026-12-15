@@ -149,6 +149,7 @@ export function createPcfShadowRuntime(): TechniqueRuntime {
 
   return {
     id: 'shadows/pcf-shadow',
+    auxiliary: gym.casters.map(c=>c.mesh),
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

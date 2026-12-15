@@ -161,6 +161,7 @@ export function createMatCapStylizedRuntime(): TechniqueRuntime {
 
   return {
     id: 'npr/matcap-stylized',
+    auxiliary: stage.auxiliary,
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

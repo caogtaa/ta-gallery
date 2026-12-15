@@ -142,6 +142,7 @@ export function createTreeStage(trunk: THREE.BufferGeometry, barkShader = TRUNK_
   return {
     scene,
     trees,
+    auxiliary: [sky.mesh, ground.mesh, props.group, grassMesh],
     lightDir,
     update(time: number, wind: number, wireframe: boolean) {
       ground.material.uniforms.uLightDir.value.copy(lightDir);

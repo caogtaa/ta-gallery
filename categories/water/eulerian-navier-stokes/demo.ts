@@ -186,6 +186,7 @@ export function createEulerianNavierStokesRuntime(): TechniqueRuntime {
 
   return {
     id: 'water/eulerian-navier-stokes',
+    auxiliary: [rig.opaqueGroup],
 
     getControls(): TechniqueControlDef[] {
       return [

@@ -186,6 +186,7 @@ export function createHillaireAtmosphereLutRuntime(): TechniqueRuntime {
 
   return {
     id: 'sky-clouds/hillaire-atmosphere-lut',
+    auxiliary: [vista.group],
 
     getControls(): TechniqueControlDef[] {
       return [

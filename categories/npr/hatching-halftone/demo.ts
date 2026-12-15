@@ -92,6 +92,7 @@ export function createHatchingHalftoneRuntime(): TechniqueRuntime {
 
   return {
     id: 'npr/hatching-halftone',
+    auxiliary: stage.auxiliary,
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

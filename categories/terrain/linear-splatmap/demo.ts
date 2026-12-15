@@ -83,6 +83,7 @@ export function createLinearSplatmapRuntime(): TechniqueRuntime {
 
   return {
     id: 'terrain/linear-splatmap',
+    auxiliary: [sky.mesh, props.group],
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

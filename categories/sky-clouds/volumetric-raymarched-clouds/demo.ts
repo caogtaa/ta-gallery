@@ -162,6 +162,7 @@ export function createVolumetricRaymarchedCloudsRuntime(): TechniqueRuntime {
 
   return {
     id: 'sky-clouds/volumetric-raymarched-clouds',
+    auxiliary: [vista.group],
 
     getControls(): TechniqueControlDef[] {
       return [

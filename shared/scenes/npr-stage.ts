@@ -65,6 +65,7 @@ export interface NprStageOptions {
 }
 
 export interface NprStageController {
+  auxiliary: THREE.Object3D[];
   scene: THREE.Scene;
   courtyard: NprCourtyardInstance;
   getCharacter: () => LoadedHumanoidInstance | null;
@@ -160,6 +161,7 @@ export function createNprEnvironment(options: Pick<NprStageOptions, 'createMater
     scene,
     courtyard,
     contactDisc,
+    auxiliary: [skyMesh, courtyard.root, contactDisc],
     updateSky(camera: THREE.Camera, lightDir: THREE.Vector3) {
       viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       invViewProj.copy(viewProj).invert();
@@ -236,6 +238,7 @@ export function createNprStage(options: NprStageOptions): NprStageController {
     scene,
     courtyard,
     getCharacter: () => activeCharacter,
+    auxiliary: environment.auxiliary,
     getActiveCharacterId: () => desiredCharId,
     getLastPose: () => lastPose,
     update: (elapsedSeconds, constraints) => {

@@ -92,6 +92,7 @@ export async function loadMaskedLeafTree(): Promise<TechniqueFactory> {
     };
     return {
       id: 'foliage/masked-leaf-tree',
+      auxiliary: stage.auxiliary,
       getControls: () => controls,
       getParams: () => ({...params}),
       setParam(key, value) { params[key] = value; },

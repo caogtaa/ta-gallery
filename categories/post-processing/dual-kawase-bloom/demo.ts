@@ -162,6 +162,7 @@ export function createDualKawaseBloomRuntime(): TechniqueRuntime {
 
   return {
     id: 'post-processing/dual-kawase-bloom',
+    inputScenes: [mainScene],
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

@@ -196,6 +196,7 @@ export function createGpuClipmapCdlodRuntime(): TechniqueRuntime {
 
   return {
     id: 'terrain/gpu-clipmap-cdlod',
+    auxiliary: [sky.mesh, props.group],
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

@@ -102,6 +102,7 @@ export function createShallowWaterRipplesRuntime(): TechniqueRuntime {
 
   return {
     id: 'water/shallow-water-ripples',
+    auxiliary: [rig.opaqueGroup],
 
     getControls(): TechniqueControlDef[] {
       return [

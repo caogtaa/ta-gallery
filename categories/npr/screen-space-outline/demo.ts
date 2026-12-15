@@ -186,6 +186,7 @@ export function createScreenSpaceOutlineRuntime(): TechniqueRuntime {
 
   return {
     id: 'npr/screen-space-outline',
+    auxiliary: stage.auxiliary,
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

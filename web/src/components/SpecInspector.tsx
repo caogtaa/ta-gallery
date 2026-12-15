@@ -53,7 +53,15 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
 
   const activeCoreFile = activeTech.core_files[activeFileIdx] ?? activeTech.core_files[0];
   const mobileBadge = getMobileBadgeMeta(activeTech.mobile.suitability, lang);
-  const mali = activeTech.static_analysis?.malioc;
+  const [shader, setShader] = React.useState('');
+  const reports = activeTech.shaderReports ?? [];
+  const preferred = activeTech.static_analysis?.malioc;
+  const mali =
+    reports.find((m) => m.shader_file === shader) ??
+    reports.find((m) => m.shader_file === preferred?.shader_file) ??
+    reports.find((m) => m.shader_file.includes('.frag.')) ??
+    reports[0] ??
+    (activeTech.shaderReports ? undefined : preferred);
   const cpuProf = activeTech.cost_profile.cpu_profile;
   const cpuBench = activeTech.static_analysis?.cpu_benchmark;
   const isCpuTech = Boolean(cpuProf || cpuBench);
@@ -284,12 +292,19 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
                   </div>
                   {mali ? (
                     <>
+                      {reports.length>1 && (
+                        <select className="w-full rounded border border-white/15 bg-[#0d0b08] p-2 font-mono text-xs text-slate-200"
+                          aria-label={lang==='en'?'Offline shader':'离线着色器'} value={mali.shader_file}
+                          onChange={event=>setShader(event.target.value)}>
+                          {reports.map(r=><option key={r.shader_file} value={r.shader_file}>{r.shader_file}</option>)}
+                        </select>
+                      )}
                       <div className="font-mono text-[11px] text-slate-400">
                         {t('spec.shaderTarget', { file: mali.shader_file, version: mali.compiler_version })}
                       </div>
                       <div className="grid grid-cols-3 gap-2 text-center">
                         <div className="rounded-lg bg-[#0d0b08] p-2.5">
-                          <div className="text-[10px] text-slate-500">{t('spec.registers')}</div>
+                          <div className="text-[10px] text-slate-400">{lang==='en'?'Work registers':'工作寄存器'}</div>
                           <div className="mt-0.5 font-mono text-base font-bold text-cyan-300">{mali.work_registers}</div>
                         </div>
                         <div className="rounded-lg bg-[#0d0b08] p-2.5">
@@ -301,7 +316,20 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
                           <div className="mt-0.5 font-mono text-base font-bold text-indigo-300">{mali.longest_path_cycles.texture}</div>
                         </div>
                       </div>
+                      <div className="grid grid-cols-3 gap-2 text-center">
+                        {[
+                          [lang==='en'?'Uniform registers':'Uniform 寄存器',mali.uniform_registers],
+                          [lang==='en'?'16-bit arithmetic':'16 位运算占比',mali.fp16_arithmetic==null?'—':mali.fp16_arithmetic+'%'],
+                          [lang==='en'?'Thread occupancy':'线程占用率',mali.thread_occupancy==null?'—':mali.thread_occupancy+'%'],
+                        ].map(([name,value])=><div key={name} className="rounded-lg bg-[#0d0b08] p-2 text-[10px] text-slate-400">{name}
+                          <div className="font-mono text-base font-bold text-cyan-300">{value}</div>
+                        </div>)}
+                      </div>
+                      <p className="text-[11px] text-slate-400">{lang==='en'
+                        ? 'Offline estimate for this variant. The compiler reports 16-bit arithmetic share, with no FP16/FP32 register split.'
+                        : '当前变体的离线分析。编译器提供 16 位运算占比，未提供 FP16 / FP32 各自的寄存器数量。'}</p>
                       <div className="space-y-1 rounded-lg border border-slate-800 bg-[#0d0b08] p-2.5 font-mono text-[11px] text-slate-300">
+                        {mali.stack_spill_bytes!=null && <div>Stack spill · {mali.stack_spill_bytes} B</div>}
                         <div>Bound Pipeline: <span className="text-cyan-300">{mali.longest_path_cycles.bound}</span></div>
                         <div>Load/Store: {mali.longest_path_cycles.load_store}c · Varying: {mali.longest_path_cycles.varying}c</div>
                         <div>
@@ -313,8 +341,8 @@ export const SpecInspector: React.FC<SpecInspectorProps> = ({ leftTech, rightTec
                   ) : (
                     <p className="text-xs leading-relaxed text-slate-500">
                       {lang === 'en'
-                        ? 'This is an engine-only entry, or `pnpm run bench:malioc -- --write` has not been run to collect static compiler metrics yet.'
-                        : '该条目为引擎专属方案或尚未运行 `pnpm run bench:malioc -- --write` 采集静态编译指标。'}
+                        ? 'Offline reports cover GLSL only. For new or edited shaders run pnpm run bench:malioc --inventory --write and rebuild the catalog.'
+                        : '离线报告仅覆盖 GLSL。新增或修改后可运行 pnpm run bench:malioc --inventory --write 并重建索引。'}
                     </p>
                   )}
 

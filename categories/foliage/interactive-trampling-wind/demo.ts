@@ -220,6 +220,7 @@ export function createInteractiveTramplingWindRuntime(): TechniqueRuntime {
 
   return {
     id: 'foliage/interactive-trampling-wind',
+    auxiliary: [sky.mesh, ground.mesh, props.group, orbA, orbB],
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

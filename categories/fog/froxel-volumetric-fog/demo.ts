@@ -354,6 +354,7 @@ export function createFroxelVolumetricFogRuntime(): TechniqueRuntime {
 
   return {
     id: 'fog/froxel-volumetric-fog',
+    inputScenes: [mainScene],
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

@@ -96,6 +96,8 @@ export function createHeatRefractionDistortionRuntime(): TechniqueRuntime {
 
   return {
     id: 'vfx-decals/heat-refraction-distortion',
+    auxiliary: [rig.opaqueGroup],
+    inputScenes: [rig.scene],
 
     getControls(): TechniqueControlDef[] {
       return [

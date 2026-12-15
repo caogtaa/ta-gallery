@@ -123,6 +123,16 @@ Press `/` on the gallery homepage to search in Chinese or English. Use the arrow
 
 Maintain extra keywords by catalog ID and external case lists in [content/search.json](content/search.json). Run `pnpm run build:index` to merge them with both titles and technique tags from the catalog. The homepage reads [agent/search-index.json](agent/search-index.json) locally. Each entry has a kind, ID, localized titles and keywords. The parent ID points to the field or source site, and external entries include the destination URL.
 
+## Lab profiling
+
+Use **Core only** above the canvas to hide supporting objects in both views. Fire retains the fluid solver, glow, flame and sparks. Effects that need scene color or depth capture it once and show **Frozen inputs**. Switch back to the full scene to refresh that input. Scene CPU updates may continue.
+
+GPU Frame Time averages up to 30 valid asynchronous samples per view. WebGL2 times the viewport including offscreen work. WebGPU samples native compute through render every six frames, excluding the WebGL presentation copy. Unsupported timers show no estimate. Draw and resource counters update about four times a second. WebGL counts unique linked textures and offscreen targets. WebGPU counts native color and depth attachments separately. MiB/frame is an estimate.
+
+**Fill rate** and **Overdraw** replay screen color geometry at up to 512 pixels on the long edge, keeping discard but disabling depth rejection. Coverage counts touched pixels. Fill averages layers across the viewport, capped at 16 per pixel. Debug draws run outside GPU queries but still affect FPS. Use normal rendering for timing.
+
+The mobile tab lists offline GLSL reports by stage and variant. Run `pnpm run bench:malioc --inventory --write` followed by `pnpm run build:index` to refresh them. Source hashes filter stale reports. The compiler provides work and uniform counts and the share of 16-bit arithmetic. It does not break out FP16 and FP32 register counts or analyze WGSL.
+
 ## Repository layout
 
 ```text

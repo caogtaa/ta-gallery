@@ -70,6 +70,7 @@ export function createDissolveBurnEdgeRuntime(): TechniqueRuntime {
 
   return {
     id: 'vfx-decals/dissolve-burn-edge',
+    auxiliary: [rig.opaqueGroup],
 
     getControls(): TechniqueControlDef[] {
       return [

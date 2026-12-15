@@ -1,4 +1,6 @@
 import React from 'react';
+import type { CoverageMode } from '@shared/harness/overdraw';
+import { ProfileBar } from './ProfileBar';
 import {
   ArrowLeftRight,
   Columns2,
@@ -149,93 +151,6 @@ function DiagnosticOverlay({ data, right, paired }: {
   );
 }
 
-function StatsBadgeStrip({
-  label,
-  tech,
-  stats,
-  accent,
-}: {
-  label?: string;
-  tech: CatalogTechnique;
-  stats: RuntimeStats | null;
-  accent: 'cyan' | 'indigo';
-}) {
-  const { t, tech: techText } = useI18n();
-  const mali = tech.static_analysis?.malioc;
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-800/90 bg-[#0d0b08]/90 px-3 py-1.5 text-[11px] backdrop-blur-md">
-      {label && (
-        <span className={`font-semibold ${accent === 'cyan' ? 'text-cyan-300' : 'text-indigo-300'}`}>
-          {label}
-        </span>
-      )}
-      <span className="font-medium text-slate-100">{techText(tech).title}</span>
-      {stats ? (
-        stats.cpuStepMs !== undefined ? (
-          <>
-            <span className="font-mono text-slate-400">
-              CPU{' '}
-              <strong
-                className={
-                  stats.cpuStepMs <= 1.2
-                    ? 'text-emerald-300'
-                    : stats.cpuStepMs <= 2.0
-                      ? 'text-amber-300'
-                      : 'text-rose-300'
-                }
-              >
-                {stats.cpuStepMs.toFixed(2)} ms/f
-              </strong>
-            </span>
-            {stats.cpuP95Ms !== undefined && (
-              <span className="font-mono text-slate-400">
-                P95 <strong className="text-slate-200">{stats.cpuP95Ms.toFixed(2)} ms</strong>
-              </span>
-            )}
-            {stats.activeAgents !== undefined && (
-              <span className="font-mono text-slate-400">
-                {t('stats.agents')} <strong className="text-cyan-300">{stats.activeAgents}</strong>
-              </span>
-            )}
-            {stats.cpuOpsLabel && (
-              <span className="font-mono text-slate-400">
-                {t('stats.load')} <strong className="text-indigo-300">{stats.cpuOpsLabel}</strong>
-              </span>
-            )}
-          </>
-        ) : (
-          <>
-            <span className="font-mono text-slate-400">
-              Pass <strong className="text-slate-200">{stats.passes}</strong>
-            </span>
-            <span className="font-mono text-slate-400">
-              DC <strong className="text-slate-200">{stats.drawCalls}</strong>
-            </span>
-            <span className="font-mono text-slate-400">
-              {t('stats.rtBandwidth')}{' '}
-              <strong className={stats.estimatedRtBandwidthMb > 0 ? 'text-amber-300' : 'text-emerald-300'}>
-                {stats.estimatedRtBandwidthMb.toFixed(2)} MB/f
-              </strong>
-            </span>
-            {stats.shadowMapRes && (
-              <span className="font-mono text-slate-400">
-                SM <strong className="text-cyan-300">{stats.shadowMapRes}²</strong>
-              </span>
-            )}
-          </>
-        )
-      ) : (
-        <span className="font-mono text-orange-300">{t('stats.external')}</span>
-      )}
-      {mali && (
-        <span className="font-mono text-slate-400">
-          G78: <strong className="text-cyan-300">{mali.longest_path_cycles.arithmetic}c/{mali.longest_path_cycles.texture}t</strong>
-        </span>
-      )}
-    </div>
-  );
-}
-
 export const LabViewport: React.FC<LabViewportProps> = ({
   categories,
   techniques,
@@ -249,6 +164,8 @@ export const LabViewport: React.FC<LabViewportProps> = ({
   onChangeConstraints,
 }) => {
   const { t, lang, category: categoryText, tech: techText } = useI18n();
+  const [core, setCore] = React.useState(false);
+  const [mode, setMode] = React.useState<CoverageMode>('off');
   const canvasHostRef = React.useRef<HTMLDivElement | null>(null);
   const engineRef = React.useRef<CompareEngine | null>(null);
   const leftRuntimeRef = React.useRef<TechniqueRuntime | null>(null);
@@ -291,6 +208,10 @@ export const LabViewport: React.FC<LabViewportProps> = ({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  React.useEffect(() => {
+    engineRef.current?.setProfiling(core, mode);
+  }, [core, mode]);
 
   // Switch camera preset whenever the active testbed scene changes (shadow-gym <-> fog-valley)
   React.useEffect(() => {
@@ -335,6 +256,8 @@ export const LabViewport: React.FC<LabViewportProps> = ({
       setRightControls(nextRight ? nextRight.getControls() : []);
       setRightParams(nextRight ? nextRight.getParams() : {});
 
+      setLeftStats(null);
+      setRightStats(null);
       engineRef.current.setRuntimes(nextLeft, nextRight);
     }
 
@@ -345,6 +268,7 @@ export const LabViewport: React.FC<LabViewportProps> = ({
   }, [leftId, rightId, isComparing]);
 
   const changeParam = (side: 'left' | 'right', key: string, value: number | boolean | string) => {
+    engineRef.current?.resetSamples();
     const group = leftControls.find(control => control.key === key)?.syncGroup;
     const linked = isComparing && group && rightControls.some(control => control.key === key && control.syncGroup === group);
     if (side === 'left' || linked) {
@@ -487,6 +411,16 @@ export const LabViewport: React.FC<LabViewportProps> = ({
             </div>
           </div>
 
+          <ProfileBar
+            sides={[
+              { tech: leftTech, stats: leftStats },
+              ...(isComparing ? [{ tech: rightTech, stats: rightStats }] : []),
+            ]}
+            core={core}
+            onCore={setCore}
+            mode={mode}
+            onMode={setMode}
+          />
           {/* 3D WebGL Canvas Stage */}
           <div className="relative min-h-[420px] w-full flex-1 overflow-hidden bg-[#17150f]">
             <div ref={canvasHostRef} className="h-full w-full" />
@@ -568,15 +502,7 @@ export const LabViewport: React.FC<LabViewportProps> = ({
               </div>
             )}
 
-            {/* Bottom Architectural Cost HUD (desktop; the side panel repeats the numbers on small screens) */}
-            <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 hidden flex-wrap items-end justify-between gap-2 xl:flex">
-              <div className="flex flex-wrap gap-2">
-                <StatsBadgeStrip label={isComparing ? 'A' : undefined} tech={leftTech} stats={leftStats} accent="cyan" />
-                {isComparing && (
-                  <StatsBadgeStrip label="B" tech={rightTech} stats={rightStats} accent="indigo" />
-                )}
-              </div>
-
+            <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex flex-wrap items-end gap-2">
               {leftStats?.note && layoutMode === 'single' && (
                 <div className="hidden items-center gap-1.5 rounded-lg border border-slate-800 bg-[#0d0b08]/85 px-2.5 py-1 text-[11px] text-slate-300 backdrop-blur-md xl:flex">
                   <Layers className="h-3 w-3 text-cyan-400" />

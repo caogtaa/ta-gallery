@@ -18,7 +18,7 @@ fn propagate(@builtin(global_invocation_id) id:vec3u) {
   let beam=dot(relative,crosswind(f.boat.zw));
   // Zero-mean pressure pulses leave a trough around each crest.
   let radius=4.*stern*stern+2.*beam*beam;
-  let thrust=exp(-radius);
+  let thrust=select(exp(-radius),0.,f.flags.x>0.);
   let click=distance(f.brush.xy,p);
   let impulse=f.brush.z*exp(-click*click*3.);
   let edge=1.-smoothstep(.42,.5,max(abs(uv.x-.5),abs(uv.y-.5)));

@@ -320,6 +320,7 @@ export function createProjectedGridOceanRuntime(): TechniqueRuntime {
 
   return {
     id: 'water/projected-grid-ocean',
+    auxiliary: [sky.mesh, researchBoat, cutter, stackA, stackB, navBuoy],
 
     getControls(): TechniqueControlDef[] {
       return [

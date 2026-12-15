@@ -201,6 +201,7 @@ export function createFaceShadowRuntime(): TechniqueRuntime {
   const initialLoad = load();
   return {
     id: 'npr/face-shadow-lab',
+    auxiliary: [environment.scene],
     readyForCapture: initialLoad.then(() => !!current),
     get portraitOffsets() {
       return current ? offsets : undefined;

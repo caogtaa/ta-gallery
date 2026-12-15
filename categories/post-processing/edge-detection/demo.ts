@@ -121,6 +121,7 @@ export function createEdgeDetectionRuntime(): TechniqueRuntime {
 
   return {
     id: 'post-processing/edge-detection',
+    inputScenes: [mainScene],
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

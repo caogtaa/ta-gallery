@@ -122,6 +122,7 @@ export function createFxaaSmaaAaRuntime(): TechniqueRuntime {
 
   return {
     id: 'post-processing/fxaa-smaa-aa',
+    inputScenes: [mainScene],
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

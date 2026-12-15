@@ -21,6 +21,7 @@ export interface GiObjectDescriptor {
 }
 
 export interface GiGalleryBuildResult {
+  auxiliary: THREE.Object3D[];
   group: THREE.Group;
   objects: GiObjectDescriptor[];
   dynamicOrbMesh: THREE.Mesh;
@@ -350,6 +351,7 @@ export function buildGiGalleryScene(
   // 4. Central Matte White Sculpture Plinth + Torus Knot (Ultimate GI Color-Bleed & Contact Shadow Gauge!)
   addBox(2.2, 0.95, 2.2, 0.0, 0.475, -1.6, '#e6e4df', 0.88, 0.0);
 
+  const auxiliary = [...group.children];
   const knotGeo = new THREE.TorusKnotGeometry(0.88, 0.27, 112, 22);
   const knotBase = new THREE.Color('#f0eee9').convertSRGBToLinear();
   const knotMat = createMaterial({
@@ -502,6 +504,7 @@ export function buildGiGalleryScene(
 
   return {
     group,
+    auxiliary,
     objects,
     dynamicOrbMesh,
     torusKnotMesh,

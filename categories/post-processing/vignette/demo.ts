@@ -100,6 +100,7 @@ export function createVignetteRuntime(): TechniqueRuntime {
 
   return {
     id: 'post-processing/vignette',
+    inputScenes: [mainScene],
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

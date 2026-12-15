@@ -200,6 +200,7 @@ export function createScreenSpaceReflectionsRuntime(): TechniqueRuntime {
 
   return {
     id: 'gi-reflections/screen-space-reflections',
+    inputScenes: [gbufScene],
 
     getControls(): TechniqueControlDef[] {
       return [

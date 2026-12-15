@@ -179,6 +179,7 @@ export function createContextSteeringBoidsRuntime(): TechniqueRuntime {
 
   return {
     id: 'navigation/context-steering-boids',
+    auxiliary: rig.auxiliary,
 
     getControls(): TechniqueControlDef[] {
       return [

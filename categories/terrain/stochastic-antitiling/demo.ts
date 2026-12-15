@@ -95,6 +95,7 @@ export function createStochasticAntitilingRuntime(): TechniqueRuntime {
 
   return {
     id: 'terrain/stochastic-antitiling',
+    auxiliary: [sky.mesh, props.group],
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

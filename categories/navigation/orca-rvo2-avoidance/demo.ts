@@ -175,6 +175,7 @@ export function createOrcaRvo2AvoidanceRuntime(): TechniqueRuntime {
 
   return {
     id: 'navigation/orca-rvo2-avoidance',
+    auxiliary: rig.auxiliary,
 
     getControls(): TechniqueControlDef[] {
       return [

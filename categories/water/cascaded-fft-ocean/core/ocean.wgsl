@@ -99,7 +99,7 @@ fn relative(p:vec2f)->vec2f {
   let edges=vec3f(o.cell,o.cell.x+o.cell.y);
   let lines=abs(fract(edges+.5)-.5)/max(fwidth(edges),vec3f(.0001));
   let pixel=max(length(dpdx(p)),length(dpdy(p)));
-  if((mode()<2u || mode()>4u) && abs(hull.y)<.57-.43*smoothstep(.75,2.1,hull.x) && abs(hull.x)<1.92) {discard;}
+  if(f.flags.x==0. && (mode()<2u || mode()>4u) && abs(hull.y)<.57-.43*smoothstep(.75,2.1,hull.x) && abs(hull.x)<1.92) {discard;}
   if(mode()==10u) {
     return vec4f(mix(vec3f(.02,.1,.17),vec3f(.27,.97,.94),1.-smoothstep(.12,.84,min(lines.x,min(lines.y,lines.z)))),1.);
   }
@@ -135,7 +135,10 @@ fn relative(p:vec2f)->vec2f {
   let fresnel=.023+.977*pow(1.-clamp(dot(n,V),0.,1.),5.);
   let flat=project(vec3f(o.p.x,0.,o.p.z));
   let uv=flat.xy/flat.w*vec2f(.5,-.5)+.5+n.xz*.064;
-  let reflected=select(textureSampleLevel(mirror,bilinear,clamp(uv,vec2f(.002),vec2f(.998)),0.),vec4f(0.),mode()>=2u && mode()<=4u);
+  var reflected=vec4f(0.);
+  if (f.flags.x==0. && (mode()<2u || mode()>4u)) {
+    reflected=textureSampleLevel(mirror,bilinear,clamp(uv,vec2f(.002),vec2f(.998)),0.);
+  }
   let env=atmosphere(vec3f(R.x,abs(R.y),R.z));
   let skyLight=env*(1.-reflected.w)+reflected.xyz;
   let diffuse=clamp(dot(n,light),0.,1.);

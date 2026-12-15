@@ -190,6 +190,8 @@ export function createScreenSpaceDecalsRuntime(): TechniqueRuntime {
 
   return {
     id: 'vfx-decals/screen-space-decals',
+    auxiliary: [rig.opaqueGroup],
+    inputScenes: [rig.scene],
 
     getControls(): TechniqueControlDef[] {
       return [

@@ -359,6 +359,7 @@ export function createPixelArtGrassRuntime(): TechniqueRuntime {
 
   return {
     id: 'foliage/pixel-art-grass',
+    auxiliary: [sky.mesh, ground.mesh, props.group],
 
     getControls(): TechniqueControlDef[] {
       return [

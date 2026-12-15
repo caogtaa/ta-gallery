@@ -44,6 +44,7 @@ export function createMobileFresnelWaterRuntime(): TechniqueRuntime {
 
   return {
     id: 'water/mobile-fresnel-water',
+    auxiliary: [rig.opaqueGroup],
 
     getControls(): TechniqueControlDef[] {
       return [

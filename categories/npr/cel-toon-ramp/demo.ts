@@ -86,6 +86,7 @@ export function createCelToonRampRuntime(): TechniqueRuntime {
 
   return {
     id: 'npr/cel-toon-ramp',
+    auxiliary: stage.auxiliary,
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

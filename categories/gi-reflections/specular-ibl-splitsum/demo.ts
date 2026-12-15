@@ -205,6 +205,7 @@ export function createSpecularIblSplitsumRuntime(): TechniqueRuntime {
 
   return {
     id: 'gi-reflections/specular-ibl-splitsum',
+    auxiliary: gallery.auxiliary,
 
     getControls(): TechniqueControlDef[] {
       return [

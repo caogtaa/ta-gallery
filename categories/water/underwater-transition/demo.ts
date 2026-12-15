@@ -159,6 +159,8 @@ export function createUnderwaterTransitionRuntime(): TechniqueRuntime {
 
   return {
     id: 'water/underwater-transition',
+    auxiliary: [rig.opaqueGroup],
+    inputScenes: [rig.opaqueScene],
 
     getControls(): TechniqueControlDef[] {
       return [

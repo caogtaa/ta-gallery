@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
@@ -9,6 +10,7 @@ import type {
   CatalogTechnique,
   CategoryMeta,
   CoreShaderFile,
+  MaliocMetrics,
   TechniqueMeta,
 } from '../shared/types/technique.ts';
 import type { EnglishCatalog, EnglishCategorySourceFile } from '../shared/types/i18n.ts';
@@ -102,6 +104,8 @@ function buildSearchIndex(categories: CategoryMeta[], techniques: CatalogTechniq
 }
 
 function main() {
+  const reports: Record<string, { hash: string; reports: MaliocMetrics[] }> =
+    JSON.parse(fs.readFileSync(path.join(ROOT, 'content/shader-metrics.json'), 'utf8'));
   const categories: CategoryMeta[] = [];
   const techniques: CatalogTechnique[] = [];
 
@@ -151,6 +155,12 @@ function main() {
       const relBase = `categories/${catName}/${techName}`;
       techniques.push({
         ...meta,
+        shaderReports: coreFiles.flatMap(file => {
+          const row = reports[meta.id + '/' + file.filename];
+          if (!row) return [];
+          const hash = createHash('sha256').update(file.content.replace(/\r\n/g,'\n')).digest('hex');
+          return row.hash === hash ? row.reports : [];
+        }),
         spec_markdown: specMarkdown,
         core_files: coreFiles,
         paths: {

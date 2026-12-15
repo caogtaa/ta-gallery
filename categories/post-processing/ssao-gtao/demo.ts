@@ -163,6 +163,7 @@ export function createSsaoGtaoRuntime(): TechniqueRuntime {
 
   return {
     id: 'post-processing/ssao-gtao',
+    inputScenes: [mainScene],
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

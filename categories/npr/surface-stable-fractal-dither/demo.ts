@@ -286,6 +286,7 @@ export function createSurfaceStableFractalDitherRuntime(): TechniqueRuntime {
 
   return {
     id: 'npr/surface-stable-fractal-dither',
+    auxiliary: stage.auxiliary,
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

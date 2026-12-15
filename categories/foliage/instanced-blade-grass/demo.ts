@@ -168,6 +168,7 @@ export function createInstancedBladeGrassRuntime(): TechniqueRuntime {
 
   return {
     id: 'foliage/instanced-blade-grass',
+    auxiliary: [sky.mesh, ground.mesh, props.group],
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

@@ -86,7 +86,7 @@ function createOcean(device: GPUDevice) {
   );
   const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 2);
   ortho.position.z = 1;
-  const frame = new Float32Array(68);
+  const frame = new Float32Array(72);
   frame.set([...periods, 48], 60);
   const vp = new THREE.Matrix4(),
     sun = new THREE.Vector3();
@@ -156,7 +156,7 @@ function createOcean(device: GPUDevice) {
     frame.set([(r.scissorX - r.x + r.scissorWidth * 0.5) / r.width, 0.5, r.scissorWidth / r.width, 1], 64);
     frame[54] = impulse;
     if (frame[39] > 0) impulse = 0;
-    const { changed, ...metrics } = sim.draw(frame);
+    const { changed, ...metrics } = sim.draw(frame,r);
     if (changed) texture.dispose();
     texture.needsUpdate = true;
     renderer.setRenderTarget(null);
@@ -186,6 +186,7 @@ function createOcean(device: GPUDevice) {
   return {
     render,
     frame,
+    configure: sim.configure,
     getStats: () => stats,
     dispose() {
       events.abort();
@@ -231,6 +232,13 @@ export function createOceanRuntime(adapter?: GPUAdapter | null): TechniqueRuntim
   void init().catch(recover);
   return {
     id,
+    configureNative(core,mode) {
+      if (!ocean) return false;
+      ocean.configure(core,mode);
+      return true;
+    },
+    get externalGpu() { return !fallback; },
+    get auxiliary() { return fallback?.auxiliary; },
     getControls: () => fallback?.getControls() ?? controls,
     getParams: () => fallback?.getParams() ?? { ...params },
     setParam(k, v) {

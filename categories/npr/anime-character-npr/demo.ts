@@ -149,6 +149,7 @@ export function createAnimeCharacterNprRuntime(): TechniqueRuntime {
 
   return {
     id: 'npr/anime-character-npr',
+    auxiliary: stage.auxiliary,
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

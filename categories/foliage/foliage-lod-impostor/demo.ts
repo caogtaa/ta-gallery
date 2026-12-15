@@ -594,6 +594,7 @@ export function createFoliageLodImpostorRuntime(): TechniqueRuntime {
 
   return {
     id: 'foliage/foliage-lod-impostor',
+    auxiliary: [sky.mesh, ground.mesh, props.group],
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

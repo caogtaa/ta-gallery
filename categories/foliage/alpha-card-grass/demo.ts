@@ -172,6 +172,7 @@ export function createAlphaCardGrassRuntime(): TechniqueRuntime {
 
   return {
     id: 'foliage/alpha-card-grass',
+    auxiliary: [sky.mesh, ground.mesh, props.group],
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

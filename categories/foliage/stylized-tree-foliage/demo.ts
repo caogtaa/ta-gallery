@@ -101,6 +101,7 @@ export function createStylizedTreeFoliageRuntime(): TechniqueRuntime {
 
   return {
     id: 'foliage/stylized-tree-foliage',
+    auxiliary: stage.auxiliary,
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

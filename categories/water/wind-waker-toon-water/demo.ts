@@ -170,6 +170,7 @@ export function createWindWakerToonWaterRuntime(): TechniqueRuntime {
 
   return {
     id: 'water/wind-waker-toon-water',
+    auxiliary: [rig.opaqueGroup],
 
     getControls(): TechniqueControlDef[] {
       return [

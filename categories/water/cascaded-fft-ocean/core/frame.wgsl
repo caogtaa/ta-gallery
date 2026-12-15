@@ -9,6 +9,7 @@ struct Frame {
   boat: vec4f,    // position XZ and heading
   sizes: vec4f,   // three spectral periods and local field width
   panel: vec4f,   // normalized center and extent of visible panel
+  flags: vec4f,   // x: auxiliary scene disabled
 }
 @group(0) @binding(0) var<uniform> f: Frame;
 const PI = 3.14159265359;

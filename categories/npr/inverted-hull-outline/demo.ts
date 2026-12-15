@@ -141,6 +141,7 @@ export function createInvertedHullOutlineRuntime(): TechniqueRuntime {
 
   return {
     id: 'npr/inverted-hull-outline',
+    auxiliary: stage.auxiliary,
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

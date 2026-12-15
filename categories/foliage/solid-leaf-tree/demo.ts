@@ -113,6 +113,7 @@ export function createSolidLeafTreeRuntime(): TechniqueRuntime {
   const previous = new THREE.Color();
   return {
     id: 'foliage/solid-leaf-tree',
+    auxiliary: stage.auxiliary,
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam(key, value) {

@@ -71,6 +71,7 @@ export function createProceduralGradientSkyRuntime(): TechniqueRuntime {
 
   return {
     id: 'sky-clouds/procedural-gradient-sky',
+    auxiliary: [vista.group],
 
     getControls(): TechniqueControlDef[] {
       return [

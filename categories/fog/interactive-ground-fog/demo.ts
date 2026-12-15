@@ -160,6 +160,7 @@ export function createInteractiveGroundFogRuntime(): TechniqueRuntime {
 
   return {
     id: 'fog/interactive-ground-fog',
+    inputScenes: [scene],
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (key, value) => {

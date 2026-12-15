@@ -93,6 +93,7 @@ export function createSphericalHarmonicsGiRuntime(): TechniqueRuntime {
 
   return {
     id: 'gi-reflections/spherical-harmonics-gi',
+    auxiliary: gallery.auxiliary,
 
     getControls(): TechniqueControlDef[] {
       return [

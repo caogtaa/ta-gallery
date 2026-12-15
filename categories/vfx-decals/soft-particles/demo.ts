@@ -151,6 +151,8 @@ export function createSoftParticlesRuntime(): TechniqueRuntime {
 
   return {
     id: 'vfx-decals/soft-particles',
+    auxiliary: [rig.opaqueGroup],
+    inputScenes: [rig.scene],
 
     getControls(): TechniqueControlDef[] {
       return [

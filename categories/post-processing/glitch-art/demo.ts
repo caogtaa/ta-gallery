@@ -105,6 +105,7 @@ export function createGlitchArtRuntime(): TechniqueRuntime {
 
   return {
     id: 'post-processing/glitch-art',
+    inputScenes: [mainScene],
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

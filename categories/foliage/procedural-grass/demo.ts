@@ -2,12 +2,17 @@ import * as THREE from 'three';
 import { CopyShader } from 'three/examples/jsm/shaders/CopyShader.js';
 import { sampleMeadowHeight, sampleMeadowPathMask } from '@shared/scenes/foliage-meadow';
 import { computeLightDirection } from '@shared/harness/shader-utils';
-import type { TechniqueRuntime } from '@shared/types/technique';
+import { createPassTimer } from '@shared/harness/webgpu-timer';
+import { WebGpuCoverage, countTarget } from '@shared/harness/webgpu-coverage';
+import type { TechniqueRuntime, FrameProfile } from '@shared/types/technique';
 import { createInstancedBladeGrassRuntime } from '../instanced-blade-grass/demo';
 import source from './core/meadow.wgsl?raw';
 import blade from './blade.json';
 
 function createField(device: GPUDevice) {
+  const timer = createPassTimer(device, ['place', 'draw']);
+  const coverage = new WebGpuCoverage(device);
+  let wireframe = false;
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('webgpu')!;
   const format = navigator.gpu.getPreferredCanvasFormat();
@@ -36,10 +41,7 @@ function createField(device: GPUDevice) {
   const uniform = upload(frame, U.UNIFORM);
   const land = upload(terrain, U.STORAGE);
   const list = device.createBuffer({ size: 512 * 512 * 32, usage: U.STORAGE });
-  const args = upload(
-    new Uint32Array([blade.indices.length, 0, 0, 0, 0]),
-    U.STORAGE | U.INDIRECT | U.COPY_SRC,
-  );
+  const args = upload(new Uint32Array([blade.indices.length, 0, 0, 0, 0]), U.STORAGE | U.INDIRECT | U.COPY_SRC);
   const counter = device.createBuffer({ size: 4, usage: U.MAP_READ | U.COPY_DST });
   let count = 0,
     frames = 0;
@@ -52,7 +54,7 @@ function createField(device: GPUDevice) {
   }
   const place = device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint: 'place' } });
   const computeGroup = bind(place, [0, 1, 2, 3]);
-  function pipeline(entryPoint: string, slots: number[], lines = false) {
+  function pipeline(entryPoint: string, slots: number[], lines = false, heat = false) {
     const p = device.createRenderPipeline({
       layout: 'auto',
       vertex: {
@@ -63,16 +65,28 @@ function createField(device: GPUDevice) {
             ? [{ arrayStride: 8, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }] }]
             : [],
       },
-      fragment: { module, entryPoint: entryPoint === 'sky' ? 'atmosphere' : 'shade', targets: [{ format }] },
+      fragment: {
+        module,
+        entryPoint: entryPoint === 'sky' ? 'atmosphere' : 'shade',
+        targets: [heat ? countTarget() : { format }],
+      },
       primitive: { topology: lines ? 'line-list' : 'triangle-list' },
-      depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less-equal' },
+      depthStencil: heat
+        ? undefined
+        : { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less-equal' },
     });
     return { p, group: bind(p, slots) };
   }
-  const sky = pipeline('sky', [0]);
-  const floor = pipeline('floorVS', [0, 1]);
-  const grass = pipeline('blade', [0, 4]);
-  const wire = pipeline('blade', [0, 4], true);
+  function layers(heat: boolean) {
+    return {
+      sky: pipeline('sky', [0], false, heat),
+      floor: pipeline('floorVS', [0, 1], false, heat),
+      grass: pipeline('blade', [0, 4], false, heat),
+      wire: pipeline('blade', [0, 4], true, heat),
+    };
+  }
+  const normal = layers(false);
+  let debug: typeof normal | undefined;
   const edges = blade.indices.flatMap((a, i, t) => [a, t[i % 3 === 2 ? i - 2 : i + 1]]);
   const lines = upload(new Uint32Array(edges), U.INDEX);
   // WGSL already outputs display colors. Keep the canvas upload on the RGBA8
@@ -130,13 +144,16 @@ function createField(device: GPUDevice) {
       new Uint32Array([c.showWireframe ? edges.length : blade.indices.length, 0]),
     );
     const encoder = device.createCommandEncoder();
-    const compute = encoder.beginComputePass();
+    wireframe = c.showWireframe;
+    const output = ctx.getCurrentTexture();
+    const compute = encoder.beginComputePass({ timestampWrites: timer.writes(0) });
     compute.setPipeline(place);
     compute.setBindGroup(0, computeGroup);
     compute.dispatchWorkgroups(tiles, tiles);
     compute.end();
     const pass = encoder.beginRenderPass({
-      colorAttachments: [{ view: ctx.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store' }],
+      timestampWrites: timer.writes(1),
+      colorAttachments: [{ view: output.createView(), loadOp: 'clear', storeOp: 'store' }],
       depthStencilAttachment: {
         view: depth.createView(),
         depthClearValue: 1,
@@ -144,24 +161,30 @@ function createField(device: GPUDevice) {
         depthStoreOp: 'discard',
       },
     });
-    function use(layer: typeof sky) {
-      pass.setPipeline(layer.p);
-      pass.setBindGroup(0, layer.group);
+    function draw(pass: GPURenderPassEncoder, { sky, floor, grass, wire }: typeof normal) {
+      function use(layer: typeof sky) {
+        pass.setPipeline(layer.p);
+        pass.setBindGroup(0, layer.group);
+      }
+      if (!coverage.core) {
+        use(sky);
+        pass.draw(3);
+        use(floor);
+        pass.setIndexBuffer(ground, 'uint32');
+        pass.drawIndexed(cells.length);
+      }
+      use(c.showWireframe ? wire : grass);
+      pass.setVertexBuffer(0, points);
+      pass.setIndexBuffer(c.showWireframe ? lines : indices, 'uint32');
+      pass.drawIndexedIndirect(args, 0);
     }
-    use(sky);
-    pass.draw(3);
-    use(floor);
-    pass.setIndexBuffer(ground, 'uint32');
-    pass.drawIndexed(cells.length);
-    use(c.showWireframe ? wire : grass);
-    pass.setVertexBuffer(0, points);
-    pass.setIndexBuffer(c.showWireframe ? lines : indices, 'uint32');
-    pass.drawIndexedIndirect(args, 0);
+    draw(pass, normal);
     pass.end();
     // Sample statistics asynchronously. Rendering never waits for the count.
     const sample = frames++ % 20 === 0 && counter.mapState === 'unmapped';
     if (sample) encoder.copyBufferToBuffer(args, 4, counter, 0, 4);
-    device.queue.submit([encoder.finish()]);
+    timer.submit(encoder);
+    coverage.replay(output, rect, (p) => draw(p, (debug ??= layers(true))));
     if (sample)
       void counter
         .mapAsync(GPUMapMode.READ)
@@ -182,6 +205,32 @@ function createField(device: GPUDevice) {
   return {
     frame,
     render,
+    configure(core: boolean, mode: typeof coverage.mode) {
+      timer.reset();
+      coverage.configure(core, mode);
+    },
+    get metrics() {
+      const profile: FrameProfile = {
+        native: true,
+        gpuMs: timer.gpuMs,
+        timerSupported: device.features.has('timestamp-query'),
+        textures: 0,
+        sampledTargets: 0,
+        coreOnly: coverage.core,
+        canIsolate: true,
+        frozenInputs: false,
+        pixels: coverage.pixels,
+        fill: coverage.sample,
+      };
+      return {
+        profile,
+        passes: 2,
+        drawCalls: coverage.core ? 1 : 3,
+        activeRtCount: 2,
+        triangles:
+          (coverage.core ? 0 : 1 + cells.length / 3) + (wireframe ? 0 : (count * blade.indices.length) / 3),
+      };
+    },
     get count() {
       return count;
     },
@@ -216,7 +265,9 @@ export function createProceduralGrassRuntime(adapter?: GPUAdapter | null): Techn
       return;
     }
     if (disposed) return;
-    const device = await adapter.requestDevice();
+    const device = await adapter.requestDevice({
+      requiredFeatures: adapter.features.has('timestamp-query') ? ['timestamp-query'] : [],
+    });
     if (disposed) {
       device.destroy();
       return;
@@ -234,6 +285,17 @@ export function createProceduralGrassRuntime(adapter?: GPUAdapter | null): Techn
   let time = 0;
   return {
     id: 'foliage/procedural-grass',
+    configureNative(core, mode) {
+      if (!field) return false;
+      field.configure(core, mode);
+      return true;
+    },
+    get externalGpu() {
+      return !fallback;
+    },
+    get auxiliary() {
+      return fallback?.auxiliary;
+    },
     getControls: () => [
       { key: 'wind', label: '阵风强度', type: 'number', min: 0, max: 2, step: 0.05, defaultValue: 1 },
       { key: 'bend', label: '自然弯曲', type: 'number', min: 0, max: 1.5, step: 0.05, defaultValue: 0.85 },
@@ -278,10 +340,7 @@ export function createProceduralGrassRuntime(adapter?: GPUAdapter | null): Techn
       fallback
         ? { ...fallback.getStats(), note: 'WebGPU 不可用 · WebGL2 实例化回退' }
         : {
-            passes: 3,
-            drawCalls: 4,
-            triangles: 131075 + (field?.count ?? 0) * 7,
-            activeRtCount: 2,
+            ...(field?.metrics ?? { passes: 0, drawCalls: 0, triangles: 0, activeRtCount: 0 }),
             estimatedRtBandwidthMb: field?.bandwidth ?? 0,
             shadowMapRes: null,
             note: field

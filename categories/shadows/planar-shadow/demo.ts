@@ -152,6 +152,7 @@ export function createPlanarShadowRuntime(): TechniqueRuntime {
 
   return {
     id: 'shadows/planar-shadow',
+    auxiliary: [gym.root],
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

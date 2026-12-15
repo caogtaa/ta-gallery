@@ -70,6 +70,7 @@ export function createAnalyticalHeightFogRuntime(): TechniqueRuntime {
 
   return {
     id: 'fog/analytical-height-fog',
+    auxiliary: [sky.mesh],
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

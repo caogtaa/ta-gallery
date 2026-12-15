@@ -152,6 +152,7 @@ export function createBlobShadowRuntime(): TechniqueRuntime {
 
   return {
     id: 'shadows/blob-shadow',
+    auxiliary: [gym.root],
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

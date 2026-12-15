@@ -75,6 +75,7 @@ export function createRayleighMieSkyRuntime(): TechniqueRuntime {
 
   return {
     id: 'sky-clouds/rayleigh-mie-sky',
+    auxiliary: [vista.group],
 
     getControls(): TechniqueControlDef[] {
       return [

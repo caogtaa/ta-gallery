@@ -338,6 +338,7 @@ function createCoastalSkyDome(): {
 export interface WaterCoveSceneRig {
   /** Opaque underwater + shoreline + sky scene (rendered into Color+Depth prepass & Planar Reflection) */
   opaqueScene: THREE.Scene;
+  opaqueGroup: THREE.Group;
   /** Full scene including opaque world + water surface mesh */
   fullScene: THREE.Scene;
   waterLayer: THREE.Group;
@@ -508,6 +509,7 @@ export function createWaterCoveScene(): WaterCoveSceneRig {
 
   return {
     opaqueScene: fullScene,
+    opaqueGroup,
     fullScene,
     waterLayer,
     keyLight,

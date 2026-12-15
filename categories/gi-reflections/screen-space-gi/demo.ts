@@ -210,6 +210,7 @@ export function createScreenSpaceGiRuntime(): TechniqueRuntime {
 
   return {
     id: 'gi-reflections/screen-space-gi',
+    inputScenes: [gbufScene],
 
     getControls(): TechniqueControlDef[] {
       return [

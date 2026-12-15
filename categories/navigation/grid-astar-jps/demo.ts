@@ -197,6 +197,7 @@ export function createGridAstarJpsRuntime(): TechniqueRuntime {
 
   return {
     id: 'navigation/grid-astar-jps',
+    auxiliary: rig.auxiliary,
 
     getControls(): TechniqueControlDef[] {
       return [

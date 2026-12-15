@@ -166,6 +166,7 @@ export function createBillboardParallaxCloudsRuntime(): TechniqueRuntime {
 
   return {
     id: 'sky-clouds/billboard-parallax-clouds',
+    auxiliary: [vista.group],
 
     getControls(): TechniqueControlDef[] {
       return [

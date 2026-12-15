@@ -93,6 +93,7 @@ export function createHeightBlendTerrainRuntime(): TechniqueRuntime {
 
   return {
     id: 'terrain/height-blend-terrain',
+    auxiliary: [sky.mesh, props.group],
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

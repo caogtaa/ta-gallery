@@ -28,6 +28,9 @@ export interface MaliocMetrics {
   shader_file: string;
   work_registers: number;
   uniform_registers: number;
+  fp16_arithmetic?: number | null;
+  thread_occupancy?: number | null;
+  stack_spill_bytes?: number | null;
   stack_spilling: boolean;
   has_late_zs_update?: boolean;
   shortest_path_cycles: MaliocPathCycles;
@@ -148,6 +151,7 @@ export interface CoreShaderFile {
 }
 
 export interface CatalogTechnique extends TechniqueMeta {
+  shaderReports?: MaliocMetrics[];
   spec_markdown: string;
   core_files: CoreShaderFile[];
   paths: {
@@ -204,7 +208,28 @@ export interface TechniqueControlDef {
   defaultValue: number | boolean | string;
 }
 
+export interface FillSample {
+  coverage: number;
+  layers: number;
+  peak: number;
+  saturated: boolean;
+}
+
+export interface FrameProfile {
+  native?: boolean;
+  gpuMs: number | null;
+  timerSupported: boolean;
+  textures: number;
+  sampledTargets: number;
+  coreOnly: boolean;
+  canIsolate: boolean;
+  frozenInputs: boolean;
+  fill?: FillSample;
+  pixels: number;
+}
+
 export interface RuntimeStats {
+  profile?: FrameProfile;
   diagnostic?: {
     title: string;
     hint: string;
@@ -235,6 +260,12 @@ export interface ViewportRect {
 }
 
 export interface TechniqueRuntime {
+  /** Explicitly separable scenery. Never infer this from mesh names or shader type. */
+  readonly auxiliary?: readonly THREE.Object3D[];
+  /** Capture scene-color/depth inputs once for dependent effects such as post FX. */
+  readonly inputScenes?: readonly THREE.Object3D[];
+  readonly externalGpu?: boolean;
+  configureNative?(core: boolean, mode: 'off'|'sample'|'heat'): boolean;
   /** Resolve false to preserve the existing gallery shot when local assets are unavailable. */
   readonly readyForCapture?: Promise<boolean>;
   readonly portraitOffsets?: { body: THREE.Vector3; face: THREE.Vector3 };

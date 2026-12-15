@@ -1,4 +1,7 @@
 import fs from 'node:fs';
+import os from 'node:os';
+import { ShaderChunk } from 'three';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -74,9 +77,10 @@ function extractCycles(
   };
 }
 
-function analyzeFragmentShader(shaderAbsPath: string, shaderRelName: string, gpu: string, version: string): MaliocMetrics | null {
+function analyzeShader(shaderAbsPath: string, shaderRelName: string, gpu: string, version: string, define?: string): MaliocMetrics | null {
   try {
-    const raw = execFileSync('malioc', ['--format', 'json', '--fragment', '--core', gpu, shaderAbsPath], {
+    const stage = shaderAbsPath.endsWith('.vert.glsl') ? '--vertex' : '--fragment';
+    const raw = execFileSync('malioc', ['--format', 'json', stage, '--core', gpu, ...(define ? ['-D',define] : []), shaderAbsPath], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -106,6 +110,11 @@ function analyzeFragmentShader(shaderAbsPath: string, shaderRelName: string, gpu
       shader_file: shaderRelName,
       work_registers: Number(props.get('work_registers_used') ?? 0),
       uniform_registers: Number(props.get('uniform_registers_used') ?? 0),
+      ...(args.includes('--inventory') && {
+        fp16_arithmetic: props.get('fp16_arithmetic') as number | undefined,
+        thread_occupancy: props.get('thread_occupancy') as number | undefined,
+        stack_spill_bytes: props.get('stack_spill_bytes') as number | undefined,
+      }),
       stack_spilling: Boolean(props.get('has_stack_spilling') ?? false),
       has_late_zs_update: Boolean(props.get('uses_late_zs_update') ?? props.get('has_late_zs_update') ?? false),
       shortest_path_cycles: extractCycles(
@@ -202,6 +211,39 @@ function pickPrimaryFragmentShader(coreDir: string): string | null {
   return nonHelper ?? frags[0];
 }
 
+// Expand the GLSL headers normally provided by Three before offline compilation.
+function compileStandalone(src: string, key: string, name: string, version: string, define: string) {
+  let source = fs.readFileSync(src,'utf8');
+  if (key.startsWith('npr/face-shadow-lab/')) {
+    const vertex = src.endsWith('.vert.glsl');
+    const stage = vertex ? `#define varying out
+#define USE_SKINNING
+in vec3 position,normal;
+in vec2 uv;
+in vec4 skinIndex,skinWeight;
+uniform mat4 modelMatrix,projectionMatrix;` : `#define varying in
+out vec4 fragColor;
+#define gl_FragColor fragColor`;
+    source = `precision highp float;
+#define texture2D texture
+uniform mat4 viewMatrix;
+uniform vec3 cameraPosition;
+${stage}
+${source.replace(/#include <(\w+)>/g,(_,chunk:keyof typeof ShaderChunk)=>ShaderChunk[chunk])}`;
+  } else if (!key.startsWith('fog/interactive-ground-fog/')) {
+    return analyzeShader(src,name,targetGpu,version,define);
+  }
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(),'ta-mali-'));
+  const file = path.join(temp,path.basename(src));
+  try {
+    fs.writeFileSync(file,'#version 300 es\n'+source);
+    return analyzeShader(file,name,targetGpu,version,define);
+  } finally {
+    fs.unlinkSync(file);
+    fs.rmdirSync(temp);
+  }
+}
+
 function main() {
   const version = checkMaliocVersion();
   if (!version) {
@@ -211,6 +253,7 @@ function main() {
   }
 
   console.log(`[malioc-bench] Using malioc ${version} targeting ${targetGpu} (write=${shouldWrite})`);
+  const inventory: Record<string, {hash:string; reports:MaliocMetrics[]}> = {};
 
   const catDirs = fs
     .readdirSync(CATEGORIES_DIR, { withFileTypes: true })
@@ -228,10 +271,30 @@ function main() {
       const techDir = path.join(catDir, techName);
       const coreDir = path.join(techDir, 'core');
       const metaPath = path.join(techDir, 'meta.yaml');
+      if (args.includes('--inventory')) {
+        if (!fs.existsSync(coreDir)) continue;
+        for (const file of fs.readdirSync(coreDir).filter(f => /\.(vert|frag)\.glsl$/.test(f)).sort()) {
+          const src = path.join(coreDir,file);
+          const key = [catName,techName,file].join('/');
+          const variants = key === 'npr/face-shadow-lab/portrait.frag.glsl' ? ['','AUXILIARY']
+            : key === 'vfx-decals/fluid-fire/simulation.frag.glsl'
+            ? ['ADVECT','DERIVATIVES','JACOBI','PROJECT','GLOW']
+            : ['ghibli-grass','round-tuft-grass'].includes(techName) && file.startsWith('meadow.')
+              ? ['GRASS','GROUND','FLOWERS'] : [''];
+          const reports: MaliocMetrics[] = [];
+          for (const define of variants) {
+            const report = compileStandalone(src, key, 'core/'+file+(define ? ' · '+define : ''), version, define);
+            if (report) reports.push(report);
+          }
+          const hash = createHash('sha256').update(fs.readFileSync(src,'utf8').replace(/\r\n/g,'\n')).digest('hex');
+          if (reports.length) inventory[key] = {hash,reports};
+        }
+        continue;
+      }
       const fragFile = pickPrimaryFragmentShader(coreDir);
       if (!fragFile || !fs.existsSync(metaPath)) continue;
 
-      const metrics = analyzeFragmentShader(
+      const metrics = analyzeShader(
         path.join(coreDir, fragFile),
         `core/${fragFile}`,
         targetGpu,
@@ -254,6 +317,13 @@ function main() {
         }
         fs.writeFileSync(metaPath, doc.toString(), 'utf8');
       }
+    }
+  }
+  if (args.includes('--inventory')) {
+    console.log('[malioc] Analyzed', Object.keys(inventory).length, 'shader files');
+    if (shouldWrite && Object.keys(inventory).length) {
+      const lines = Object.entries(inventory).map(([key,data])=>'  '+JSON.stringify(key)+': '+JSON.stringify(data));
+      fs.writeFileSync(path.join(ROOT,'content/shader-metrics.json'), '{\n'+lines.join(',\n')+'\n}\n');
     }
   }
 }

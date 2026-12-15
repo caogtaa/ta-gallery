@@ -202,6 +202,7 @@ export function createFlowFieldCrowdRuntime(): TechniqueRuntime {
 
   return {
     id: 'navigation/flow-field-crowd',
+    auxiliary: rig.auxiliary,
 
     getControls(): TechniqueControlDef[] {
       return [

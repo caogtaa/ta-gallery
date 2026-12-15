@@ -267,6 +267,7 @@ export function createRaymarchedVolumetricFogRuntime(): TechniqueRuntime {
 
   return {
     id: 'fog/raymarched-volumetric-fog',
+    inputScenes: [mainScene],
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

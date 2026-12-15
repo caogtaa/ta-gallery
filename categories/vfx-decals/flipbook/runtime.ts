@@ -68,6 +68,7 @@ export function createExplosionRuntime(fragmentShader: string, motionUrl?: strin
 
   return {
     id: motion ? 'vfx-decals/flipbook-motion-vector' : 'vfx-decals/flipbook',
+    auxiliary: [rig.opaqueGroup],
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam(key, value) {

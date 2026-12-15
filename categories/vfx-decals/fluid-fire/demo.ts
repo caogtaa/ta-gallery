@@ -102,6 +102,7 @@ export function createFluidFireRuntime(): TechniqueRuntime {
 
   return {
     id:'vfx-decals/fluid-fire',
+    auxiliary: [stage.torch, stage.barrel, stage.floor, stage.ring, stage.fill, stage.flame],
     getControls:()=>controls,
     getParams:()=>({...params}),
     setParam(key,value) {

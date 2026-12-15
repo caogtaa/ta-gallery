@@ -91,6 +91,7 @@ export function createTriplanarCliffTerrainRuntime(): TechniqueRuntime {
 
   return {
     id: 'terrain/triplanar-cliff-terrain',
+    auxiliary: [sky.mesh, props.group],
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {

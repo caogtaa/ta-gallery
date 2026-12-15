@@ -242,6 +242,7 @@ export function createNavMeshFunnelRuntime(): TechniqueRuntime {
 
   return {
     id: 'navigation/navmesh-funnel',
+    auxiliary: rig.auxiliary,
 
     getControls(): TechniqueControlDef[] {
       return [

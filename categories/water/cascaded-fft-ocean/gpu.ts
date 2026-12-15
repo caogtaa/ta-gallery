@@ -1,3 +1,5 @@
+import type { ViewportRect } from '@shared/types/technique';
+import { WebGpuCoverage, countTarget } from '@shared/harness/webgpu-coverage';
 import { buildLaunch } from './boat';
 import { createTimer } from './timing';
 import frame from './core/frame.wgsl?raw';
@@ -11,12 +13,13 @@ export function createSimulation(device: GPUDevice, canvas: HTMLCanvasElement) {
   const context = canvas.getContext('webgpu')!;
   const format = navigator.gpu.getPreferredCanvasFormat();
   context.configure({ device, format });
+  const coverage = new WebGpuCoverage(device);
   const timer = createTimer(device);
   const U = GPUBufferUsage,
     T = GPUTextureUsage;
   const cells = 256 * 256 * 3;
   const buffer = (size: number, usage = U.STORAGE as number) => device.createBuffer({ size, usage });
-  const uniform = buffer(68 * 4, U.UNIFORM | U.COPY_DST);
+  const uniform = buffer(72 * 4, U.UNIFORM | U.COPY_DST);
   const initial = buffer(cells * 16),
     rows = buffer(cells * 32),
     foam = buffer(cells * 4),
@@ -67,7 +70,7 @@ export function createSimulation(device: GPUDevice, canvas: HTMLCanvasElement) {
   const vertical = kernel(fft, 'vertical', [null, { buffer: rows }, disp, slope, { buffer: foam }], [256, 3]);
   const propagate = waves.map((w, i) => kernel(wave, 'propagate', [w, waves[1 - i]], [32, 32]));
   const module = shader(ocean);
-  function renderPipeline(vertex: string, fragment: string, mesh = false) {
+  function renderPipeline(vertex: string, fragment: string, mesh = false, heat = false) {
     return device.createRenderPipeline({
       layout: 'auto',
       vertex: {
@@ -85,21 +88,34 @@ export function createSimulation(device: GPUDevice, canvas: HTMLCanvasElement) {
             ]
           : [],
       },
-      fragment: { module, entryPoint: fragment, targets: [{ format }] },
-      depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less-equal' },
+      fragment: { module, entryPoint: fragment, targets: [heat ? countTarget() : { format }] },
+      depthStencil: heat
+        ? undefined
+        : { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less-equal' },
     });
   }
-  const sky = renderPipeline('fullscreen', 'sky'),
-    background = bind(sky, []);
-  const surface = renderPipeline('grid', 'ocean');
-  const data = renderPipeline('fullscreen', 'inspectField');
-  const maps = waves.map((w) => bind(data, [disp, slope, null, w, { buffer: initial }]));
-  const boat = renderPipeline('boat', 'paint', true),
-    reflection = renderPipeline('reflection', 'paint', true);
+  const reflection = renderPipeline('reflection', 'paint', true);
   const hullGroups = (pipeline: GPURenderPipeline) =>
     waves.map((w) => bind(pipeline, [disp, null, sampler, w]));
-  const ship = hullGroups(boat),
-    reflected = hullGroups(reflection);
+  const reflected = hullGroups(reflection);
+  function layers(heat: boolean) {
+    const sky = renderPipeline('fullscreen', 'sky', false, heat);
+    const surface = renderPipeline('grid', 'ocean', false, heat);
+    const data = renderPipeline('fullscreen', 'inspectField', false, heat);
+    const boat = renderPipeline('boat', 'paint', true, heat);
+    return {
+      sky,
+      surface,
+      data,
+      boat,
+      background: bind(sky, []),
+      ship: hullGroups(boat),
+      maps: waves.map((w) => bind(data, [disp, slope, null, w, { buffer: initial }])),
+      surfaceGroups: waves.map((w) =>
+        bind(surface, [disp, slope, sampler, w, null, mirror.createView(), { buffer: energy }]),
+      ),
+    };
+  }
   const launch = buildLaunch();
   const vertices = buffer(launch.byteLength, U.VERTEX | U.COPY_DST);
   device.queue.writeBuffer(vertices, 0, launch);
@@ -120,7 +136,8 @@ export function createSimulation(device: GPUDevice, canvas: HTMLCanvasElement) {
     device.queue.writeBuffer(grid, 0, indices);
   }
   let depth: GPUTexture, mirror: GPUTexture, mirrorDepth: GPUTexture;
-  let surfaceGroups: GPUBindGroup[];
+  let normal: ReturnType<typeof layers>;
+  let debug: typeof normal | undefined;
   function resize(w: number, h: number) {
     if (depth && w === canvas.width && h === canvas.height) return false;
     canvas.width = w;
@@ -132,16 +149,23 @@ export function createSimulation(device: GPUDevice, canvas: HTMLCanvasElement) {
     depth = device.createTexture({ size: [w, h], format: 'depth24plus', usage: T.RENDER_ATTACHMENT });
     mirrorDepth = device.createTexture({ size: half, format: 'depth24plus', usage: T.RENDER_ATTACHMENT });
     mirror = device.createTexture({ size: half, format, usage: T.RENDER_ATTACHMENT | T.TEXTURE_BINDING });
-    surfaceGroups = waves.map((wave) =>
-      bind(surface, [disp, slope, sampler, wave, null, mirror.createView(), { buffer: energy }]),
-    );
+    if (!normal) normal = layers(false);
+    else {
+      for (const layer of [normal, debug]) {
+        if (layer)
+          layer.surfaceGroups = waves.map((w) =>
+            bind(layer.surface, [disp, slope, sampler, w, null, mirror.createView(), { buffer: energy }]),
+          );
+      }
+    }
     return true;
   }
   let ping = 0,
     previous = '',
     previousShape = '',
     previousView = -1;
-  function draw(values: Float32Array<ArrayBuffer>) {
+  function draw(values: Float32Array<ArrayBuffer>, viewport: ViewportRect) {
+    values[68] = Number(coverage.core);
     const [nx, ny, w, h] = values.subarray(48, 52);
     const changed = resize(w, h);
     resizeGrid(nx, ny);
@@ -158,7 +182,7 @@ export function createSimulation(device: GPUDevice, canvas: HTMLCanvasElement) {
     previousShape = shape;
     device.queue.writeBuffer(uniform, 0, values);
     const encoder = device.createCommandEncoder();
-    const stamp = (i: number) => (view === 12 ? timer.writes(i) : undefined);
+    const stamp = timer.writes;
     if (reset) {
       seed(encoder, stamp(0));
       integrate(encoder, stamp(1));
@@ -184,42 +208,66 @@ export function createSimulation(device: GPUDevice, canvas: HTMLCanvasElement) {
         },
       });
     }
-    function vessel(pass: GPURenderPassEncoder, mirrored: boolean) {
-      pass.setPipeline(mirrored ? reflection : boat);
-      pass.setBindGroup(0, (mirrored ? reflected : ship)[ping]);
+    function vessel(pass: GPURenderPassEncoder, pipeline: GPURenderPipeline, groups: GPUBindGroup[]) {
+      pass.setPipeline(pipeline);
+      pass.setBindGroup(0, groups[ping]);
       pass.setVertexBuffer(0, vertices);
       pass.draw(launch.length / 6);
     }
-    const drawBoat = !map && !solo && view !== 10;
+    const drawBoat = !coverage.core && !map && !solo && view !== 10;
     if (drawBoat) {
       const pass = begin(mirror, mirrorDepth, 5);
-      vessel(pass, true);
+      vessel(pass, reflection, reflected);
       pass.end();
     }
-    const pass = begin(context.getCurrentTexture(), depth, 6);
-    pass.setPipeline(map ? data : sky);
-    pass.setBindGroup(0, map ? maps[ping] : background);
-    pass.draw(3);
-    if (!map) {
-      pass.setPipeline(surface);
-      pass.setBindGroup(0, surfaceGroups[ping]);
-      pass.setIndexBuffer(grid, 'uint32');
-      pass.drawIndexed(nx * ny * 6);
-      if (drawBoat) vessel(pass, false);
+    function screen(pass: GPURenderPassEncoder, layer: typeof normal) {
+      if (map || !coverage.core) {
+        pass.setPipeline(map ? layer.data : layer.sky);
+        pass.setBindGroup(0, map ? layer.maps[ping] : layer.background);
+        pass.draw(3);
+      }
+      if (!map) {
+        pass.setPipeline(layer.surface);
+        pass.setBindGroup(0, layer.surfaceGroups[ping]);
+        pass.setIndexBuffer(grid, 'uint32');
+        pass.drawIndexed(nx * ny * 6);
+        if (drawBoat) vessel(pass, layer.boat, layer.ship);
+      }
     }
+    const output = context.getCurrentTexture();
+    const pass = begin(output, depth, 6);
+    screen(pass, normal);
     pass.end();
     timer.submit(encoder);
+    coverage.replay(output, viewport, (p) => screen(p, (debug ??= layers(true))));
     return {
       changed,
-      passes: 4 + Number(step) + Number(drawBoat) + 2 * Number(reset),
-      drawCalls: map ? 2 : 3 + 2 * Number(drawBoat),
-      triangles: map ? 3 : 3 + nx * ny * 2 + (drawBoat ? (launch.length / 9) * 2 : 0),
+      profile: {
+        native: true,
+        gpuMs: timer.gpuMs,
+        timerSupported: device.features.has('timestamp-query'),
+        textures: 3 + Number(step) + Number(drawBoat),
+        sampledTargets: Number(drawBoat),
+        coreOnly: coverage.core,
+        canIsolate: true,
+        frozenInputs: false,
+        pixels: coverage.pixels,
+        fill: coverage.sample,
+      },
+      activeRtCount: drawBoat ? 4 : 2,
+      passes: 3 + Number(step) + Number(drawBoat) + 2 * Number(reset),
+      drawCalls: map ? 1 : 1 + Number(!coverage.core) + 2 * Number(drawBoat),
+      triangles: map ? 1 : Number(!coverage.core) + nx * ny * 2 + (drawBoat ? launch.length / 9 : 0),
       estimatedRtBandwidthMb:
         (w * h * (drawBoat ? 14 : 12) + cells * 16 + (step ? 256 * 256 * 8 : 0)) / 1048576,
     };
   }
   return {
     draw,
+    configure(core: boolean, mode: typeof coverage.mode) {
+      timer.reset();
+      coverage.configure(core, mode);
+    },
     rows: timer.rows,
     dispose: () => {
       context.unconfigure();

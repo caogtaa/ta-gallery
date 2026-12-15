@@ -80,6 +80,7 @@ export function createDistanceExpFogRuntime(): TechniqueRuntime {
 
   return {
     id: 'fog/distance-exp-fog',
+    auxiliary: [sky.mesh],
     getControls: () => controls,
     getParams: () => ({ ...params }),
     setParam: (k, v) => {
