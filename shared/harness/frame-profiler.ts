@@ -105,6 +105,7 @@ export class FrameProfiler {
       clear = renderer.clear;
     const canIsolate = !!(runtime.auxiliary?.length || runtime.inputScenes?.length);
     const coreOnly = this.coreOnly && canIsolate;
+    if (!age) runtime.setCoreOnly?.(coreOnly);
     const frozenInputs = coreOnly && !!runtime.inputScenes?.length;
     const probe = this.mode === 'off' ? undefined : (this.probes.get(runtime) ?? new Overdraw());
     if (probe) this.probes.set(runtime, probe);

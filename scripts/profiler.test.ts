@@ -250,7 +250,11 @@ test('core view captures inputs once, restores visibility and counts only active
     },
   } as unknown as THREE.WebGLRenderer;
   const profiler = new FrameProfiler(renderer);
+  const isolated: boolean[] = [];
   const runtime = {
+    setCoreOnly(value: boolean) {
+      isolated.push(value);
+    },
     auxiliary: [prop],
     inputScenes: [input],
     getStats: () => ({}),
@@ -279,6 +283,10 @@ test('core view captures inputs once, restores visibility and counts only active
   profiler.reset();
   frame();
   assert.equal(captures, 2);
+  assert.deepEqual(isolated, [true, true]);
+  profiler.configure(false, 'off');
+  profiler.measure(runtime, vp, () => {});
+  assert.deepEqual(isolated, [true, true, false]);
   rt.dispose();
   material.dispose();
 });

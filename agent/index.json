@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-15T10:21:32.918Z",
+  "generated_at": "2026-12-15T18:01:24.488Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -231,6 +231,11 @@
           "scenario": "全场景手绘建筑折痕与外轮廓统一勾线（《无主之地》《Hi-Fi Rush》路线）",
           "recommended_id": "npr/screen-space-outline",
           "reason": "与顶点数解耦并能勾勒建筑内部折痕与服装褶皱，代价是 Depth+Normal 全屏带宽与远景闪烁风险"
+        },
+        {
+          "scenario": "水墨山水，需要留白、干笔断线和随光源移动的墨阶",
+          "recommended_id": "npr/ink-wash",
+          "reason": "双层外扩控制勾线与飞白，山体上的笔触扰动明暗色阶，倒影可独立降采样。"
         },
         {
           "scenario": "PC 端浓郁油画 / 水彩绘本风或过场特写镜头",
@@ -2697,6 +2702,61 @@
           "categories/npr/face-shadow-lab/core/face-field.ts",
           "categories/npr/face-shadow-lab/core/portrait.frag.glsl",
           "categories/npr/face-shadow-lab/core/portrait.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "npr/ink-wash",
+      "title": "水墨山水 · 双层勾线、飞白与皴染",
+      "title_en": "Ink Wash Landscape · Dry Outlines and Tonal Washes",
+      "category": "npr",
+      "tags": [
+        "ink-wash",
+        "chinese-painting",
+        "dry-brush",
+        "inverted-hull",
+        "half-lambert",
+        "ramp",
+        "planar-reflection",
+        "npr"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "vertex_texture_fetch"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 1,
+      "texture_taps": "山体内部 5 次纹理取样与 5 次墨阶查表。两层勾线各采样一次笔触，湖面 4 次。",
+      "alu_level": "medium",
+      "bandwidth_level": "medium",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "texture",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "可分开控制山石明暗、笔锋粗细与外缘断续，镜头环绕时笔触贴合山体。",
+      "sacrifices": "外扩增加顶点工作量，尖锐折角可能断线。倒影会再次绘制山体。",
+      "fallback_to": "npr/cel-toon-ramp",
+      "upgrade_to": "npr/kuwahara-painterly",
+      "porting_hazards": [
+        "screen_space_rim_viewport_uv_flip",
+        "linear_vs_srgb_fog_blend"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/npr/ink-wash/meta.yaml",
+        "spec": "categories/npr/ink-wash/spec.md",
+        "core_files": [
+          "categories/npr/ink-wash/core/lake.frag.glsl",
+          "categories/npr/ink-wash/core/lake.vert.glsl",
+          "categories/npr/ink-wash/core/outline.frag.glsl",
+          "categories/npr/ink-wash/core/paper.frag.glsl",
+          "categories/npr/ink-wash/core/paper.vert.glsl",
+          "categories/npr/ink-wash/core/rock.vert.glsl",
+          "categories/npr/ink-wash/core/wash.frag.glsl"
         ]
       }
     },

@@ -159,7 +159,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
 
   return (
     <aside className={`flex h-full flex-col gap-4 overflow-y-auto border-l border-slate-800 bg-[#12100d] p-4 ${
-      onLoadPortrait || activeScene === 'fog-basin' || activeScene === 'open-ocean' ? 'lg:max-h-[clamp(600px,100dvh-56px,900px)]' : ''
+      onLoadPortrait || activeScene === 'fog-basin' || activeScene === 'open-ocean' || activeScene === 'ink-landscape' ? 'lg:max-h-[clamp(600px,100dvh-56px,900px)]' : ''
     }`}>
       {onLoadPortrait && (
         <section className="space-y-2 rounded-xl border border-slate-800 bg-[#17150f] p-3 text-xs">
@@ -333,7 +333,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
           <span className="text-[10px] text-slate-500">{t('hw.sync')}</span>
         </div>
 
-        {activeScene !== 'npr-stage' && activeScene !== 'post-stage' && activeScene !== 'terrain-ridge' && activeScene !== 'foliage-meadow' && activeScene !== 'foliage-tree' && activeScene !== 'nav-arena' && activeScene !== 'water-cove' && activeScene !== 'tidal-shallows' && activeScene !== 'open-ocean' && activeScene !== 'gi-gallery' && activeScene !== 'sky-vista' && activeScene !== 'vfx-arena' && (
+        {activeScene !== 'npr-stage' && activeScene !== 'ink-landscape' && activeScene !== 'post-stage' && activeScene !== 'terrain-ridge' && activeScene !== 'foliage-meadow' && activeScene !== 'foliage-tree' && activeScene !== 'nav-arena' && activeScene !== 'water-cove' && activeScene !== 'tidal-shallows' && activeScene !== 'open-ocean' && activeScene !== 'gi-gallery' && activeScene !== 'sky-vista' && activeScene !== 'vfx-arena' && (
           <>
             <div className="grid grid-cols-2 gap-1.5">
               {CONSTRAINT_PRESETS.map((preset) => (

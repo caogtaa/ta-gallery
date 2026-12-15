@@ -1,0 +1,77 @@
+id: npr/ink-wash
+title: 水墨山水 · 双层勾线、飞白与皴染
+title_en: Ink Wash Landscape · Dry Outlines and Tonal Washes
+category: npr
+order: 11
+tags: [ink-wash, chinese-painting, dry-brush, inverted-hull, half-lambert, ramp, planar-reflection, npr]
+summary: 在三维山水中分开观察勾线、飞白与山石皴染。用笔触噪声扰动半兰伯特光照，再沿墨阶柔化过渡。湖面映出山势，题字随墨迹流动。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: [vertex_texture_fetch]
+  precision: {position: highp, ramp: highp}
+mobile:
+  suitability: conditional
+  tier_guidance: 移动端先将倒影降至四分之一边长，或关闭湖面和第二层飞白。
+  tbdr_notes: 山体直接写屏幕。湖面需读取另一张渲染目标，降低倒影分辨率可以减少跨 Pass 读写。
+  early_z_impact: alpha_test_break
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 1
+  render_targets:
+    - {name: lake_reflection, scale: half, format: RGBA8, bytes_per_pixel: 4}
+    - {name: reflection_depth, scale: half, format: D24, bytes_per_pixel: 4}
+  texture_taps_per_pixel: 山体内部 5 次纹理取样与 5 次墨阶查表。两层勾线各采样一次笔触，湖面 4 次。
+  alu_level: medium
+  bandwidth_level: medium
+  memory_notes: 山体共用 512² RGBA8 笔触图和 256 × 1 灰度色带。倒影按质量档切换 1/4、1/2 或全边长。
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/wash.frag.glsl
+    work_registers: 32
+    uniform_registers: 66
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 1.44
+      load_store: 1
+      texture: 2.5
+      varying: 0.88
+      bound: texture
+    longest_path_cycles:
+      arithmetic: 1.44
+      load_store: 1
+      texture: 2.5
+      varying: 0.88
+      bound: texture
+tradeoffs:
+  gains: 可分开控制山石明暗、笔锋粗细与外缘断续，镜头环绕时笔触贴合山体。
+  sacrifices: 外扩增加顶点工作量，尖锐折角可能断线。倒影会再次绘制山体。
+  best_for: 国风山水、立体画卷、可转动的水墨静物
+  avoid_when: 极密植被、透明薄片或需要模拟真实纸面毛细扩散的镜头
+  fallback_to: npr/cel-toon-ramp
+  upgrade_to: npr/kuwahara-painterly
+porting_hazards: [screen_space_rim_viewport_uv_flip, linear_vs_srgb_fog_blend]
+demo:
+  mode: webgl2
+  scene: npr-stage
+  entry: ./demo.ts
+  external_repos:
+    - engine: Unity URP
+      title: 方便面没有葱 · UnityURP水墨风练习shader分享
+      url: https://www.bilibili.com/video/BV1MQ4y1H7Qy/
+      notes: 演示来源。独立实现的山体、笔触与题字，扩展阅读见技术说明。
+    - engine: Unity
+      title: 无聊 · Unity-一个简单的水墨渲染方法
+      url: https://zhuanlan.zhihu.com/p/98948117
+      notes: 原视频主参考，介绍两层外扩和光照色带上的高斯模糊。
+    - engine: Shader Graph
+      title: 小猫学游戏 · 水墨文字流动
+      url: https://www.bilibili.com/video/BV18M41137d9/
+      notes: 题字的流动与消散。
+    - engine: Unity
+      title: Acshy · 水墨风格渲染：如何优雅的画一只猴子
+      url: https://zhuanlan.zhihu.com/p/63893540
+      notes: 模型底色与笔触混合，利用视线和法线的夹角提取边缘。

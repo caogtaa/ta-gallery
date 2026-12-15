@@ -21,6 +21,7 @@
     "foliage/solid-leaf-tree": ["树木","树叶","法线传递"],
     "foliage/masked-leaf-tree": ["树木","白桦树","树叶","叶片遮罩","Blender"],
     "foliage/stylized-tree-foliage": ["树木","树叶","法线传递"],
+    "npr/ink-wash": ["水墨","水墨风","山水画","国画","墨阶","皴法","飞白","毛笔","勾线","流墨题字","宣纸","墨砚","ink wash","sumi-e","Chinese painting","BV1MQ4y1H7Qy"],
     "npr/face-shadow-lab": ["早川葵","脸部阴影","面部控影"],
     "npr/cel-toon-ramp": ["赛璐璐","卡通着色","色阶"],
     "post-processing/dual-kawase-bloom": ["泛光","辉光","光晕","发光","炫光"],

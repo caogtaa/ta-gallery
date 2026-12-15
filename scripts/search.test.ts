@@ -16,6 +16,8 @@ test('all fields, techniques and parent links resolve', () => {
 });
 
 test('bilingual aliases, punctuation, partial phrases and typos', () => {
+  assert.equal(ids('水墨风')[0], 'npr/ink-wash');
+  assert.equal(ids('ink wash')[0], 'npr/ink-wash');
   assert.equal(ids('植被')[0], 'foliage');
   assert.equal(ids('HPWater')[0], 'water/tidal-shallows');
   assert.equal(ids('浅水方程1.6')[0], 'water/tidal-shallows');

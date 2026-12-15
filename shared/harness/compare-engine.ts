@@ -10,6 +10,7 @@ export type SceneCameraPreset =
   | 'fog-valley'
   | 'fog-basin'
   | 'npr-stage'
+  | 'ink-landscape'
   | 'npr-portrait'
   | 'post-stage'
   | 'terrain-ridge'
@@ -39,6 +40,10 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
   'npr-stage': {
     pos: [0.8, 2.85, 8.8],
     target: [0.0, 1.05, -0.4],
+  },
+  'ink-landscape': {
+    pos: [0, 1.96, 9],
+    target: [0, 1.86, -3],
   },
   'npr-portrait': {
     pos: [0.038, 1.44, 1.19],

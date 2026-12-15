@@ -1,7 +1,7 @@
 id: npr
 title: 风格化渲染 (NPR)
 title_en: Non-Photorealistic Rendering
-description: 覆盖从极低端 GLES 2.0 MatCap 与赛璐璐卡通色阶、背面外扩平滑法线描边、手绘排线与半调网点、二次元深度偏移等宽边缘光、屏幕空间折痕描边、表面稳定 3D 分形抖动（Obra Dinn 进阶 1-bit / CMYK 印刷半调）到高成本各向异性 Kuwahara 油画笔触与次世代光流风格化管线的全栈实用 NPR 选型。
+description: 覆盖从极低端 GLES 2.0 MatCap 与赛璐璐卡通色阶、背面外扩平滑法线描边、手绘排线与半调网点、二次元深度偏移等宽边缘光、屏幕空间折痕描边、表面稳定 3D 分形抖动（Obra Dinn 进阶 1-bit / CMYK 印刷半调）、山水画的皴笔与双层水墨勾线，到高成本各向异性 Kuwahara 油画笔触与次世代光流风格化管线的全栈实用 NPR 选型。
 default_scene: npr-stage
 comparison_axes:
   - key: silhouette_and_crease
@@ -41,6 +41,9 @@ decision_guide:
   - scenario: 全场景手绘建筑折痕与外轮廓统一勾线（《无主之地》《Hi-Fi Rush》路线）
     recommended_id: npr/screen-space-outline
     reason: 与顶点数解耦并能勾勒建筑内部折痕与服装褶皱，代价是 Depth+Normal 全屏带宽与远景闪烁风险
+  - scenario: 水墨山水，需要留白、干笔断线和随光源移动的墨阶
+    recommended_id: npr/ink-wash
+    reason: 双层外扩控制勾线与飞白，山体上的笔触扰动明暗色阶，倒影可独立降采样。
   - scenario: PC 端浓郁油画 / 水彩绘本风或过场特写镜头
     recommended_id: npr/kuwahara-painterly
     reason: 各向异性结构张量驱动色块笔触极富艺术感染力，但高采样成本与小人脸糊化不适合常规手游

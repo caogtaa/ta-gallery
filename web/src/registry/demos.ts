@@ -70,6 +70,10 @@ const DEMO_LOADERS: Record<string, () => Promise<TechniqueFactory>> = {
     const mod = await import('@categories/npr/screen-space-outline/demo');
     return mod.createScreenSpaceOutlineRuntime;
   },
+  'npr/ink-wash': async () => {
+    const mod = await import('@categories/npr/ink-wash/demo');
+    return mod.createInkWashRuntime;
+  },
   'npr/kuwahara-painterly': async () => {
     const mod = await import('@categories/npr/kuwahara-painterly/demo');
     return mod.createKuwaharaPainterlyRuntime;

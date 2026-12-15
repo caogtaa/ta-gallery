@@ -267,6 +267,8 @@ export interface ViewportRect {
 export interface TechniqueRuntime {
   /** Explicitly separable scenery. Never infer this from mesh names or shader type. */
   readonly auxiliary?: readonly THREE.Object3D[];
+  /** Skip auxiliary offscreen work before the profiler hides screen objects. */
+  setCoreOnly?(value: boolean): void;
   /** Capture scene-color/depth inputs once for dependent effects such as post FX. */
   readonly inputScenes?: readonly THREE.Object3D[];
   readonly externalGpu?: boolean;

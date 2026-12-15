@@ -1,9 +1,26 @@
 {
   "category": {
     "title": "Non-Photorealistic Rendering (NPR)",
-    "description": "The full practical NPR stack: GLES 2.0 MatCap and cel ramps, inverted-hull outlines with smooth normals, hand-drawn hatching and halftone dots, depth-offset anime rim light, screen-space crease outlines, surface-stable 3D fractal dithering (Obra Dinn-style 1-bit and CMYK print), high-cost anisotropic Kuwahara painterly strokes, and a next-gen optical-flow stylization pipeline."
+    "description": "The full practical NPR stack: GLES 2.0 MatCap and cel ramps, inverted-hull outlines with smooth normals, hand-drawn hatching and halftone dots, depth-offset anime rim light, screen-space crease outlines, surface-stable 3D fractal dithering (Obra Dinn-style 1-bit and CMYK print), ink wash landscapes, high-cost anisotropic Kuwahara painterly strokes, and a next-gen optical-flow stylization pipeline."
   },
   "techniques": {
+    "npr/ink-wash": {
+      "summary": "Explore brush outlines, broken dry edges and layered tones on a 3D mountain landscape. A moving lake reflects the ridges under a flowing inscription.",
+      "mobileTier": "Reduce reflection dimensions to one quarter or disable the lake and the second outline.",
+      "tbdrNotes": "Only the lake needs a separate render target. Lower reflection resolution to reduce bandwidth.",
+      "textureTaps": "Five brush and paper lookups plus five tonal ramp samples for the interior. One brush sample per outline and four lake samples.",
+      "memoryNotes": "A shared 512² brush texture, a 256-entry ramp and a reflection at quarter, half or full dimensions.",
+      "gains": "Independent control over tone, line weight and dry edges. Brush marks stay on the surface.",
+      "sacrifices": "Two hulls increase vertex work. Sharp creases may break the line. Reflections redraw the mountains.",
+      "bestFor": "Ink landscapes, scrolls and stylized objects viewed from multiple angles.",
+      "avoidWhen": "Dense foliage, thin surfaces or physical ink diffusion.",
+      "externalRepos": [
+        { "engine": "Unity URP", "title": "方便面没有葱 · Ink Wash Shader Study", "url": "https://www.bilibili.com/video/BV1MQ4y1H7Qy/", "notes": "Visual reference for the independent implementation." },
+        { "engine": "Unity", "title": "无聊 · A Simple Ink Wash Method", "url": "https://zhuanlan.zhihu.com/p/98948117", "notes": "Two outlines and a Gaussian filter along a tonal ramp." },
+        { "engine": "Shader Graph", "title": "小猫学游戏 · Flowing Ink Lettering", "url": "https://www.bilibili.com/video/BV18M41137d9/", "notes": "Animated ink lettering." },
+        { "engine": "Unity", "title": "Acshy · Painting a Monkey in Ink", "url": "https://zhuanlan.zhihu.com/p/63893540", "notes": "Brush blending and view-dependent edges." }
+      ]
+    },
     "npr/face-shadow-lab": {
       "summary": "Import a local copy of Hayakawa Aoi to inspect facial shading, self-shadowing and fringe shadows while she stands, walks or runs.",
       "mobileTier": "WebGL 2. Lower the shadow resolution first on mobile.",

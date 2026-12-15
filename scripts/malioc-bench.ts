@@ -148,6 +148,7 @@ function pickPrimaryFragmentShader(coreDir: string): string | null {
       f.includes('receive') ||
       f.includes('raymarch') ||
       f.includes('kuwahara') ||
+      f === 'wash.frag.glsl' ||
       f.includes('screen-outline') ||
       f.includes('anime-npr') ||
       f.includes('fractal-dither') ||
