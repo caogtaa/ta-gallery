@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
+import search from '../content/search.json';
+import type { SearchEntry } from '../shared/types/search.ts';
 import type {
   CatalogData,
   CatalogTechnique,
@@ -17,6 +19,7 @@ const CATEGORIES_DIR = path.join(ROOT, 'categories');
 const PORTING_DIR = path.join(ROOT, 'porting-guides');
 const I18N_DIR = path.join(ROOT, 'content', 'i18n', 'en');
 const AGENT_INDEX_PATH = path.join(ROOT, 'agent', 'index.json');
+const SEARCH_INDEX_PATH = path.join(ROOT, 'agent', 'search-index.json');
 const WEB_CATALOG_PATH = path.join(ROOT, 'web', 'src', 'generated', 'catalog.json');
 const WEB_I18N_PATH = path.join(ROOT, 'web', 'src', 'generated', 'i18n.json');
 
@@ -68,6 +71,34 @@ function readEnglishCatalog(): EnglishCatalog {
   }
 
   return { generated_at: new Date().toISOString(), categories, techniques };
+}
+
+function buildSearchIndex(categories: CategoryMeta[], techniques: CatalogTechnique[]) {
+  const aliases: Record<string, string[]> = search.aliases;
+  const entries: SearchEntry[] = [];
+  for (const {id, title, title_en} of categories) {
+    entries.push({kind: 'category', id, title, title_en, keywords: aliases[id] ?? [id]});
+  }
+  for (const {id, title, title_en, category, tags} of techniques) {
+    const keywords = [...new Set([...(aliases[id] ?? []), ...tags])];
+    entries.push({kind: 'technique', id, parent: category, title, title_en, keywords});
+  }
+  for (const key of Object.keys(aliases)) {
+    if (!entries.some(e => e.id === key)) throw new Error('Unknown search alias target ' + key);
+  }
+  for (const {lessons, ...site} of search.sites) {
+    if (new URL(site.url).protocol !== 'https:') throw new Error('Invalid search URL ' + site.url);
+    entries.push({kind: 'external', ...site});
+    for (const {slug, ...lesson} of lessons) {
+      if (!/^[a-z0-9-]+$/.test(slug)) throw new Error('Invalid lesson slug ' + slug);
+      entries.push({
+        kind: 'external', id: site.id + '/' + slug, parent: site.id,
+        url: new URL('lessons/' + slug + '/', site.url).href, ...lesson,
+      });
+    }
+  }
+  if (new Set(entries.map(e => e.id)).size !== entries.length) throw new Error('Duplicate search ID');
+  return entries;
 }
 
 function main() {
@@ -203,6 +234,8 @@ function main() {
   };
 
   fs.mkdirSync(path.dirname(AGENT_INDEX_PATH), { recursive: true });
+  const searchEntries = buildSearchIndex(categories, techniques);
+  fs.writeFileSync(SEARCH_INDEX_PATH, JSON.stringify(searchEntries, null, 2) + '\n', 'utf8');
   fs.writeFileSync(AGENT_INDEX_PATH, JSON.stringify(agentIndex, null, 2), 'utf8');
 
   const agentKb = (fs.statSync(AGENT_INDEX_PATH).size / 1024).toFixed(2);

@@ -1,6 +1,7 @@
 import React from 'react';
 import type { CatalogTechnique, CategoryMeta, MobileSuitability } from '@shared/types/technique';
 import { useI18n } from '../i18n';
+import { GallerySearch } from './GallerySearch';
 import { englishCatalog } from '../i18n/content';
 import {
   CATEGORY_BLURB,
@@ -33,10 +34,12 @@ function techById(techniques: CatalogTechnique[], id: string): CatalogTechnique 
 function Hero({
   techniques,
   onInspectSingle,
+  onJumpToCategory,
   onLaunchCompare,
 }: {
   techniques: CatalogTechnique[];
   onInspectSingle: (id: string) => void;
+  onJumpToCategory: (id: string) => void;
   onLaunchCompare: (leftId: string, rightId: string) => void;
 }) {
   const { t, tech } = useI18n();
@@ -49,7 +52,7 @@ function Hero({
   return (
     <section className="mx-auto max-w-[1340px] px-5 pt-9 pb-14 sm:px-8 lg:pt-14 lg:pb-20">
       <div className="grid items-start gap-10 lg:grid-cols-12 lg:gap-8">
-        <div className="lg:col-span-6 lg:pt-5">
+        <div className="min-w-0 lg:col-span-6 lg:pt-5">
           <p className="flex items-center gap-3 font-mono text-[10px] tracking-[0.26em] text-rust uppercase">
             <span className="h-1.5 w-1.5 bg-rust" />
             {t('hero.kicker')}
@@ -69,7 +72,9 @@ function Hero({
             {t('hero.lede2')}
           </p>
 
-          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <GallerySearch techniques={techniques} onInspectSingle={onInspectSingle} onJumpToCategory={onJumpToCategory} />
+
+          <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
             <button
               onClick={() => document.getElementById('fields')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
               className="inline-flex h-11 items-center gap-3 bg-ink px-5 text-[13px] font-medium text-paper transition hover:bg-rust"
@@ -714,6 +719,7 @@ export const HomeGallery: React.FC<HomeGalleryProps> = ({
   onOpenTable,
 }) => {
   const [dirCategory, setDirCategory] = React.useState<string>('all');
+  const [directoryKey, resetDirectory] = React.useReducer(n => n + 1, 0);
   const directoryRef = React.useRef<HTMLElement | null>(null);
 
   const jumpToCategory = (categoryId: string) => {
@@ -725,7 +731,12 @@ export const HomeGallery: React.FC<HomeGalleryProps> = ({
 
   return (
     <div className="pb-24">
-      <Hero techniques={techniques} onInspectSingle={onInspectSingle} onLaunchCompare={onLaunchCompare} />
+      <Hero
+        techniques={techniques}
+        onInspectSingle={onInspectSingle}
+        onJumpToCategory={id => { resetDirectory(); jumpToCategory(id); }}
+        onLaunchCompare={onLaunchCompare}
+      />
       <CategoryIndex
         categories={categories}
         techniques={techniques}
@@ -735,6 +746,7 @@ export const HomeGallery: React.FC<HomeGalleryProps> = ({
       />
       <CuratedComparisons techniques={techniques} onLaunchCompare={onLaunchCompare} />
       <TechniqueDirectory
+        key={directoryKey}
         categories={categories}
         techniques={techniques}
         selectedCompareIds={selectedCompareIds}

@@ -96,8 +96,11 @@ pnpm install
 # Validate every category/technique schema, cross-reference and binary size budget
 pnpm run validate
 
-# Rebuild agent/index.json and the web catalog (also merges content/i18n/en)
+# Rebuild the web catalog, agent/index.json and agent/search-index.json
 pnpm run build:index
+
+# Check search coverage, ranking and destinations
+pnpm exec tsx --test scripts/search.test.ts
 
 # Interactive gallery: http://localhost:5173
 pnpm run dev
@@ -113,6 +116,12 @@ pnpm run build
 ```
 
 Pushing to `master` runs the same build in GitHub Actions and publishes `dist/` to GitHub Pages at **https://caogtaa.github.io/ta-gallery/**.
+
+## Homepage search
+
+Press `/` on the gallery homepage to search in Chinese or English. Use the arrow keys and Enter to open a field, technique or external example. External links open in a new tab.
+
+Maintain extra keywords by catalog ID and external case lists in [content/search.json](content/search.json). Run `pnpm run build:index` to merge them with both titles and technique tags from the catalog. The homepage reads [agent/search-index.json](agent/search-index.json) locally. Each entry has a kind, ID, localized titles and keywords. The parent ID points to the field or source site, and external entries include the destination URL.
 
 ## Repository layout
 

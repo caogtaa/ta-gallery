@@ -1,0 +1,2011 @@
+[
+  {
+    "kind": "category",
+    "id": "fog",
+    "title": "雾效渲染",
+    "title_en": "Fog & Atmospheric Scattering",
+    "keywords": [
+      "雾",
+      "雾气",
+      "大气雾",
+      "迷雾",
+      "fog"
+    ]
+  },
+  {
+    "kind": "category",
+    "id": "foliage",
+    "title": "植被与草海渲染",
+    "title_en": "Foliage & Grass Sea Rendering",
+    "keywords": [
+      "植被",
+      "植物",
+      "vegetation"
+    ]
+  },
+  {
+    "kind": "category",
+    "id": "gi-reflections",
+    "title": "反射与全局光照",
+    "title_en": "Reflections & Global Illumination",
+    "keywords": [
+      "反射",
+      "全局光照",
+      "间接光照",
+      "GI"
+    ]
+  },
+  {
+    "kind": "category",
+    "id": "navigation",
+    "title": "导航与避障",
+    "title_en": "Navigation & Avoidance",
+    "keywords": [
+      "导航",
+      "避障",
+      "寻路",
+      "pathfinding"
+    ]
+  },
+  {
+    "kind": "category",
+    "id": "npr",
+    "title": "风格化渲染 (NPR)",
+    "title_en": "Non-Photorealistic Rendering",
+    "keywords": [
+      "非真实感渲染",
+      "风格化",
+      "卡通渲染",
+      "NPR",
+      "toon"
+    ]
+  },
+  {
+    "kind": "category",
+    "id": "post-processing",
+    "title": "后处理管线",
+    "title_en": "Post-Processing & HDR Pipeline",
+    "keywords": [
+      "后处理",
+      "后期特效",
+      "post FX"
+    ]
+  },
+  {
+    "kind": "category",
+    "id": "shadows",
+    "title": "阴影渲染",
+    "title_en": "Shadow Rendering",
+    "keywords": [
+      "阴影",
+      "投影",
+      "shadow"
+    ]
+  },
+  {
+    "kind": "category",
+    "id": "sky-clouds",
+    "title": "天空与大气散射 / 体积云",
+    "title_en": "Sky, Atmospheric Scattering & Volumetric Clouds",
+    "keywords": [
+      "天空",
+      "云层",
+      "大气散射",
+      "sky",
+      "clouds"
+    ]
+  },
+  {
+    "kind": "category",
+    "id": "terrain",
+    "title": "地形渲染",
+    "title_en": "Terrain Rendering & Landscape LOD",
+    "keywords": [
+      "地形",
+      "地表",
+      "terrain"
+    ]
+  },
+  {
+    "kind": "category",
+    "id": "vfx-decals",
+    "title": "实时特效与屏幕交互",
+    "title_en": "VFX, Particles & Decals",
+    "keywords": [
+      "特效",
+      "贴花",
+      "屏幕交互",
+      "VFX",
+      "decals"
+    ]
+  },
+  {
+    "kind": "category",
+    "id": "water",
+    "title": "水体与流体模拟",
+    "title_en": "Water & Fluid Simulation",
+    "keywords": [
+      "水体",
+      "水面",
+      "流体",
+      "海洋",
+      "water"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "fog/distance-exp-fog",
+    "parent": "fog",
+    "title": "距离指数雾 (Distance / Exp² Fog)",
+    "title_en": "Distance Linear & Exponential Squared Fog",
+    "keywords": [
+      "distance-fog",
+      "exp2",
+      "gles2",
+      "mobile-low-end",
+      "zero-rt",
+      "forward-inline"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "fog/analytical-height-fog",
+    "parent": "fog",
+    "title": "解析指数高度雾 (Analytical Height Fog)",
+    "title_en": "Exponential Height Fog (Closed-Form Ray Integral)",
+    "keywords": [
+      "height-fog",
+      "analytical-integral",
+      "gles2",
+      "mobile-open-world",
+      "zero-rt",
+      "mie-inscatter"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "fog/raymarched-volumetric-fog",
+    "parent": "fog",
+    "title": "屏幕空间阴影步进体积雾 (Raymarched Volumetric Fog)",
+    "title_en": "Screen-Space Depth & ShadowMap Volumetric Raymarching",
+    "keywords": [
+      "volumetric-fog",
+      "raymarching",
+      "god-rays",
+      "henyey-greenstein",
+      "shadow-map",
+      "gles3"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "fog/froxel-volumetric-fog",
+    "parent": "fog",
+    "title": "视锥体素体积雾 (Froxel Volumetric Fog)",
+    "title_en": "Frustum-Aligned Voxel (Froxel) Volumetric Fog",
+    "keywords": [
+      "volumetric-fog",
+      "froxel",
+      "3d-texture",
+      "compute-shader",
+      "frostbite",
+      "god-rays",
+      "next-gen"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "fog/heterogeneous-volumetric-fog",
+    "parent": "fog",
+    "title": "异质多散射体积雾 (Heterogeneous Multi-Scatter Volumes)",
+    "title_en": "Heterogeneous Sparse Voxel & Multi-Scattering Volumetric Fog",
+    "keywords": [
+      "volumetric-fog",
+      "heterogeneous-volumes",
+      "openvdb",
+      "multi-scattering",
+      "temporal-reprojection",
+      "next-gen",
+      "engine-only"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "fog/interactive-ground-fog",
+    "parent": "fog",
+    "title": "交互式贴地雾 · 扰动与尾流",
+    "title_en": "Interactive Ground Fog · Advection and Wakes",
+    "keywords": [
+      "fog",
+      "interactive",
+      "advection",
+      "ping-pong",
+      "raymarching",
+      "ground-fog"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "foliage/alpha-card-grass",
+    "parent": "foliage",
+    "title": "传统交叉片 Alpha-Test 草皮 (Crossed Alpha-Test Grass Cards)",
+    "title_en": "Classic Crossed-Quad Alpha-Test Grass Cards (Legacy Baseline)",
+    "keywords": [
+      "草地",
+      "草皮",
+      "交叉草片",
+      "foliage",
+      "grass",
+      "alpha-test",
+      "discard",
+      "overdraw",
+      "early-z-break",
+      "gles2",
+      "baseline"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "foliage/instanced-blade-grass",
+    "parent": "foliage",
+    "title": "几何实例化草叶与草海渲染 (Instanced Geometric Grass Blades)",
+    "title_en": "Zero-Discard Instanced Bezier Grass Sea (Ghost of Tsushima Style)",
+    "keywords": [
+      "草地",
+      "模型草",
+      "草海",
+      "foliage",
+      "grass-sea",
+      "instancing",
+      "zero-discard",
+      "early-z-safe",
+      "bezier-blade",
+      "view-thickening",
+      "gles3"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "foliage/interactive-trampling-wind",
+    "parent": "foliage",
+    "title": "动态风场与角色交互压草 (Interactive Trampling & Wind Field)",
+    "title_en": "Persistent Trail-RT Grass Trampling & Arc-Length-Preserving Wind",
+    "keywords": [
+      "草地",
+      "互动草",
+      "踩踏",
+      "foliage",
+      "grass-interaction",
+      "trampling",
+      "trail-rt",
+      "wind-field",
+      "ping-pong",
+      "vtf",
+      "gles3"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "foliage/stylized-tree-foliage",
+    "parent": "foliage",
+    "title": "树冠法线迁移与次表面透光 (Normal-Transferred Tree Foliage)",
+    "title_en": "Spherical Normal-Transferred & Backlit Fluffy Tree Canopy (Ghibli / BotW)",
+    "keywords": [
+      "树木",
+      "树叶",
+      "法线传递",
+      "foliage",
+      "tree-canopy",
+      "normal-transfer",
+      "subsurface-scattering",
+      "billboard-fluff",
+      "hierarchical-wind",
+      "gles2"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "foliage/pixel-art-grass",
+    "parent": "foliage",
+    "title": "实时 3D 像素风草地与旋转防抖管线 (t3ssel8r Pixel Art Grass)",
+    "title_en": "t3ssel8r Real-Time 3D Pixel Art Grass & Rotation-Stable Texel Snapping",
+    "keywords": [
+      "草地",
+      "像素草",
+      "foliage",
+      "pixel-art",
+      "t3ssel8r",
+      "texel-snapping",
+      "subpixel-camera",
+      "billboard-grass",
+      "sharp-bilinear",
+      "orthographic",
+      "gles3"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "foliage/foliage-lod-impostor",
+    "parent": "foliage",
+    "title": "远景八面体代理与抖动淡入 (Octahedral Impostor & Dithered LOD)",
+    "title_en": "Hemi-Octahedral Multi-View Impostor & Bayer Dithered Cross-Fade",
+    "keywords": [
+      "foliage",
+      "impostor",
+      "octahedral",
+      "lod",
+      "cross-fade",
+      "bayer-dither",
+      "forest",
+      "relighting",
+      "gles3"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "foliage/gpu-driven-nanite-foliage",
+    "parent": "foliage",
+    "title": "GPU 驱动实例化裁剪与微多边形植被 (GPU-Driven & Nanite Foliage)",
+    "title_en": "Compute Frustum/Hi-Z Culling, Indirect Grass & Nanite Micro-Geometry Foliage",
+    "keywords": [
+      "foliage",
+      "gpu-driven",
+      "compute-culling",
+      "hi-z",
+      "indirect-draw",
+      "nanite",
+      "density-thinning",
+      "open-world",
+      "engine-only"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "foliage/procedural-grass",
+    "parent": "foliage",
+    "title": "程序化草海 · 聚簇、风场与分块 LOD",
+    "title_en": "Procedural Grass · Clumps, Wind and Tile LOD",
+    "keywords": [
+      "对马岛之魂",
+      "草地",
+      "计算着色器",
+      "foliage",
+      "webgpu",
+      "compute-shader",
+      "voronoi",
+      "cubic-bezier",
+      "indirect-draw",
+      "lod"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "foliage/solid-leaf-tree",
+    "parent": "foliage",
+    "title": "风格化树木 · 实体叶片、法线传递与 Early-Z",
+    "title_en": "Stylized Trees · Solid Leaves, Normal Transfer and Early-Z",
+    "keywords": [
+      "树木",
+      "树叶",
+      "法线传递",
+      "foliage",
+      "stylized-tree",
+      "normal-transfer",
+      "low-poly",
+      "instancing",
+      "backlighting",
+      "early-z",
+      "overdraw"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "foliage/ghibli-grass",
+    "parent": "foliage",
+    "title": "吉卜力风格草坡 · 模型草与地表取色",
+    "title_en": "Ghibli-Style Meadow · Instanced Grass and Root Color",
+    "keywords": [
+      "吉普力",
+      "吉卜力",
+      "草地",
+      "模型草",
+      "foliage",
+      "stylized-grass",
+      "instancing",
+      "root-color",
+      "wind",
+      "webgl2",
+      "lod",
+      "frustum-culling",
+      "vertex-texture-fetch"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "foliage/round-tuft-grass",
+    "parent": "foliage",
+    "title": "绒绒草 · 圆瓣草簇与地表取色",
+    "title_en": "Fluffy Grass · Rounded Billboards and Terrain Color",
+    "keywords": [
+      "绒绒草",
+      "星布谷地",
+      "草地",
+      "广告牌",
+      "billboard",
+      "foliage",
+      "stylized-grass",
+      "alpha-test",
+      "instancing",
+      "root-color",
+      "mipmap",
+      "lod",
+      "webgl2"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "foliage/masked-leaf-tree",
+    "parent": "foliage",
+    "title": "风格化白桦 · 粒子铺叶与径向法线",
+    "title_en": "Stylized Birch · Particle Leaf Cards and Radial Normals",
+    "keywords": [
+      "树木",
+      "白桦树",
+      "树叶",
+      "叶片遮罩",
+      "Blender",
+      "foliage",
+      "stylized-tree",
+      "blender",
+      "particles",
+      "alpha-test",
+      "instancing",
+      "radial-normals",
+      "webgl2"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "gi-reflections/box-projected-cubemap",
+    "parent": "gi-reflections",
+    "title": "盒投影视差校正 CubeMap (Box-Projected Cubemap)",
+    "title_en": "Local Box-Projected Parallax-Corrected Cubemap Reflection",
+    "keywords": [
+      "gi",
+      "reflections",
+      "cubemap",
+      "box-projection",
+      "parallax-corrected",
+      "mobile",
+      "gles2"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "gi-reflections/spherical-harmonics-gi",
+    "parent": "gi-reflections",
+    "title": "L2 球谐光照探针 (L2 Spherical Harmonics GI)",
+    "title_en": "9-Band L2 Spherical Harmonics Spatial Light Probe Diffuse GI",
+    "keywords": [
+      "gi",
+      "spherical-harmonics",
+      "sh",
+      "light-probes",
+      "diffuse-gi",
+      "mobile",
+      "gles2"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "gi-reflections/specular-ibl-splitsum",
+    "parent": "gi-reflections",
+    "title": "Split-Sum PBR IBL 与多散射补偿 (Split-Sum Specular IBL + Multi-Scatter)",
+    "title_en": "Karis Split-Sum PBR Specular IBL with Fdez-Aguera Multi-Scattering Compensation",
+    "keywords": [
+      "gi",
+      "reflections",
+      "ibl",
+      "pbr",
+      "split-sum",
+      "brdf-lut",
+      "multi-scattering",
+      "ggx",
+      "mobile"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "gi-reflections/screen-space-reflections",
+    "parent": "gi-reflections",
+    "title": "屏幕空间反射 (Hi-Z SSR + Cubemap Fallback)",
+    "title_en": "Hierarchical-Z Screen-Space Reflections with Box-Projected Cubemap Fallback",
+    "keywords": [
+      "gi",
+      "reflections",
+      "ssr",
+      "hi-z",
+      "raymarching",
+      "screen-space",
+      "dynamic-reflections",
+      "deferred"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "gi-reflections/screen-space-gi",
+    "parent": "gi-reflections",
+    "title": "屏幕空间全局光照 (Half-Res SSGI + Contact AO)",
+    "title_en": "Half-Resolution Screen-Space Global Illumination with Bilateral Denoising & Contact AO",
+    "keywords": [
+      "gi",
+      "ssgi",
+      "screen-space",
+      "global-illumination",
+      "color-bleeding",
+      "contact-ao",
+      "bilateral-denoise",
+      "deferred"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "gi-reflections/lumen-ddgi-rtgi",
+    "parent": "gi-reflections",
+    "title": "硬件光追与体素/探针动态 GI (DDGI / UE5 Lumen / Unity APV)",
+    "title_en": "Hardware Ray-Traced & Probe-Based Dynamic GI (NVIDIA DDGI / UE5 Lumen / Unity APV)",
+    "keywords": [
+      "gi",
+      "ddgi",
+      "lumen",
+      "raytracing",
+      "rtgi",
+      "apv",
+      "octahedral-probes",
+      "chebyshev",
+      "compute-shader",
+      "pc-console"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "navigation/grid-astar-jps",
+    "parent": "navigation",
+    "title": "网格 A* 与 JPS 跳点寻路 (Grid A* & JPS)",
+    "title_en": "Zero-GC Flat Grid A*, Jump Point Search & LOS Smoothing",
+    "keywords": [
+      "navigation",
+      "pathfinding",
+      "astar",
+      "jps",
+      "grid",
+      "cpu",
+      "zero-gc",
+      "typed-array"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "navigation/navmesh-funnel",
+    "parent": "navigation",
+    "title": "导航网格 A* 与漏斗拉直 (NavMesh & Funnel)",
+    "title_en": "Convex Polygon NavMesh A* & Simple Stupid Funnel String-Pulling",
+    "keywords": [
+      "navigation",
+      "navmesh",
+      "funnel",
+      "ssfa",
+      "recast",
+      "detour",
+      "cpu",
+      "zero-gc"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "navigation/flow-field-crowd",
+    "parent": "navigation",
+    "title": "流场导航与千人集群寻路 (Flow Field / Continuum Crowds)",
+    "title_en": "Three-Stage Flow Field Navigation with Bilinear Sampling & Spatial Separation",
+    "keywords": [
+      "navigation",
+      "flow-field",
+      "continuum-crowds",
+      "rts",
+      "swarm",
+      "dijkstra",
+      "cpu",
+      "zero-gc"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "navigation/context-steering-boids",
+    "parent": "navigation",
+    "title": "上下文转向与群集避障 (Context Steering & Boids)",
+    "title_en": "Circular Interest/Danger Context Steering vs Reynolds Boids & Spatial Hashing",
+    "keywords": [
+      "navigation",
+      "avoidance",
+      "context-steering",
+      "boids",
+      "spatial-hash",
+      "steering",
+      "cpu",
+      "zero-gc"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "navigation/orca-rvo2-avoidance",
+    "parent": "navigation",
+    "title": "互惠速度障碍避障 (ORCA / RVO2)",
+    "title_en": "Optimal Reciprocal Collision Avoidance (RVO2 Half-Plane LP Solver)",
+    "keywords": [
+      "navigation",
+      "avoidance",
+      "orca",
+      "rvo2",
+      "velocity-obstacle",
+      "linear-programming",
+      "crowd",
+      "cpu",
+      "zero-gc"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "navigation/ecs-burst-detour-crowd",
+    "parent": "navigation",
+    "title": "多线程集群与 DetourCrowd / Mass (ECS Burst Crowd)",
+    "title_en": "Multi-Core Burst/ECS SoA Avoidance, Recast TileCache & UE5 Mass Crowd",
+    "keywords": [
+      "navigation",
+      "ecs",
+      "burst",
+      "job-system",
+      "detour-crowd",
+      "ue5-mass",
+      "simd",
+      "lockstep",
+      "external-only"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "npr/matcap-stylized",
+    "parent": "npr",
+    "title": "MatCap 材质捕获渲染 (Stylized MatCap)",
+    "title_en": "Material Capture (View-Space Spherical Lighting)",
+    "keywords": [
+      "matcap",
+      "view-space-normal",
+      "gles2",
+      "mobile-low-end",
+      "zero-lighting-loop",
+      "sculpt"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "npr/cel-toon-ramp",
+    "parent": "npr",
+    "title": "赛璐璐卡通色阶光照 (Cel / Toon Ramp)",
+    "title_en": "Cel / Toon Ramp Shading with Hue-Shifted Shadows",
+    "keywords": [
+      "赛璐璐",
+      "卡通着色",
+      "色阶",
+      "cel-shading",
+      "toon-ramp",
+      "gles2",
+      "mobile-standard",
+      "fresnel-rim",
+      "stylized-lighting"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "npr/inverted-hull-outline",
+    "parent": "npr",
+    "title": "背面外扩平滑法线描边 (Inverted Hull Outline)",
+    "title_en": "Inverted Hull Backface Extrusion Outline with Smooth Normals",
+    "keywords": [
+      "outline",
+      "inverted-hull",
+      "smooth-normal",
+      "gles2",
+      "mobile-anime",
+      "backface-extrusion"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "npr/hatching-halftone",
+    "parent": "npr",
+    "title": "手绘交叉排线与漫画网点 (Cross-Hatching & Halftone)",
+    "title_en": "Tonal Cross-Hatching & Ben-Day Halftone Shading",
+    "keywords": [
+      "cross-hatching",
+      "halftone",
+      "ben-day-dots",
+      "spider-verse",
+      "comic",
+      "gles2",
+      "triplanar"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "npr/anime-character-npr",
+    "parent": "npr",
+    "title": "二次元角色增强渲染 (Anime Depth-Offset Rim & Ramp)",
+    "title_en": "Modern Anime Character NPR (Depth-Offset Crisp Rim & Hair Specular)",
+    "keywords": [
+      "anime-npr",
+      "depth-rim-light",
+      "hair-angel-ring",
+      "genshin-style",
+      "gles3",
+      "character"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "npr/screen-space-outline",
+    "parent": "npr",
+    "title": "屏幕空间深度/法线描边 (Screen-Space Outline)",
+    "title_en": "Screen-Space Depth & Normal Edge Detection (Roberts Cross)",
+    "keywords": [
+      "outline",
+      "screen-space",
+      "roberts-cross",
+      "sobel",
+      "post-process",
+      "crease-lines",
+      "gles3"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "npr/kuwahara-painterly",
+    "parent": "npr",
+    "title": "各向异性油画/水彩笔触 (Anisotropic Kuwahara)",
+    "title_en": "Anisotropic Kuwahara Oil & Watercolor Post-Process",
+    "keywords": [
+      "kuwahara",
+      "painterly",
+      "oil-painting",
+      "watercolor",
+      "structure-tensor",
+      "post-process",
+      "gles3"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "npr/surface-stable-fractal-dither",
+    "parent": "npr",
+    "title": "表面稳定分形抖动 (Surface-Stable Fractal Dithering)",
+    "title_en": "Surface-Stable 3D Fractal Bayer Dithering (Obra Dinn Evolution)",
+    "keywords": [
+      "dithering",
+      "fractal-dithering",
+      "bayer",
+      "obra-dinn",
+      "runevision",
+      "dither3d",
+      "halftone",
+      "3d-texture",
+      "1-bit",
+      "retro",
+      "cmyk",
+      "npr"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "npr/stylized-multibuffer-pipeline",
+    "parent": "npr",
+    "title": "次世代多缓冲与光流笔触管线 (Stylized Multi-Buffer & Optical Flow)",
+    "title_en": "Next-Gen Multi-GBuffer & Temporally Coherent Brush-Stroke Pipeline",
+    "keywords": [
+      "stylized-deferred",
+      "material-id",
+      "optical-flow",
+      "temporal-coherence",
+      "brush-splatting",
+      "next-gen",
+      "engine-only"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "npr/face-shadow-lab",
+    "parent": "npr",
+    "title": "动漫角色控影 · 面部 SDF、包围盒与刘海投影",
+    "title_en": "Anime Portrait Shadows · Face SDF, Box Proxy and Fringe",
+    "keywords": [
+      "早川葵",
+      "脸部阴影",
+      "面部控影",
+      "anime-npr",
+      "face-sdf",
+      "material-id",
+      "shadow-map",
+      "aabb",
+      "depth-texture",
+      "character"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "post-processing/tonemapping-lut",
+    "parent": "post-processing",
+    "title": "色彩调整与色调映射 (Color Adjustment, Tonemapping & LUT)",
+    "title_en": "Color Adjustment (XPL), HDR Tonemapping (ACES / AgX) & 3D LUT",
+    "keywords": [
+      "tonemapping",
+      "aces",
+      "agx",
+      "pbr-neutral",
+      "3d-lut",
+      "color-grading",
+      "hdr",
+      "gles2",
+      "uber-post"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "post-processing/dual-kawase-bloom",
+    "parent": "post-processing",
+    "title": "Dual Kawase 级联辉光 (Dual Kawase Bloom)",
+    "title_en": "Progressive Dual Kawase / COD:AW Energy-Preserving Bloom",
+    "keywords": [
+      "泛光",
+      "辉光",
+      "光晕",
+      "发光",
+      "炫光",
+      "bloom",
+      "dual-kawase",
+      "karis-average",
+      "mip-pyramid",
+      "hdr",
+      "mobile-standard",
+      "gles2"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "post-processing/ssao-gtao",
+    "parent": "post-processing",
+    "title": "屏幕空间环境光遮蔽 (SSAO / GTAO)",
+    "title_en": "Screen-Space & Ground-Truth Ambient Occlusion (SSAO / GTAO)",
+    "keywords": [
+      "ssao",
+      "gtao",
+      "ambient-occlusion",
+      "bilateral-blur",
+      "depth-reconstruction",
+      "gles3"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "post-processing/image-blur",
+    "parent": "post-processing",
+    "title": "图像模糊型后处理与景深 (Image Blur & Bokeh DoF)",
+    "title_en": "Image Blur Suite (10+ Blur Algorithms & Depth-Aware Bokeh DoF)",
+    "keywords": [
+      "blur",
+      "gaussian-blur",
+      "box-blur",
+      "kawase-blur",
+      "dual-blur",
+      "bokeh-dof",
+      "tilt-shift",
+      "iris-blur",
+      "grainy-blur",
+      "radial-blur",
+      "directional-blur",
+      "x-postprocessing",
+      "gles3"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "post-processing/glitch-art",
+    "parent": "post-processing",
+    "title": "故障艺术型后处理 (Glitch Art Suite)",
+    "title_en": "Glitch Art Suite (10 Cyberpunk Screen Distortion Algorithms)",
+    "keywords": [
+      "故障",
+      "色差",
+      "RGB shift",
+      "glitch",
+      "cyberpunk",
+      "rgb-split",
+      "image-block",
+      "scanline-jitter",
+      "analog-noise",
+      "screen-shake",
+      "wave-jitter",
+      "x-postprocessing",
+      "gles2"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "post-processing/pixelize",
+    "parent": "post-processing",
+    "title": "像素化型后处理 (Pixelize Suite)",
+    "title_en": "Geometric Pixelize Suite (Quad / Hex / Diamond / LED / Triangle / Leaf)",
+    "keywords": [
+      "pixelize",
+      "mosaic",
+      "hexagon-grid",
+      "led-matrix",
+      "retro",
+      "stylized",
+      "x-postprocessing",
+      "gles2"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "post-processing/edge-detection",
+    "parent": "post-processing",
+    "title": "边缘检测型后处理 (Edge Detection Suite)",
+    "title_en": "Edge Detection & Neon Contour Suite (Sobel / Roberts / Scharr / Depth-Normal)",
+    "keywords": [
+      "edge-detection",
+      "sobel",
+      "roberts",
+      "scharr",
+      "neon-outline",
+      "depth-normal-edge",
+      "stylized",
+      "x-postprocessing",
+      "gles2"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "post-processing/vignette",
+    "parent": "post-processing",
+    "title": "渐晕与暗角型后处理 (Vignette Suite)",
+    "title_en": "Vignette & Lens Framing Suite (Rapid / Color / Aurora / Old TV CRT)",
+    "keywords": [
+      "vignette",
+      "aurora-vignette",
+      "old-tv",
+      "crt",
+      "chromatic-aberration",
+      "lens-framing",
+      "x-postprocessing",
+      "gles2"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "post-processing/fxaa-smaa-aa",
+    "parent": "post-processing",
+    "title": "屏幕空间抗锯齿 (FXAA 3.11 / SMAA)",
+    "title_en": "Fast Approximate & Subpixel Morphological AA (FXAA 3.11 / SMAA)",
+    "keywords": [
+      "fxaa",
+      "smaa",
+      "antialiasing",
+      "post-process",
+      "ldr-luma",
+      "mobile-standard",
+      "gles2"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "post-processing/taa-and-upscaling",
+    "parent": "post-processing",
+    "title": "时域抗锯齿与超分管线 (TAA / FSR 2 / TSR / DLSS)",
+    "title_en": "Temporal Anti-Aliasing & Temporal Super-Resolution (TAA / FSR 2 / TSR)",
+    "keywords": [
+      "taa",
+      "tsr",
+      "fsr2",
+      "dlss",
+      "temporal",
+      "motion-vectors",
+      "halton-jitter",
+      "upscaling",
+      "engine-only"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "shadows/blob-shadow",
+    "parent": "shadows",
+    "title": "贴地圆斑阴影 (Blob Shadow)",
+    "title_en": "Blob Shadow (Analytical Ground Decal)",
+    "keywords": [
+      "fake-shadow",
+      "gles2",
+      "mobile-low-end",
+      "decal",
+      "zero-rt"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "shadows/planar-shadow",
+    "parent": "shadows",
+    "title": "平面投影阴影 (Planar Shadow)",
+    "title_en": "Planar Projection Shadow with Stencil Mask",
+    "keywords": [
+      "planar-shadow",
+      "stencil-mask",
+      "gles2",
+      "mobile-moba",
+      "sharp-silhouette"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "shadows/pcf-shadow",
+    "parent": "shadows",
+    "title": "百分比渐近过滤阴影 (PCF ShadowMap)",
+    "title_en": "Percentage-Closer Filtering Shadow Map",
+    "keywords": [
+      "shadow-map",
+      "pcf",
+      "vogel-disk",
+      "gles3",
+      "mobile-standard",
+      "self-shadow"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "shadows/pcss-shadow",
+    "parent": "shadows",
+    "title": "百分比接近软阴影 (PCSS)",
+    "title_en": "Percentage-Closer Soft Shadows",
+    "keywords": [
+      "软阴影",
+      "接触硬化",
+      "shadow-map",
+      "pcss",
+      "soft-shadow",
+      "contact-hardening",
+      "blocker-search",
+      "desktop"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "shadows/virtual-shadow-maps",
+    "parent": "shadows",
+    "title": "虚拟阴影贴图 (Virtual Shadow Maps / VSM)",
+    "title_en": "Virtual Shadow Maps (Clipmap Paged Shadows)",
+    "keywords": [
+      "vsm",
+      "virtual-texture",
+      "clipmap",
+      "gpu-driven",
+      "next-gen",
+      "engine-only"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "sky-clouds/procedural-gradient-sky",
+    "parent": "sky-clouds",
+    "title": "程序化梯度天空与圆盘太阳 (Analytical Gradient Sky)",
+    "title_en": "Zero-Texture Analytical Gradient Sky Dome with Sun Disk & Night Stars",
+    "keywords": [
+      "sky",
+      "gradient-sky",
+      "procedural",
+      "stylized",
+      "time-of-day",
+      "mobile",
+      "gles2"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "sky-clouds/rayleigh-mie-sky",
+    "parent": "sky-clouds",
+    "title": "物理单次大气散射 (Single-Scattering Rayleigh + Mie Sky)",
+    "title_en": "Single-Scattering Physical Rayleigh, Mie & Ozone Atmospheric Sky",
+    "keywords": [
+      "sky",
+      "atmosphere",
+      "rayleigh",
+      "mie",
+      "ozone",
+      "physical-sky",
+      "scattering",
+      "nishita"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "sky-clouds/hillaire-atmosphere-lut",
+    "parent": "sky-clouds",
+    "title": "多散射物理大气 LUT 与空气透视 (Hillaire 2020 SkyAtmosphere)",
+    "title_en": "Hillaire (EGSR 2020) Multi-Scattering Sky Atmosphere LUTs & Aerial Perspective",
+    "keywords": [
+      "sky",
+      "atmosphere",
+      "hillaire",
+      "lut",
+      "multi-scattering",
+      "aerial-perspective",
+      "ue5-skyatmosphere",
+      "mobile"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "sky-clouds/billboard-parallax-clouds",
+    "parent": "sky-clouds",
+    "title": "移动端多层曲壳视差云穹 (Multi-Layer Parallax Cloud Dome)",
+    "title_en": "Mobile Multi-Layer Curved-Shell Parallax Cloud Dome with Directional Self-Shadowing",
+    "keywords": [
+      "clouds",
+      "sky",
+      "parallax-clouds",
+      "cloud-dome",
+      "silver-lining",
+      "mobile",
+      "gles3"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "sky-clouds/volumetric-raymarched-clouds",
+    "parent": "sky-clouds",
+    "title": "体积云光线步进与银边散射 (Schneider / Nubis Volumetric Clouds)",
+    "title_en": "Half-Resolution 3D Perlin-Worley Raymarched Volumetric Clouds with Multi-Scattering",
+    "keywords": [
+      "clouds",
+      "volumetric-clouds",
+      "raymarching",
+      "perlin-worley",
+      "sampler3d",
+      "nubis",
+      "silver-lining",
+      "multi-scattering"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "sky-clouds/realtime-volumetric-sky-pipeline",
+    "parent": "sky-clouds",
+    "title": "次世代全天候体积云与云影管线 (4×4 Checkerboard Reprojection / UE5 / HDRP)",
+    "title_en": "Production Temporal Reprojected Volumetric Clouds & Cloud Shadow Map Pipeline",
+    "keywords": [
+      "clouds",
+      "volumetric-clouds",
+      "checkerboard-reprojection",
+      "cloud-shadows",
+      "compute-shader",
+      "ue5-volumetric-cloud",
+      "hdrp",
+      "pc-console"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "terrain/linear-splatmap",
+    "parent": "terrain",
+    "title": "传统 4 通道线性混叠地形 (Linear 4-Layer Splatmap)",
+    "title_en": "Classic 4-Layer Linear Splatmap Terrain (Planar XZ Baseline)",
+    "keywords": [
+      "terrain",
+      "splatmap",
+      "linear-blend",
+      "planar-uv",
+      "mobile-baseline",
+      "gles2"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "terrain/height-blend-terrain",
+    "parent": "terrain",
+    "title": "高度混合与细节融合地形 (Height-Based Splat Blending)",
+    "title_en": "Height-Lerped Splatmap Terrain with Micro/Macro Breakup",
+    "keywords": [
+      "terrain",
+      "height-blend",
+      "splatmap",
+      "detail-crevices",
+      "mobile-standard",
+      "gles2"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "terrain/triplanar-cliff-terrain",
+    "parent": "terrain",
+    "title": "三平面悬崖映射与陡坡防拉伸 (Triplanar / Biplanar Cliff)",
+    "title_en": "Slope-Adaptive Triplanar & IQ Biplanar Cliff Mapping",
+    "keywords": [
+      "terrain",
+      "triplanar",
+      "biplanar",
+      "cliff-projection",
+      "whiteout-normal",
+      "gles3"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "terrain/stochastic-antitiling",
+    "parent": "terrain",
+    "title": "随机纹理与反平铺重复消除 (Stochastic / Hex-Tiling)",
+    "title_en": "3-Tap Simplex / Hex Stochastic Anti-Tiling (Heitz / Mikkelsen)",
+    "keywords": [
+      "terrain",
+      "stochastic-tiling",
+      "hex-tiling",
+      "anti-tiling",
+      "texture-grad",
+      "variance-preserving",
+      "gles3"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "terrain/gpu-clipmap-cdlod",
+    "parent": "terrain",
+    "title": "GPU 几何嵌套环与连续地形 LOD (Geometry Clipmap / CDLOD)",
+    "title_en": "Instanced GPU CDLOD / Geometry Clipmap with Crack-Free Vertex Morphing",
+    "keywords": [
+      "terrain",
+      "cdlod",
+      "geometry-clipmap",
+      "vtf",
+      "vertex-morph",
+      "instancing",
+      "lod",
+      "gles3"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "terrain/rvt-and-tessellation",
+    "parent": "terrain",
+    "title": "运行时虚拟纹理与 GPU 细分地形 (RVT & GPU-Driven Tessellation)",
+    "title_en": "Runtime Virtual Texturing (RVT) & GPU-Driven Compute Tessellation",
+    "keywords": [
+      "terrain",
+      "rvt",
+      "virtual-texturing",
+      "tessellation",
+      "gpu-driven",
+      "compute-shader",
+      "nanite",
+      "open-world",
+      "engine-only"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "vfx-decals/soft-particles",
+    "parent": "vfx-decals",
+    "title": "深度软粒子与防硬切穿帮 (Soft Particles & Depth Fade)",
+    "title_en": "Hardware-Depth Soft Particles (Linear & NVIDIA S-Curve Intersection Fade)",
+    "keywords": [
+      "vfx",
+      "particles",
+      "soft-particles",
+      "depth-fade",
+      "overdraw",
+      "mobile",
+      "gles3"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "vfx-decals/flipbook",
+    "parent": "vfx-decals",
+    "title": "纯 Flipbook 序列帧",
+    "title_en": "Flipbook (Frame Stepping)",
+    "keywords": [
+      "vfx",
+      "flipbook",
+      "explosion",
+      "sprite-sheet",
+      "particles",
+      "zero-rt"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "vfx-decals/flipbook-motion-vector",
+    "parent": "vfx-decals",
+    "title": "Flipbook + 运动向量插帧",
+    "title_en": "Flipbook + Motion Vector Interpolation",
+    "keywords": [
+      "vfx",
+      "flipbook",
+      "explosion",
+      "motion-vector",
+      "particles",
+      "zero-rt"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "vfx-decals/dissolve-burn-edge",
+    "parent": "vfx-decals",
+    "title": "噪声溶解、炭化燃烧边与空间擦除 (Noise Dissolve & Burn Edge)",
+    "title_en": "Triplanar / Voronoi / Directional Dissolve with Charred Ash & HDR Burn Rim",
+    "keywords": [
+      "消融",
+      "溶解",
+      "燃烧溶解",
+      "消散",
+      "vfx",
+      "dissolve",
+      "burn-edge",
+      "triplanar",
+      "voronoi",
+      "directional-wipe",
+      "alpha-clip",
+      "mobile",
+      "gles2"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "vfx-decals/heat-refraction-distortion",
+    "parent": "vfx-decals",
+    "title": "屏幕空间热浪折射与冲击波扭曲 (Heat Haze & Shockwave)",
+    "title_en": "Screen-Space Heat Haze, Chromatic Shockwave & Foreground Depth Guard",
+    "keywords": [
+      "vfx",
+      "distortion",
+      "heat-haze",
+      "shockwave",
+      "refraction",
+      "chromatic-aberration",
+      "copy-color",
+      "gles3"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "vfx-decals/screen-space-decals",
+    "parent": "vfx-decals",
+    "title": "屏幕空间延迟贴花 (Screen-Space Projected Decals)",
+    "title_en": "Back-Face Depth-Reconstructed Screen-Space Decals & Angle-Stretch Fade",
+    "keywords": [
+      "vfx",
+      "decals",
+      "screen-space-decals",
+      "depth-reconstruct",
+      "unity-decal-projector",
+      "dFdx-normal",
+      "gles3"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "vfx-decals/gpu-compute-particles",
+    "parent": "vfx-decals",
+    "title": "GPU Compute 百万级粒子与深度碰撞 (GPU Compute Particles)",
+    "title_en": "Compute-Driven Million-Particle Simulation, Curl Noise & Depth Collision",
+    "keywords": [
+      "vfx",
+      "particles",
+      "compute-shader",
+      "vfx-graph",
+      "niagara",
+      "curl-noise",
+      "depth-collision",
+      "indirect-draw",
+      "external-only"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "vfx-decals/fluid-fire",
+    "parent": "vfx-decals",
+    "title": "2D 流体火焰与交互火把",
+    "title_en": "2D Fluid Fire & Interactive Torch",
+    "keywords": [
+      "火把",
+      "火桶",
+      "火焰",
+      "2D流体",
+      "二维流体",
+      "流体模拟",
+      "圆环",
+      "火盆",
+      "火星",
+      "烟气",
+      "涡量",
+      "火舌",
+      "flame",
+      "rAnMA",
+      "vfx",
+      "fluid",
+      "fire",
+      "torch",
+      "advection",
+      "vorticity",
+      "billboard",
+      "ping-pong",
+      "sdf",
+      "webgl2"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "water/mobile-fresnel-water",
+    "parent": "water",
+    "title": "移动端轻量双法线水体 (Mobile Fresnel & Flow-Map Water)",
+    "title_en": "Zero-RT Forward Dual-Normal / Flow-Map Fresnel Water",
+    "keywords": [
+      "water",
+      "mobile",
+      "fresnel",
+      "flow-map",
+      "tiled-directional-flow",
+      "dual-normal",
+      "zero-rt",
+      "gles2"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "water/wind-waker-toon-water",
+    "parent": "water",
+    "title": "塞尔达风之杖卡通水体 (Wind Waker Toon Water)",
+    "title_en": "Stylized Cel-Shaded Toon Ocean (The Wind Waker Dual-Web & Stepped Foam)",
+    "keywords": [
+      "water",
+      "stylized",
+      "toon",
+      "cel-shading",
+      "wind-waker",
+      "foam-web",
+      "depth-foam",
+      "mobile",
+      "gles2"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "water/depth-refraction-caustics",
+    "parent": "water",
+    "title": "深度折射、Beer-Lambert 吸收与焦散 (Depth Refraction & Caustics)",
+    "title_en": "Hardware-Depth Beer-Lambert Absorption, Guarded Refraction & Projected Caustics",
+    "keywords": [
+      "焦散",
+      "水下光斑",
+      "water",
+      "refraction",
+      "beer-lambert",
+      "caustics",
+      "depth-foam",
+      "depth-texture",
+      "gles3"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "water/gerstner-planar-ocean",
+    "parent": "water",
+    "title": "Gerstner 物理海浪与平面镜反射 (Gerstner Waves & Planar Reflection)",
+    "title_en": "6-Wave Trochoidal Gerstner Displacement, Crest SSS & Oblique Planar Reflection",
+    "keywords": [
+      "water",
+      "ocean",
+      "gerstner",
+      "planar-reflection",
+      "oblique-clipping",
+      "sss",
+      "gles3"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "water/projected-grid-ocean",
+    "parent": "water",
+    "title": "无限海面投影网格、抗闪烁 BRDF 与局部裁剪 (Projected Grid & Bruneton BRDF)",
+    "title_en": "Screen-Space Projected Grid, Bruneton Slope-Variance BRDF & Ceto Wave Overlay",
+    "keywords": [
+      "water",
+      "ocean",
+      "projected-grid",
+      "bruneton-brdf",
+      "slope-variance",
+      "wave-overlay",
+      "clip-mask",
+      "ceto",
+      "gles3"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "water/underwater-transition",
+    "parent": "water",
+    "title": "水上/水下无缝过渡与斯涅尔之窗 (Underwater & Waterline Split)",
+    "title_en": "Above/Below Waterline Meniscus Split, Snell's Window TIR & Underwater Volumetric Fog",
+    "keywords": [
+      "water",
+      "underwater",
+      "waterline-split",
+      "meniscus",
+      "snells-window",
+      "total-internal-reflection",
+      "caustics",
+      "god-rays",
+      "ceto",
+      "gles3"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "water/shallow-water-ripples",
+    "parent": "water",
+    "title": "浅水波 PDE 实时交互涟漪 (Shallow-Water Wave Equation)",
+    "title_en": "Interactive 2D Wave Equation PDE with Neumann Wall Reflection (RGBA16F Ping-Pong)",
+    "keywords": [
+      "水波纹",
+      "水波",
+      "涟漪",
+      "water",
+      "ripples",
+      "wave-equation",
+      "pde",
+      "shallow-water",
+      "ping-pong",
+      "rgba16f",
+      "interactive",
+      "gles3"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "water/eulerian-navier-stokes",
+    "parent": "water",
+    "title": "GPU 欧拉流体模拟 (2D Eulerian Navier-Stokes)",
+    "title_en": "Incompressible 2D Stam Stable Fluids (Advect + Vorticity + Jacobi Pressure Projection)",
+    "keywords": [
+      "water",
+      "fluid",
+      "navier-stokes",
+      "eulerian",
+      "stable-fluids",
+      "vorticity",
+      "jacobi",
+      "ping-pong",
+      "gles3"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "water/fft-ocean-sph-fluid",
+    "parent": "water",
+    "title": "计算着色器 FFT 海面与 SPH/FLIP 粒子流体 (FFT Ocean & SPH Fluid)",
+    "title_en": "Cascaded Compute FFT Spectral Ocean (JONSWAP) & 3D PBD/SPH Particle Fluids",
+    "keywords": [
+      "water",
+      "ocean",
+      "fft",
+      "jonswap",
+      "compute-shader",
+      "sph",
+      "pbd",
+      "flip",
+      "external-only"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "water/cascaded-fft-ocean",
+    "parent": "water",
+    "title": "三级联 FFT 海洋 · 频谱与波场调试",
+    "title_en": "Cascaded FFT Ocean · Spectral Diagnostics",
+    "keywords": [
+      "water",
+      "webgpu",
+      "fft",
+      "jonswap",
+      "projected-grid",
+      "foam",
+      "compute-shader"
+    ]
+  },
+  {
+    "kind": "external",
+    "id": "shader01",
+    "title": "Hankz · Shader 案例解析",
+    "title_en": "Hankz · Shader Case Studies",
+    "url": "https://shader01.hkz404.com/",
+    "keywords": [
+      "着色器",
+      "Shader 教程",
+      "着色器案例",
+      "hkz404",
+      "Hankz",
+      "shader01",
+      "外部案例",
+      "外部链接",
+      "external"
+    ]
+  },
+  {
+    "kind": "external",
+    "id": "shader01/gradient-sky",
+    "parent": "shader01",
+    "url": "https://shader01.hkz404.com/lessons/gradient-sky/",
+    "title": "多层渐变天空",
+    "title_en": "Layered gradient sky",
+    "keywords": [
+      "渐变色",
+      "高度映射",
+      "插值",
+      "UV",
+      "mix",
+      "smoothstep"
+    ]
+  },
+  {
+    "kind": "external",
+    "id": "shader01/ring-softness",
+    "parent": "shader01",
+    "url": "https://shader01.hkz404.com/lessons/ring-softness/",
+    "title": "柔边圆环与光晕",
+    "title_en": "Soft ring and halo",
+    "keywords": [
+      "圆形",
+      "光圈",
+      "距离场",
+      "辉光",
+      "2D SDF",
+      "abs",
+      "smoothstep",
+      "glow"
+    ]
+  },
+  {
+    "kind": "external",
+    "id": "shader01/radar-scan",
+    "parent": "shader01",
+    "url": "https://shader01.hkz404.com/lessons/radar-scan/",
+    "title": "雷达扫描与余辉",
+    "title_en": "Radar sweep and afterglow",
+    "keywords": [
+      "雷达波",
+      "扫光",
+      "UV 旋转",
+      "时间衰减",
+      "UV rotation",
+      "temporal decay"
+    ]
+  },
+  {
+    "kind": "external",
+    "id": "shader01/maze-pattern",
+    "parent": "shader01",
+    "url": "https://shader01.hkz404.com/lessons/maze-pattern/",
+    "title": "迷宫格纹平铺",
+    "title_en": "Tiled maze pattern",
+    "keywords": [
+      "重复图案",
+      "格子坐标",
+      "网格",
+      "floor",
+      "fract",
+      "tiling"
+    ]
+  },
+  {
+    "kind": "external",
+    "id": "shader01/starfield-twinkle",
+    "parent": "shader01",
+    "url": "https://shader01.hkz404.com/lessons/starfield-twinkle/",
+    "title": "闪烁星空",
+    "title_en": "Twinkling starfield",
+    "keywords": [
+      "星星",
+      "星光",
+      "星场",
+      "随机分布",
+      "相位",
+      "角速度",
+      "hash",
+      "twinkle"
+    ]
+  },
+  {
+    "kind": "external",
+    "id": "shader01/value-noise-camo",
+    "parent": "shader01",
+    "url": "https://shader01.hkz404.com/lessons/value-noise-camo/",
+    "title": "动态迷彩",
+    "title_en": "Animated camouflage",
+    "keywords": [
+      "值噪声",
+      "噪声",
+      "空间插值",
+      "阈值分色",
+      "value noise",
+      "camo"
+    ]
+  },
+  {
+    "kind": "external",
+    "id": "shader01/wood-grain-warp",
+    "parent": "shader01",
+    "url": "https://shader01.hkz404.com/lessons/wood-grain-warp/",
+    "title": "噪声扭曲木纹",
+    "title_en": "Warped wood grain",
+    "keywords": [
+      "域扭曲",
+      "坐标偏移",
+      "正弦条纹",
+      "domain warping",
+      "value noise"
+    ]
+  },
+  {
+    "kind": "external",
+    "id": "shader01/cartoon-flame",
+    "parent": "shader01",
+    "url": "https://shader01.hkz404.com/lessons/cartoon-flame/",
+    "title": "卡通火焰",
+    "title_en": "Cartoon flame",
+    "keywords": [
+      "火苗",
+      "火焰遮罩",
+      "噪声流动",
+      "UV 扭曲",
+      "mask",
+      "UV distortion",
+      "fire"
+    ]
+  },
+  {
+    "kind": "external",
+    "id": "shader01/water-ripple",
+    "parent": "shader01",
+    "url": "https://shader01.hkz404.com/lessons/water-ripple/",
+    "title": "水波涟漪与画面扭曲",
+    "title_en": "Water ripple distortion",
+    "keywords": [
+      "水纹",
+      "波纹",
+      "水波纹",
+      "径向位移",
+      "UV 偏移",
+      "纹理采样",
+      "UV offset",
+      "texture sampling"
+    ]
+  },
+  {
+    "kind": "external",
+    "id": "shader01/burn-dissolve",
+    "parent": "shader01",
+    "url": "https://shader01.hkz404.com/lessons/burn-dissolve/",
+    "title": "叶片溶解与燃烧边缘",
+    "title_en": "Burning leaf dissolve",
+    "keywords": [
+      "消融",
+      "消散",
+      "燃烧溶解",
+      "阈值",
+      "边缘带",
+      "多层噪声",
+      "threshold",
+      "edge band",
+      "2D fBM"
+    ]
+  },
+  {
+    "kind": "external",
+    "id": "shader01/pool-caustics",
+    "parent": "shader01",
+    "url": "https://shader01.hkz404.com/lessons/pool-caustics/",
+    "title": "池底焦散",
+    "title_en": "Pool caustics",
+    "keywords": [
+      "水下光斑",
+      "水波光纹",
+      "沃罗诺伊",
+      "细胞噪声",
+      "九宫格",
+      "Voronoi",
+      "F1/F2",
+      "3×3 neighborhood"
+    ]
+  },
+  {
+    "kind": "external",
+    "id": "shader01/lightning-ribbon",
+    "parent": "shader01",
+    "url": "https://shader01.hkz404.com/lessons/lightning-ribbon/",
+    "title": "闪电分叉与余辉",
+    "title_en": "Branching lightning",
+    "keywords": [
+      "电弧",
+      "雷电",
+      "折线",
+      "线段投影",
+      "时序",
+      "距离场",
+      "2D SDF",
+      "segment projection",
+      "event timing",
+      "cascade"
+    ]
+  },
+  {
+    "kind": "external",
+    "id": "shader01/energy-vortex",
+    "parent": "shader01",
+    "url": "https://shader01.hkz404.com/lessons/energy-vortex/",
+    "title": "能量旋涡",
+    "title_en": "Energy vortex",
+    "keywords": [
+      "漩涡",
+      "极坐标",
+      "径向流动",
+      "对数扭转",
+      "polar coordinates",
+      "logarithmic twist"
+    ]
+  },
+  {
+    "kind": "external",
+    "id": "shader01/aurora-curtain",
+    "parent": "shader01",
+    "url": "https://shader01.hkz404.com/lessons/aurora-curtain/",
+    "title": "极光光幕",
+    "title_en": "Aurora curtain",
+    "keywords": [
+      "北极光",
+      "有符号噪声",
+      "定向累积",
+      "高度衰减",
+      "signed noise",
+      "directional accumulation"
+    ]
+  },
+  {
+    "kind": "external",
+    "id": "shader01/disney-principles",
+    "parent": "shader01",
+    "url": "https://shader01.hkz404.com/lessons/disney-principles/",
+    "title": "缓动与迪士尼动画法则",
+    "title_en": "Disney animation principles",
+    "keywords": [
+      "挤压拉伸",
+      "坐标形变",
+      "相位滞后",
+      "缓动曲线",
+      "easing",
+      "2D SDF deformation",
+      "squash and stretch"
+    ]
+  },
+  {
+    "kind": "external",
+    "id": "shader01/grok-bot",
+    "parent": "shader01",
+    "url": "https://shader01.hkz404.com/lessons/grok-bot/",
+    "title": "Grok Bot 表情变形",
+    "title_en": "Grok Bot expressions",
+    "keywords": [
+      "机器人",
+      "布尔运算",
+      "平滑融合",
+      "液态分裂",
+      "表情过渡",
+      "2D SDF",
+      "boolean",
+      "smooth blending"
+    ]
+  },
+  {
+    "kind": "external",
+    "id": "shader01/crt-glitch",
+    "parent": "shader01",
+    "url": "https://shader01.hkz404.com/lessons/crt-glitch/",
+    "title": "CRT 显像管与赛博故障",
+    "title_en": "CRT glitch",
+    "keywords": [
+      "老电视",
+      "复古",
+      "扫描线",
+      "色差",
+      "通道错位",
+      "后处理",
+      "UV 扭曲",
+      "UV distortion",
+      "RGB shift",
+      "post processing"
+    ]
+  },
+  {
+    "kind": "external",
+    "id": "shader01/synthwave-road",
+    "parent": "shader01",
+    "url": "https://shader01.hkz404.com/lessons/synthwave-road/",
+    "title": "蒸汽波落日公路",
+    "title_en": "Synthwave sunset road",
+    "keywords": [
+      "透视网格",
+      "抗锯齿",
+      "解析滤波",
+      "摩尔纹",
+      "像素足迹",
+      "dFdx",
+      "dFdy",
+      "analytic filtering",
+      "anti aliasing"
+    ]
+  },
+  {
+    "kind": "external",
+    "id": "shader01/hyperspace-wormhole",
+    "parent": "shader01",
+    "url": "https://shader01.hkz404.com/lessons/hyperspace-wormhole/",
+    "title": "光速虫洞",
+    "title_en": "Hyperspace wormhole",
+    "keywords": [
+      "极坐标",
+      "无限隧道",
+      "无缝导数",
+      "爱因斯坦环",
+      "星流",
+      "polar depth mapping",
+      "seamless derivatives",
+      "fwidth"
+    ]
+  },
+  {
+    "kind": "external",
+    "id": "shader01/stealth-soft-shadows",
+    "parent": "shader01",
+    "url": "https://shader01.hkz404.com/lessons/stealth-soft-shadows/",
+    "title": "潜行手电与二维软阴影",
+    "title_en": "Stealth flashlight shadows",
+    "keywords": [
+      "光线步进",
+      "距离场",
+      "俯视视野",
+      "安全圆",
+      "2D SDF",
+      "ray marching",
+      "soft shadows"
+    ]
+  },
+  {
+    "kind": "external",
+    "id": "shader01/neon-gi",
+    "parent": "shader01",
+    "url": "https://shader01.hkz404.com/lessons/neon-gi/",
+    "title": "霓虹灯二维全局光照",
+    "title_en": "Neon 2D global illumination",
+    "keywords": [
+      "多光源",
+      "彩色软影",
+      "软阴影",
+      "多射线采样",
+      "交错梯度抖动",
+      "GI",
+      "ray marching",
+      "interleaved gradient noise"
+    ]
+  }
+]

@@ -4,6 +4,18 @@
     "description": "Core real-time combat and cinematic VFX building blocks: hardware-depth soft particles with overdraw fill-rate heatmaps, stepped and motion-interpolated explosion flipbooks, noise dissolve with charred ash and HDR burn rims, screen-space heat haze and chromatic shockwave refraction with foreground depth guards, back-face depth-reconstructed projected decals with angle-stretch fading, and a compute-driven million-particle GPU simulation reference for Unity VFX Graph and UE5 Niagara."
   },
   "techniques": {
+    "vfx-decals/fluid-fire": {
+      "summary": "Swing the torch or drag a metal ring through a burning barrel. A camera-facing sheet transports heat and smoke around the moving cross-section of the ring.",
+      "mobileTier": "Start with a 128² grid and four pressure iterations for one close-up fire. Use flipbooks for distant crowds of flames.",
+      "tbdrNotes": "Each pressure pass samples the previous target. Reduce the iteration count and grid size before tuning transparent coverage.",
+      "textureTaps": "11 for advection, 4 for divergence and curl, 5 per pressure iteration, 6 for projection. The composite samples the field once and the glow 12 times.",
+      "memoryNotes": "About 0.85 MiB at 192² with half-float targets. Ten offscreen draws per medium step plus a glow downsample on updated frames.",
+      "gains": "Retains a rolling wake as the burner or the obstacle moves.",
+      "sacrifices": "Only the ring cross-section participates in the flow. The sheet lacks volumetric parallax.",
+      "bestFor": "Interactive torches, braziers and magical fire.",
+      "avoidWhen": "Stereo views, flying through the fire or many independent emitters.",
+      "externalRepos": []
+    },
     "vfx-decals/soft-particles": {
       "summary": "Samples the opaque scene's hardware depth buffer to smoothly fade particle alpha near floors, stairs, and stone pillars — comparing a 0-RT hard-clip baseline, linear fade, and NVIDIA GPU Gems 3 S-Curve fade alongside a live transparent overdraw heatmap.",
       "mobileTier": "Standard VFX baseline for mid- and high-end mobile: if the pipeline already builds a DepthTexture for water, shadows, or SSAO, soft particles add near-zero RT overhead; the real mobile killer is huge overlapping translucent smoke quads causing fill-rate overdraw, so shrink particle radii, cap layer count, or trim empty alpha corners with cutout meshes on low tiers.",

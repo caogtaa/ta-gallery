@@ -19,6 +19,9 @@ comparison_axes:
     description: 片元 discard 触发 Late-ZS 隔离策略、Multi-GrabPass 爆炸合并、Reversed-Z 深度差反转与 GPU Compute 粒子 Additive 免排序取舍
 
 decision_guide:
+  - scenario: 挥动火把产生拖尾，移动金属环让火焰分流
+    recommended_id: vfx-decals/fluid-fire
+    reason: 用二维网格保留速度、热量和烟气，火源和环壁都能扰动流场。
   - scenario: 贴地烟雾 / 爆炸尘浪 / 魔法雾气穿插地表与石柱硬切穿帮
     recommended_id: vfx-decals/soft-particles
     reason: 复用现有硬件 DepthTexture 与 NVIDIA S-Curve 平滑淡出即可彻底消除几何硬切线，同时需严控叠层 Overdraw

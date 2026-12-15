@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-13T14:41:53.049Z",
+  "generated_at": "2026-12-15T05:00:41.071Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -412,6 +412,11 @@
       "title": "实时特效与屏幕交互",
       "title_en": "VFX, Particles & Decals",
       "decision_guide": [
+        {
+          "scenario": "挥动火把产生拖尾，移动金属环让火焰分流",
+          "recommended_id": "vfx-decals/fluid-fire",
+          "reason": "用二维网格保留速度、热量和烟气，火源和环壁都能扰动流场。"
+        },
         {
           "scenario": "贴地烟雾 / 爆炸尘浪 / 魔法雾气穿插地表与石柱硬切穿帮",
           "recommended_id": "vfx-decals/soft-particles",
@@ -4522,6 +4527,59 @@
         "spec": "categories/vfx-decals/gpu-compute-particles/spec.md",
         "core_files": [
           "categories/vfx-decals/gpu-compute-particles/core/gpu-particle-sim.compute.hlsl.txt"
+        ]
+      }
+    },
+    {
+      "id": "vfx-decals/fluid-fire",
+      "title": "2D 流体火焰与交互火把",
+      "title_en": "2D Fluid Fire & Interactive Torch",
+      "category": "vfx-decals",
+      "tags": [
+        "vfx",
+        "fluid",
+        "fire",
+        "torch",
+        "advection",
+        "vorticity",
+        "billboard",
+        "ping-pong",
+        "sdf",
+        "webgl2"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "render_to_texture",
+        "bilinear_filter",
+        "texture_lod"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 11,
+      "texture_taps": "单步平流 11、散度与旋度 4、每轮压力 5、投影 6。最终火焰合成读取 1 次状态和 12 次辉光。",
+      "alu_level": "high",
+      "bandwidth_level": "high",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "单平面保留火源移动和环体扰动的历史，支持连续绕看与实时调风。",
+      "sacrifices": "环体只在模拟平面的截面内参与求解，缺少三维流体的纵深和多视角一致性。",
+      "fallback_to": "vfx-decals/flipbook",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "double_gamma_encoding_in_urp"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/vfx-decals/fluid-fire/meta.yaml",
+        "spec": "categories/vfx-decals/fluid-fire/spec.md",
+        "core_files": [
+          "categories/vfx-decals/fluid-fire/core/fire.frag.glsl",
+          "categories/vfx-decals/fluid-fire/core/simulation.frag.glsl"
         ]
       }
     },

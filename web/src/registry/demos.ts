@@ -292,6 +292,10 @@ const DEMO_LOADERS: Record<string, () => Promise<TechniqueFactory>> = {
   },
 
   // VFX, Particles & Decals
+  'vfx-decals/fluid-fire': async () => {
+    const mod = await import('@categories/vfx-decals/fluid-fire/demo');
+    return mod.createFluidFireRuntime;
+  },
   'vfx-decals/soft-particles': async () => {
     const mod = await import('@categories/vfx-decals/soft-particles/demo');
     return mod.createSoftParticlesRuntime;

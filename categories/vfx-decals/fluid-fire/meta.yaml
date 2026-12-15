@@ -1,0 +1,43 @@
+id: vfx-decals/fluid-fire
+title: 2D 流体火焰与交互火把
+title_en: 2D Fluid Fire & Interactive Torch
+category: vfx-decals
+order: 8
+tags: [vfx, fluid, fire, torch, advection, vorticity, billboard, ping-pong, sdf, webgl2]
+summary: 拖动火把甩出卷曲的焰尾，或将金属环横穿火桶上方。朝向相机的二维网格保存速度、热量和烟气，环体截面推动气流，火光照亮周围物体。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: [render_to_texture, bilinear_filter, texture_lod]
+  precision:
+    simulation: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 单个近景火源优先尝试 128² 网格与 4 轮压力迭代。远景密集火源可换用序列帧。
+  tbdr_notes: 每次压力迭代都要读取上轮结果。先减少迭代次数和网格面积，再缩减透明平面的屏幕覆盖率。
+  early_z_impact: none
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 11
+  render_targets:
+    - { name: state_pair, scale: "2 × 192²", format: RGBA16F, bytes_per_pixel: 8 }
+    - { name: divergence_curl, scale: "192²", format: RG16F, bytes_per_pixel: 4 }
+    - { name: pressure_pair, scale: "2 × 192²", format: R16F, bytes_per_pixel: 2 }
+    - { name: emission, scale: "48² + mip", format: R8, bytes_per_pixel: 1 }
+  texture_taps_per_pixel: "单步平流 11、散度与旋度 4、每轮压力 5、投影 6。最终火焰合成读取 1 次状态和 12 次辉光。"
+  alu_level: high
+  bandwidth_level: high
+  memory_notes: 中档半浮点网格和辉光约 0.85 MiB。每个模拟步 10 次离屏绘制，发生更新的帧另做一次辉光降采样。
+tradeoffs:
+  gains: 单平面保留火源移动和环体扰动的历史，支持连续绕看与实时调风。
+  sacrifices: 环体只在模拟平面的截面内参与求解，缺少三维流体的纵深和多视角一致性。
+  best_for: 可交互火把、近景火盆、魔法火焰
+  avoid_when: 双目立体、体积穿行、同屏大量独立火源
+  fallback_to: vfx-decals/flipbook
+  upgrade_to: null
+porting_hazards: [double_gamma_encoding_in_urp]
+demo:
+  mode: webgl2
+  scene: vfx-arena
+  entry: ./demo.ts
+  external_repos: []
