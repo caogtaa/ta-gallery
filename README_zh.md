@@ -2,7 +2,7 @@
 
 # TA Gallery
 
-**同一个测试场，同一束光，同一台相机 — 91 项实时渲染技巧，并排对比。**
+**同一个测试场，同一束光，同一台相机 — 98 项实时渲染技巧，并排对比。**
 
 <p align="center">
   <a href="./README.md">English</a> | <b>简体中文</b>
@@ -14,9 +14,9 @@
   <a href="https://caogtaa.github.io/ta-gallery/?lang=en">English view</a>
 </p>
 
-![techniques](https://img.shields.io/badge/techniques-91-B4462F?style=flat-square)
+![techniques](https://img.shields.io/badge/techniques-98-B4462F?style=flat-square)
 ![fields](https://img.shields.io/badge/fields-12-1C1814?style=flat-square)
-![live demos](https://img.shields.io/badge/live%20demos-80-5B6B4A?style=flat-square)
+![live demos](https://img.shields.io/badge/live%20demos-87-5B6B4A?style=flat-square)
 ![three.js](https://img.shields.io/badge/three.js-r176-1C1814?style=flat-square)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square)
 [![License: MIT](https://img.shields.io/badge/License-MIT-5B6B4A?style=flat-square)](./LICENSE)
@@ -52,18 +52,20 @@
 | 技术面 | 数量 | 对比内容 |
 | :--- | :--: | :--- |
 | 阴影渲染 | 5 | Blob → 平面投影 → PCF → PCSS → Virtual Shadow Maps |
-| 反射与全局光照 | 6 | 盒投影 Cubemap → SSR → SSGI → 球谐 GI → Split-sum IBL |
+| 反射与全局光照 | 8 | 盒投影 Cubemap → SSR → SSGI → 球谐 GI → Split-sum IBL、双 Lightmap 过渡、固定布局 SH 昼夜插值 |
 | 雾与大气散射 | 6 | 解析高度雾 → 指数雾 → Froxel / 光线步进体积雾 |
 | 天空、大气与体积云 | 6 | 渐变天空 → Rayleigh–Mie → Hillaire LUT → 光线步进云 |
 | 植被与草地 | 13 | Alpha 卡片 vs. 实例化草叶、风场与踩踏、t3ssel8r 实时 3D 像素草与旋转防抖 / [6.3 Astra Remake](categories/foliage/pixel-art-grass-astra/spec.md)、LOD Impostor |
 | 水体与流体模拟 | 11 | 移动端 Fresnel / Tiled Directional Flow → 风之杖卡通水体 → 深度折射焦散 → Gerstner → 投影网格 & Bruneton 抗闪烁 BRDF & 干仓裁剪 → 水上/水下弯月面与斯涅尔之窗 → 浅水波 PDE → [浅水方程交互礁滩](categories/water/tidal-shallows/spec.md) → Navier-Stokes → 级联 FFT / SPH |
 | 地形与景观 LOD | 6 | Splatmap、高度混合、三平面悬崖、防平铺、Clipmap / CDLOD |
-| 非真实感渲染（NPR） | 11 | [水墨山水](categories/npr/ink-wash/spec.md)、色阶 Ramp、反向外扩 vs. 屏幕空间描边、排线、表面稳定分形抖动、Kuwahara、MatCap |
+| 非真实感渲染（NPR） | 13 | [水墨山水](categories/npr/ink-wash/spec.md)、色阶 Ramp、反向外扩 vs. 屏幕空间描边、排线、表面稳定分形抖动、Kuwahara、MatCap、Toon SSS、尼龙织物 |
 | 后处理与 HDR 管线 | 10 | Tonemap / LUT / 色彩调节、双重 Kawase 辉光、SSAO / GTAO、10 种图像模糊与景深、故障艺术、像素化、边缘检测、暗角、FXAA / SMAA、TAA 与超分 |
 | 寻路与集群避障 | 6 | Grid A\* + JPS → NavMesh Funnel → 流场 → ORCA / RVO2 → 上下文转向 |
-| 实时特效与屏幕交互 | 8 | 硬件深度软粒子与 Overdraw → 纯 Flipbook 序列帧 → 运动向量插帧 → Triplanar/Voronoi 溶解与燃烧边 → 热浪折射与冲击波色散 → 深度反推屏幕空间延迟贴花 → GPU Compute 百万粒子 |
-| 下雨效果 | 3 | [GPU 实例化 · 世界空间雨丝与落地飞溅](categories/rain/streak-splash/spec.md)、[法线扰动与平面反射 · 湿石板与积水涟漪](categories/rain/wet-pavement/spec.md)、[屏幕空间后处理 · 像素风雨幕与地面溅点](categories/rain/pixel-rain/spec.md) |
-| **合计** | **91** | **80 项可在浏览器实时运行，11 项为 `external-only` 引擎特性** |
+| 实时特效与屏幕交互 | 10 | 硬件深度软粒子与 Overdraw → 纯 Flipbook 序列帧 → 运动向量插帧 → Triplanar/Voronoi 溶解与燃烧边 → 热浪折射与冲击波色散 → 深度反推屏幕空间延迟贴花 → GPU Compute 百万粒子、双场景切换、Compute 方块 |
+| 下雨效果 | 4 | [GPU 实例化 · 世界空间雨丝与落地飞溅](categories/rain/streak-splash/spec.md)、[法线扰动与平面反射 · 湿石板与积水涟漪](categories/rain/wet-pavement/spec.md)、[屏幕空间后处理 · 像素风雨幕与地面溅点](categories/rain/pixel-rain/spec.md)、[角色水珠时间贴图](categories/rain/character-rain/spec.md) |
+| **合计** | **98** | **87 项可在浏览器实时运行，11 项为 `external-only` 引擎特性** |
+
+在实验室展开「绘制事件」可以查看采样帧的 WebGL 绘制提交，冻结列表后切换参数比较变化，也可以导出 CSV。纹理容量按当帧采样的纹理对象去重，估算包含 mip，不含未采样附件、驱动对齐、CPU 副本和存储缓冲。报告中的 MiB/f 表示每帧 RT 流量估算。参考 Sumzap 的 [帧事件分析](https://tech.sumzap.co.jp/entry/frame-debugger-all-events-to-csv) 和 [纹理内存计算](https://tech.sumzap.co.jp/entry/texture-memory-analyzation)。
 
 <p align="center">
   <img src="web/public/shots/tech/water-underwater-transition-800.jpg" width="32%" alt="水上水下弯月面过渡" />
@@ -139,13 +141,13 @@ agent/                  SKILL.md 协议 + 自动生成的 index.json 路由索�
 content/i18n/en/        站点英文文案源，按技术面拆分
 porting-guides/         跨引擎底层约定与 Unity URP 移植手册
 shared/                 程序化测试场、Scissor 对比引擎与资产
-categories/             91 项技巧：meta.yaml / spec.md / core/ / demo.ts
+categories/             98 项技巧：meta.yaml / spec.md / core/ / demo.ts
 web/                    Vite + React + Tailwind 交互画廊（三种视图）
 ```
 
 ## 内容语言
 
-站点已完整双语化：英文覆盖全部 UI、12 个技术面说明，以及每项技巧的摘要、取舍、移动端 / TBDR 说明、纹理与内存成本，并包含对比表与实验室标签。91 篇 `spec.md`、`agent/SKILL.md` 和 `porting-guides/` 保持中文唯一来源；英文实验室会在规格面板标注“原文为中文”。首次访问跟随浏览器语言，选择会记录在 `localStorage` 中。
+站点已完整双语化：英文覆盖全部 UI、12 个技术面说明，以及每项技巧的摘要、取舍、移动端 / TBDR 说明、纹理与内存成本，并包含对比表与实验室标签。98 篇 `spec.md`、`agent/SKILL.md` 和 `porting-guides/` 保持中文唯一来源；英文实验室会在规格面板标注“原文为中文”。首次访问跟随浏览器语言，选择会记录在 `localStorage` 中。
 
 ---
 

@@ -1,3 +1,4 @@
+import { DrawEvents } from './DrawEvents';
 import type { CoverageLayer, CoverageMode } from '@shared/harness/overdraw';
 import type { CatalogTechnique, RuntimeStats } from '@shared/types/technique';
 import { useI18n } from '../i18n';
@@ -89,6 +90,11 @@ function Readout({ side, label, layer }: { side: Side; label: string; layer?: Co
             }
           >
             {en ? 'Textures' : '纹理'} <b>{p.textures}</b> ({p.sampledTargets} RT)
+            {p.textureBytes !== undefined && (
+              <span className="ml-2">
+                ≈ {(p.textureBytes / 1048576).toFixed(2)} MiB{p.unknownTextures ? ' + ?' : ''}
+              </span>
+            )}
           </span>
           <span title={en ? 'Render targets read or written this frame' : '本帧读写的独立目标'}>
             RT <b>{stats.activeRtCount}</b>
@@ -208,6 +214,11 @@ export function ProfileBar({ sides, core, mode, layer, onCore, onMode, onLayer }
                 ? 'WebGL Pass counts Three render submissions. Textures include sampled RT attachments. RT counts distinct read/write targets. Bandwidth is the demo estimate.'
                 : 'WebGL 的 Pass 统计 Three 渲染提交。纹理按采样对象去重，含括号中的 RT 附件。RT 按本帧读写的离屏目标去重。带宽沿用案例公式估算。'}
             </p>
+            <p>
+              {en
+                ? 'WebGL event rows are sampled Three submissions. Storage counts unique sampled textures including mip levels. Unknown sizes show + ?. Driver overhead, CPU copies and unsampled attachments are excluded.'
+                : '绘制事件按采样帧记录 Three 提交。容量按本帧采样纹理去重并累计 mip，未知项显示 + ?。不含驱动开销、CPU 副本和未采样附件。'}
+            </p>
             {sides.some((s) => s.stats?.profile?.native) && (
               <p>
                 {en
@@ -238,6 +249,12 @@ export function ProfileBar({ sides, core, mode, layer, onCore, onMode, onLayer }
           </div>
         </details>
       </div>
+      {sides.map(
+        (side, i) =>
+          side.stats?.profile?.events && (
+            <DrawEvents key={side.tech.id + i} id={side.tech.id} en={en} profile={side.stats.profile} />
+          ),
+      )}
       {sides.map((side, i) => (
         <Readout
           key={i}

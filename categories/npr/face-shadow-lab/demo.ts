@@ -68,8 +68,28 @@ function target() {
   t.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
   return t;
 }
-export function createFaceShadowRuntime(): TechniqueRuntime {
+interface Extension {
+  id: string;
+  code: string;
+  kind: 'RAIN_SKIN' | 'SKIN_BANDS';
+  textures: Record<string, THREE.Texture>;
+  controls: TechniqueControlDef[];
+  backdrop?: (light: THREE.Vector3) => { group: THREE.Group; height: THREE.IUniform; dispose(): void };
+  drops?: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.RawShaderMaterial>;
+}
+export function createFaceShadowRuntime(ext?: Extension): TechniqueRuntime {
+  const custom: Record<string, THREE.IUniform> = {};
+  for (const [name, value] of Object.entries(ext?.textures ?? {})) custom[name] = { value };
+  const extra = ext?.controls.filter((c) => !['sdf', 'density', 'freezeDrops'].includes(c.key)) ?? [];
+  for (const c of extra) custom[c.key] = { value: c.defaultValue };
+  const clock = { value: 0 };
+  let prev: number | undefined;
+  const panel = ext
+    ? [...ext.controls, ...controls.filter((c) => ['yaw', 'motion', 'rim'].includes(c.key))]
+    : controls;
   const params = Object.fromEntries(controls.map((c) => [c.key, c.defaultValue]));
+  for (const c of ext?.controls ?? []) params[c.key] = c.defaultValue;
+  if (ext) params.sss = false;
   let current: Portrait | undefined,
     disposed = false,
     generation = 0;
@@ -104,6 +124,7 @@ export function createFaceShadowRuntime(): TechniqueRuntime {
   subject.position.set(0, 1.45, 0.65);
   subject.scale.setScalar(0.01);
   scene.add(subject);
+  if (ext?.drops) scene.add(ext.drops);
   const sunCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.05, 6);
   const bar = new THREE.Mesh(new THREE.BoxGeometry(0.052, 1.4, 0.016), new THREE.MeshBasicMaterial());
   bar.visible = false;
@@ -160,15 +181,18 @@ export function createFaceShadowRuntime(): TechniqueRuntime {
       localBounds.union(geometry.boundingBox!);
       const uniforms = {
         ...common,
+        ...custom,
+        rainClock: clock,
         part: { value: id },
         albedo: { value: map },
       };
       const make = (aux: boolean) =>
         new THREE.ShaderMaterial({
           vertexShader,
-          fragmentShader,
+          fragmentShader:
+            !aux && ext ? fragmentShader.replace('// MATERIAL_EXTENSION', ext.code) : fragmentShader,
           uniforms,
-          defines: aux ? { AUXILIARY: 1 } : {},
+          defines: aux ? { AUXILIARY: 1 } : ext ? { [ext.kind]: 1 } : {},
           side: THREE.DoubleSide,
           toneMapped: false,
         });
@@ -178,12 +202,20 @@ export function createFaceShadowRuntime(): TechniqueRuntime {
       mesh.bindMode = THREE.DetachedBindMode;
       mesh.bind(portrait.rig.skeleton, new THREE.Matrix4().makeTranslation(0, 145, 4));
       mesh.frustumCulled = false;
+      mesh.name = 'Aoi · ' + (['', 'Face', 'Hair', 'Eye', 'Iris', 'Skin', 'Cloth'][id] ?? id);
+      aux.name = 'Shadow / Material ID';
+      final.name = ext?.kind ?? 'Portrait';
       subject.add(mesh);
       pairs.push({ mesh, aux, final });
     }
   }
   const environment = createNprEnvironment({ createMaterial: createCelMaterialFactory(light) });
   const environmentTris = countGeometryTriangles(environment.scene);
+  const backdrop = ext?.backdrop?.(light);
+  if (backdrop) {
+    environment.scene.clear();
+    environment.scene.add(backdrop.group, environment.contactDisc);
+  }
   scene.add(environment.scene);
   const sunTarget = new THREE.Vector3(0, 0.85, subject.position.z);
   const offsets = { body: new THREE.Vector3(), face: new THREE.Vector3() };
@@ -200,13 +232,13 @@ export function createFaceShadowRuntime(): TechniqueRuntime {
   };
   const initialLoad = load();
   return {
-    id: 'npr/face-shadow-lab',
-    auxiliary: [environment.scene],
+    id: ext?.id ?? 'npr/face-shadow-lab',
+    auxiliary: ext?.drops ? [environment.scene, ext.drops] : [environment.scene],
     readyForCapture: initialLoad.then(() => !!current),
     get portraitOffsets() {
       return current ? offsets : undefined;
     },
-    getControls: () => controls,
+    getControls: () => panel,
     getParams: () => ({ ...params }),
     setParam(k, v) {
       params[k] = v;
@@ -215,6 +247,14 @@ export function createFaceShadowRuntime(): TechniqueRuntime {
       void load(files);
     },
     update(t, c) {
+      if (!params.freezeDrops) clock.value += Math.max(0, t - (prev ?? 0)) * 0.49;
+      prev = t;
+      for (const def of extra)
+        custom[def.key].value = def.type === 'boolean' ? params[def.key] : +params[def.key];
+      if (ext?.drops) {
+        ext.drops.geometry.instanceCount = 4 * Math.round(+params.density * 7200);
+        ext.drops.material.uniforms.uTime.value = t;
+      }
       if (c.animate) time = t;
       computeLightDirection(c.lightAzimuthDeg, c.lightElevationDeg, light);
       environment.contactDisc.visible = !!current;
@@ -267,6 +307,7 @@ export function createFaceShadowRuntime(): TechniqueRuntime {
       const ratio = renderer.getPixelRatio(),
         w = Math.max(1, Math.round(r.width * ratio)),
         h = Math.max(1, Math.round(r.height * ratio));
+      if (ext?.drops) ext.drops.visible = false;
       if (current) {
         common.origin.value.set(Math.round(r.x * ratio), Math.round(r.y * ratio));
         common.viewport.value.set(w, h);
@@ -298,6 +339,8 @@ export function createFaceShadowRuntime(): TechniqueRuntime {
         for (const p of pairs) p.mesh.material = p.final;
         environment.scene.visible = true;
       }
+      if (ext?.drops) ext.drops.visible = +params.density > 0 && +params.rainDebug === 0;
+      if (backdrop) backdrop.height.value = h;
       environment.updateSky(camera, light);
       for (const { mesh } of environment.courtyard.props) {
         const material = mesh.material as THREE.RawShaderMaterial;
@@ -339,6 +382,10 @@ export function createFaceShadowRuntime(): TechniqueRuntime {
       disposed = true;
       clear();
       if (current) release(current);
+      for (const map of Object.values(ext?.textures ?? {})) map.dispose();
+      ext?.drops?.geometry.dispose();
+      ext?.drops?.material.dispose();
+      backdrop?.dispose();
       environment.dispose();
       bar.geometry.dispose();
       bar.material.dispose();

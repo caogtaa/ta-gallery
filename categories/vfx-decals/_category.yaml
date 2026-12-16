@@ -43,3 +43,9 @@ decision_guide:
   - scenario: 十万至百万级火星弹跳 / 暴风雪 / 电影级 Curl Noise 能量漩涡
     recommended_id: vfx-decals/gpu-compute-particles
     reason: Compute Shader 原子自由链表 + DrawProceduralIndirect 彻底解放 CPU，屏幕深度碰撞实现万级火星真实弹跳（面向 VFX Graph / Niagara）
+  - scenario: 局部换景与空间过渡
+    recommended_id: vfx-decals/domain-blend
+    reason: 以同一座石庭的晴天和雨夜为背景，移动球心或扩大半径。暂停后转动镜头，检查边界落点。
+  - scenario: 大量同形网格的有状态动画
+    recommended_id: vfx-decals/compute-blocks
+    reason: 从波浪切到排斥、拆分或重力，比较 GPU 保留速度与 WebGL2 解析动画的区别。

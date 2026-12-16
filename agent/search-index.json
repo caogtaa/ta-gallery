@@ -613,6 +613,43 @@
   },
   {
     "kind": "technique",
+    "id": "gi-reflections/lightmap-cycle",
+    "parent": "gi-reflections",
+    "title": "双 Lightmap 线性混合 · 地面昼夜过渡",
+    "title_en": "Dual Lightmap Blend · Day and Night",
+    "keywords": [
+      "昼夜",
+      "光照贴图",
+      "天气变化",
+      "双 Lightmap 线性混合",
+      "地面昼夜过渡",
+      "Sumzap",
+      "sumzap",
+      "lightmap",
+      "GI"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "gi-reflections/probe-cycle",
+    "parent": "gi-reflections",
+    "title": "固定布局 SH 探针插值 · 多时段间接光",
+    "title_en": "Fixed SH Probe Blending · Six Lighting Scenarios",
+    "keywords": [
+      "探针",
+      "昼夜",
+      "多时段",
+      "固定布局 SH 探针插值",
+      "多时段间接光",
+      "Sumzap",
+      "sumzap",
+      "SH9",
+      "APV",
+      "GI"
+    ]
+  },
+  {
+    "kind": "technique",
     "id": "navigation/grid-astar-jps",
     "parent": "navigation",
     "title": "网格 A* 与 JPS 跳点寻路 (Grid A* & JPS)",
@@ -917,6 +954,45 @@
   },
   {
     "kind": "technique",
+    "id": "npr/toon-sss",
+    "parent": "npr",
+    "title": "双层散射带与透光遮罩 · Toon 皮肤 SSS",
+    "title_en": "Dual-Band Scattering & Transmission · Toon Skin",
+    "keywords": [
+      "subsurface scattering",
+      "次表面散射",
+      "皮肤",
+      "早川葵",
+      "双层散射带与透光遮罩",
+      "Toon 皮肤 SSS",
+      "Sumzap",
+      "sumzap",
+      "skin",
+      "SSS"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "npr/nylon-weave",
+    "parent": "npr",
+    "title": "各向异性高光与导数过滤 · 尼龙织物",
+    "title_en": "Anisotropic Highlights & Derivative Filtering · Nylon",
+    "keywords": [
+      "摩尔纹",
+      "尼龙",
+      "织物",
+      "丝绸",
+      "各向异性高光与导数过滤",
+      "尼龙织物",
+      "Sumzap",
+      "sumzap",
+      "anisotropy",
+      "nylon",
+      "fwidth"
+    ]
+  },
+  {
+    "kind": "technique",
     "id": "post-processing/tonemapping-lut",
     "parent": "post-processing",
     "title": "色彩调整与色调映射 (Color Adjustment, Tonemapping & LUT)",
@@ -1164,6 +1240,25 @@
       "rain",
       "mist",
       "post-processing"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "rain/character-rain",
+    "parent": "rain",
+    "title": "静止姿态双平面投影与时间贴图 · 角色淋雨",
+    "title_en": "Rest-Pose Biplanar Mapping & Timed Raindrops",
+    "keywords": [
+      "时间贴图",
+      "角色淋雨",
+      "早川葵",
+      "静止姿态双平面投影与时间贴图",
+      "Sumzap",
+      "sumzap",
+      "wetness",
+      "biplanar",
+      "skinning",
+      "rain"
     ]
   },
   {
@@ -1587,6 +1682,44 @@
       "ping-pong",
       "sdf",
       "webgl2"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "vfx-decals/domain-blend",
+    "parent": "vfx-decals",
+    "title": "世界空间球形遮罩与双场景合成 · 领域展开",
+    "title_en": "World-Space Sphere Mask · Dual-Scene Transition",
+    "keywords": [
+      "空间切换",
+      "领域展开",
+      "转场",
+      "世界空间球形遮罩与双场景合成",
+      "Sumzap",
+      "sumzap",
+      "world-space",
+      "sphere",
+      "domain"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "vfx-decals/compute-blocks",
+    "parent": "vfx-decals",
+    "title": "GPU 实例化与 Compute · 方块重组和崩落",
+    "title_en": "GPU Instancing & Compute · Block Dynamics",
+    "keywords": [
+      "方块",
+      "重组",
+      "崩塌",
+      "排斥",
+      "GPU 实例化与 Compute",
+      "方块重组和崩落",
+      "Sumzap",
+      "sumzap",
+      "instancing",
+      "compute",
+      "WebGPU"
     ]
   },
   {

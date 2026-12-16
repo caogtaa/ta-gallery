@@ -1,9 +1,34 @@
 {
   "category": {
     "title": "Rain Effects",
-    "description": "Orbit the same lantern-lit courtyard to compare world-space drops, ripples on wet stone and a layered pixel art rain pass."
+    "description": "Orbit the same lantern-lit courtyard to compare world-space drops, ripples on wet stone and a layered pixel art rain pass. Freeze droplets on a walking character to inspect rest-pose projection."
   },
   "techniques": {
+    "rain/character-rain": {
+      "summary": "Freeze the rain clock as Aoi walks. Switch projection space to see whether water clings to the moving fabric.",
+      "mobileTier": "Reduce shadow resolution before checking close-ups.",
+      "tbdrNotes": "Measure the bandwidth of intermediate targets.",
+      "textureTaps": "Two projections plus local albedo refraction",
+      "memoryNotes": "Nominal dimensions exclude alignment and caching.",
+      "gains": "Freeze the rain clock as Aoi walks. Switch projection space to see whether water clings to the moving fabric.",
+      "sacrifices": "Rest-space streaks do not track gravity on raised arms.",
+      "bestFor": "Animated costumes in rain",
+      "avoidWhen": "Gravity-driven runoff across joints",
+      "externalRepos": [
+        {
+          "title": "Sumzap · Rest-Pose Biplanar Mapping & Timed Raindrops",
+          "engine": "Unity",
+          "url": "https://tech.sumzap.co.jp/entry/toon-character-rainy-look",
+          "notes": "Source technique and production context."
+        },
+        {
+          "engine": "FBX",
+          "title": "Hayakawa Aoi · free on BOOTH",
+          "url": "https://booth.pm/en/items/5405703",
+          "notes": "© 2024 WARPSTORE. Import your own unpacked files locally."
+        }
+      ]
+    },
     "rain/streak-splash": {
       "summary": "Wind bends each streak toward its landing point. Three beads spring from that point on contact. Toggle the two phases independently.",
       "mobileTier": "Low caps the population at 2,400 candidate sites. Reduce density and trail length first.",

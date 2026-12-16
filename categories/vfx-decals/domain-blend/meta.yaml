@@ -1,0 +1,86 @@
+id: vfx-decals/domain-blend
+title: 世界空间球形遮罩与双场景合成 · 领域展开
+title_en: World-Space Sphere Mask · Dual-Scene Transition
+category: vfx-decals
+order: 9
+tags:
+  - sumzap
+  - world-space
+  - sphere
+  - domain
+summary: 以同一座石庭的晴天和雨夜为背景，移动球心或扩大半径。暂停后转动镜头，检查边界落点。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - render_to_texture
+  precision:
+    position: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 低档优先缩小离屏缓冲。
+  tbdr_notes: 离屏颜色需在后续阶段读取，先测降采样收益。
+  early_z_impact: none
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 2
+  render_targets:
+    - name: Day
+      scale: "0.83"
+      format: RGBA8
+      bytes_per_pixel: 4
+    - name: Day depth
+      scale: "0.83"
+      format: D24
+      bytes_per_pixel: 4
+    - name: Rain
+      scale: "0.83"
+      format: RGBA8
+      bytes_per_pixel: 4
+    - name: Rain depth
+      scale: "0.83"
+      format: D24
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: 两次场景颜色与一次深度
+  alu_level: medium
+  bandwidth_level: high
+  memory_notes: 估算按标称尺寸计算，忽略驱动对齐和缓存。
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/domain.frag.glsl
+    work_registers: 32
+    uniform_registers: 46
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 1.03
+      load_store: 0
+      texture: 0.75
+      varying: 0.25
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 1.03
+      load_store: 0
+      texture: 0.75
+      varying: 0.25
+      bound: arith_fma
+tradeoffs:
+  gains: 以同一座石庭的晴天和雨夜为背景，移动球心或扩大半径。暂停后转动镜头，检查边界落点。
+  sacrifices: 依次查看两个输入、球形遮罩与边界。仅核心会冻结双场景以及捕获时的矩阵，只测合成。低中高档按宽高的 50%、83%、100% 捕获。两个世界共用晴天深度，若几何不同需单独处理遮挡。
+  best_for: 局部换景与空间过渡
+  avoid_when: 两侧几何完全不同或显存紧张
+  fallback_to: null
+  upgrade_to: null
+porting_hazards:
+  - reversed_z_depth_linearization
+demo:
+  mode: webgl2
+  scene: vfx-arena
+  entry: ./demo.ts
+  external_repos:
+    - title: Sumzap · 世界空间球形遮罩与双场景合成 · 领域展开
+      engine: Unity
+      url: https://tech.sumzap.co.jp/entry/domain-expansion-in-jujutsuphanpara
+      notes: 实现思路与原文对照见 Spec。

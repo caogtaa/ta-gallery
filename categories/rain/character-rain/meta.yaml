@@ -1,0 +1,90 @@
+id: rain/character-rain
+title: 静止姿态双平面投影与时间贴图 · 角色淋雨
+title_en: Rest-Pose Biplanar Mapping & Timed Raindrops
+category: rain
+order: 4
+tags:
+  - sumzap
+  - wetness
+  - biplanar
+  - skinning
+  - rain
+summary: 让早川葵走动，冻结水滴并切换投影时机，观察水珠、流痕和水膜能否贴住衣料。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - render_to_texture
+  precision:
+    position: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 先降低角色投影分辨率，再检查皮肤近景。
+  tbdr_notes: 离屏颜色需在后续阶段读取，先测降采样收益。
+  early_z_impact: alpha_test_break
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 2
+  render_targets:
+    - name: ID
+      scale: "1.0"
+      format: RGBA8
+      bytes_per_pixel: 4
+    - name: ID depth
+      scale: "1.0"
+      format: D24
+      bytes_per_pixel: 4
+    - name: Shadow color
+      scale: shadowMapSize
+      format: RGBA8
+      bytes_per_pixel: 4
+    - name: Shadow depth
+      scale: shadowMapSize
+      format: D24
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: 双投影各一次，折射增加底色读取
+  alu_level: medium
+  bandwidth_level: high
+  memory_notes: 估算按标称尺寸计算，忽略驱动对齐和缓存。
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/wet.glsl
+    work_registers: 64
+    uniform_registers: 128
+    stack_spilling: false
+    has_late_zs_update: true
+    shortest_path_cycles:
+      arithmetic: 0.02
+      load_store: 0
+      texture: 0.25
+      varying: 0.25
+      bound: varying/texture
+    longest_path_cycles:
+      arithmetic: 7.19
+      load_store: 1
+      texture: 3.5
+      varying: 2.63
+      bound: arith_fma (dynamic-loop/iter)
+tradeoffs:
+  gains: 让早川葵走动，冻结水滴并切换投影时机，观察水珠、流痕和水膜能否贴住衣料。
+  sacrifices: 角色着色器直接读取蒙皮前 position 和 normal，相当于保留原始位置和法线。正面和侧面使用相同的纵轴，用静止法线混合两次投影，反射则用变形后的法线。面部只显示水珠。水膜使用方向渐变模拟天光，折射只偏移局部底色。空中雨和水珠没有逐滴对应关系，抬臂时流痕方向也会随参考姿态。
+  best_for: 走动角色的近景雨水
+  avoid_when: 水流沿重力穿过关节
+  fallback_to: null
+  upgrade_to: null
+porting_hazards: []
+demo:
+  mode: webgl2
+  scene: rain-court
+  entry: ./demo.ts
+  external_repos:
+    - title: Sumzap · 静止姿态双平面投影与时间贴图 · 角色淋雨
+      engine: Unity
+      url: https://tech.sumzap.co.jp/entry/toon-character-rainy-look
+      notes: 实现思路与原文对照见 Spec。
+    - engine: FBX
+      title: 早川葵 · BOOTH 免费下载
+      url: https://booth.pm/en/items/5405703
+      notes: © 2024 WARPSTORE。下载并解包后从实验室导入模型文件夹，发布包不包含原始模型或贴图。

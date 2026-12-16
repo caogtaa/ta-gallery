@@ -1,0 +1,68 @@
+id: npr/nylon-weave
+title: 各向异性高光与导数过滤 · 尼龙织物
+title_en: Anisotropic Highlights & Derivative Filtering · Nylon
+category: npr
+order: 13
+tags:
+  - sumzap
+  - anisotropy
+  - nylon
+  - fwidth
+summary: 旋转纤维方向，在褶皱布样上对比定向高光、透色与远处织纹的摩尔纹。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: []
+  precision:
+    position: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 先观察远景和高像素密度下的填充。
+  tbdr_notes: 注意同一像素的重复绘制与混合。
+  early_z_impact: none
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: 程序化织纹，无纹理读取
+  alu_level: medium
+  bandwidth_level: low
+  memory_notes: 不增加离屏目标。
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/nylon.frag.glsl
+    work_registers: 32
+    uniform_registers: 48
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 2.05
+      load_store: 0
+      texture: 0
+      varying: 1
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 2.39
+      load_store: 0
+      texture: 0
+      varying: 1
+      bound: arith_fma
+tradeoffs:
+  gains: 旋转纤维方向，在褶皱布样上对比定向高光、透色与远处织纹的摩尔纹。
+  sacrifices: 提高织纹频率，拉远镜头，开关导数过滤。两组线各自用 fwidth 估计每像素覆盖的周期，超过分辨能力时衰减。只过滤网纹，轮廓与高光保持清晰。顶点的竖直参考轴只适合这块直立布样。
+  best_for: 服装面料与丝带
+  avoid_when: 自由方向的复杂裁片
+  fallback_to: null
+  upgrade_to: null
+porting_hazards: []
+demo:
+  mode: webgl2
+  scene: npr-stage
+  entry: ./demo.ts
+  external_repos:
+    - title: Sumzap · 各向异性高光与导数过滤 · 尼龙织物
+      engine: Unity
+      url: https://tech.sumzap.co.jp/entry/toon-character-tights-wet-expression
+      notes: 实现思路与原文对照见 Spec。

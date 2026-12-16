@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-16T04:24:45.276Z",
+  "generated_at": "2026-12-16T06:57:42.893Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -152,6 +152,16 @@
           "scenario": "次世代 PC/主机与旗舰移动光追无盲区动态 GI",
           "recommended_id": "gi-reflections/lumen-ddgi-rtgi",
           "reason": "NVIDIA DDGI（八面体探针 + Chebyshev 方差防漏光）与 UE5 Lumen 彻底摆脱屏幕空间视野盲区限制"
+        },
+        {
+          "scenario": "固定场景的天气过渡",
+          "recommended_id": "gi-reflections/lightmap-cycle",
+          "reason": "在同一间展厅混合日照和月光地面贴图，对比动态物体与地面的受光差异。"
+        },
+        {
+          "scenario": "接收间接光的运动物体",
+          "recommended_id": "gi-reflections/probe-cycle",
+          "reason": "在六个时段间插值两处 L2 球谐探针，查看同一组移动物体如何接收左右墙面的色溢。"
         }
       ]
     },
@@ -251,6 +261,16 @@
           "scenario": "次世代 3A 定制风格化管线（消除油画闪烁与逐物体 Material ID 差异化处理）",
           "recommended_id": "npr/stylized-multibuffer-pipeline",
           "reason": "需多 G-Buffer 与光流重投影笔触管线，属于重管线引擎级方案"
+        },
+        {
+          "scenario": "保留硬分色的动漫皮肤",
+          "recommended_id": "npr/toon-sss",
+          "reason": "在同一张脸上对比关闭散射、窄带、宽带与逆光透射。调节明暗阈值观察红润区域是否跟随。"
+        },
+        {
+          "scenario": "服装面料与丝带",
+          "recommended_id": "npr/nylon-weave",
+          "reason": "旋转纤维方向，在褶皱布样上对比定向高光、透色与远处织纹的摩尔纹。"
         }
       ]
     },
@@ -330,6 +350,11 @@
           "scenario": "固定视角或缓慢平移的像素风场景",
           "recommended_id": "rain/pixel-rain",
           "reason": "在像素网格中分层合成雨丝、飞溅与雾，不需要维护逐滴状态。"
+        },
+        {
+          "scenario": "走动角色的近景雨水",
+          "recommended_id": "rain/character-rain",
+          "reason": "让早川葵走动，冻结水滴并切换投影时机，观察水珠、流痕和水膜能否贴住衣料。"
         }
       ]
     },
@@ -483,6 +508,16 @@
           "scenario": "十万至百万级火星弹跳 / 暴风雪 / 电影级 Curl Noise 能量漩涡",
           "recommended_id": "vfx-decals/gpu-compute-particles",
           "reason": "Compute Shader 原子自由链表 + DrawProceduralIndirect 彻底解放 CPU，屏幕深度碰撞实现万级火星真实弹跳（面向 VFX Graph / Niagara）"
+        },
+        {
+          "scenario": "局部换景与空间过渡",
+          "recommended_id": "vfx-decals/domain-blend",
+          "reason": "以同一座石庭的晴天和雨夜为背景，移动球心或扩大半径。暂停后转动镜头，检查边界落点。"
+        },
+        {
+          "scenario": "大量同形网格的有状态动画",
+          "recommended_id": "vfx-decals/compute-blocks",
+          "reason": "从波浪切到排斥、拆分或重力，比较 GPU 保留速度与 WebGL2 解析动画的区别。"
         }
       ]
     },
@@ -1942,6 +1977,87 @@
       }
     },
     {
+      "id": "gi-reflections/lightmap-cycle",
+      "title": "双 Lightmap 线性混合 · 地面昼夜过渡",
+      "title_en": "Dual Lightmap Blend · Day and Night",
+      "category": "gi-reflections",
+      "tags": [
+        "sumzap",
+        "lightmap",
+        "GI"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [],
+      "mobile_suitability": "conditional",
+      "extra_passes": 0,
+      "texture_taps": "地面两次照度读取",
+      "alu_level": "medium",
+      "bandwidth_level": "low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "在同一间展厅混合日照和月光地面贴图，对比动态物体与地面的受光差异。",
+      "sacrifices": "把时钟调至日出或黄昏，查看仅间接光和 UV 分区。先插值照度，再乘材质底色，最后做显示映射。仅核心隐藏运动雕塑和光球，保留承载贴图的表面。离开静态 UV 的物体不会继承贴图细节。",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/gi-reflections/lightmap-cycle/meta.yaml",
+        "spec": "categories/gi-reflections/lightmap-cycle/spec.md",
+        "core_files": [
+          "categories/gi-reflections/lightmap-cycle/core/lightmap.frag.glsl",
+          "categories/gi-reflections/lightmap-cycle/core/lightmap.ts"
+        ]
+      }
+    },
+    {
+      "id": "gi-reflections/probe-cycle",
+      "title": "固定布局 SH 探针插值 · 多时段间接光",
+      "title_en": "Fixed SH Probe Blending · Six Lighting Scenarios",
+      "category": "gi-reflections",
+      "tags": [
+        "sumzap",
+        "SH9",
+        "APV",
+        "GI"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [],
+      "mobile_suitability": "conditional",
+      "extra_passes": 0,
+      "texture_taps": "两组 SH 求值，无 GI 纹理",
+      "alu_level": "medium",
+      "bandwidth_level": "low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "在六个时段间插值两处 L2 球谐探针，查看同一组移动物体如何接收左右墙面的色溢。",
+      "sacrifices": "片元按法线重建左右两组间接光，再根据世界 X 坐标平滑混合。分区视图展示权重，和双贴图版可同步时钟。仅模拟固定探针混合，不含 Unity APV 自适应砖块、流送、遮挡修复和反射探针系统。",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/gi-reflections/probe-cycle/meta.yaml",
+        "spec": "categories/gi-reflections/probe-cycle/spec.md",
+        "core_files": [
+          "categories/gi-reflections/probe-cycle/core/interval.ts",
+          "categories/gi-reflections/probe-cycle/core/probes.frag.glsl"
+        ]
+      }
+    },
+    {
       "id": "navigation/grid-astar-jps",
       "title": "网格 A* 与 JPS 跳点寻路 (Grid A* & JPS)",
       "title_en": "Zero-GC Flat Grid A*, Jump Point Search & LOS Smoothing",
@@ -2852,6 +2968,89 @@
       }
     },
     {
+      "id": "npr/toon-sss",
+      "title": "双层散射带与透光遮罩 · Toon 皮肤 SSS",
+      "title_en": "Dual-Band Scattering & Transmission · Toon Skin",
+      "category": "npr",
+      "tags": [
+        "sumzap",
+        "skin",
+        "subsurface scattering",
+        "SSS"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "render_to_texture"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 2,
+      "texture_taps": "散射额外读取一次 Ramp",
+      "alu_level": "medium",
+      "bandwidth_level": "high",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_cvt (dynamic-loop/iter)",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "在同一张脸上对比关闭散射、窄带、宽带与逆光透射。调节明暗阈值观察红润区域是否跟随。",
+      "sacrifices": "把光源转到身后，调高透射。用光线与视线的对向程度、掠射角和透光权重限制强度。使用材质 ID 和静止位置近似透光权重，未导入专门的厚度贴图。散射在主材质里完成，沿用基础控影的深度和 ID 预绘，不进行跨像素扩散。",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/npr/toon-sss/meta.yaml",
+        "spec": "categories/npr/toon-sss/spec.md",
+        "core_files": [
+          "categories/npr/toon-sss/core/bands.glsl"
+        ]
+      }
+    },
+    {
+      "id": "npr/nylon-weave",
+      "title": "各向异性高光与导数过滤 · 尼龙织物",
+      "title_en": "Anisotropic Highlights & Derivative Filtering · Nylon",
+      "category": "npr",
+      "tags": [
+        "sumzap",
+        "anisotropy",
+        "nylon",
+        "fwidth"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [],
+      "mobile_suitability": "conditional",
+      "extra_passes": 0,
+      "texture_taps": "程序化织纹，无纹理读取",
+      "alu_level": "medium",
+      "bandwidth_level": "low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "旋转纤维方向，在褶皱布样上对比定向高光、透色与远处织纹的摩尔纹。",
+      "sacrifices": "提高织纹频率，拉远镜头，开关导数过滤。两组线各自用 fwidth 估计每像素覆盖的周期，超过分辨能力时衰减。只过滤网纹，轮廓与高光保持清晰。顶点的竖直参考轴只适合这块直立布样。",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/npr/nylon-weave/meta.yaml",
+        "spec": "categories/npr/nylon-weave/spec.md",
+        "core_files": [
+          "categories/npr/nylon-weave/core/nylon.frag.glsl",
+          "categories/npr/nylon-weave/core/nylon.vert.glsl"
+        ]
+      }
+    },
+    {
       "id": "post-processing/tonemapping-lut",
       "title": "色彩调整与色调映射 (Color Adjustment, Tonemapping & LUT)",
       "title_en": "Color Adjustment (XPL), HDR Tonemapping (ACES / AgX) & 3D LUT",
@@ -3525,6 +3724,50 @@
         "core_files": [
           "categories/rain/pixel-rain/core/rain.frag.glsl",
           "categories/rain/pixel-rain/core/rain.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "rain/character-rain",
+      "title": "静止姿态双平面投影与时间贴图 · 角色淋雨",
+      "title_en": "Rest-Pose Biplanar Mapping & Timed Raindrops",
+      "category": "rain",
+      "tags": [
+        "sumzap",
+        "wetness",
+        "biplanar",
+        "skinning",
+        "rain"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "render_to_texture"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 2,
+      "texture_taps": "双投影各一次，折射增加底色读取",
+      "alu_level": "medium",
+      "bandwidth_level": "high",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma (dynamic-loop/iter)",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "让早川葵走动，冻结水滴并切换投影时机，观察水珠、流痕和水膜能否贴住衣料。",
+      "sacrifices": "角色着色器直接读取蒙皮前 position 和 normal，相当于保留原始位置和法线。正面和侧面使用相同的纵轴，用静止法线混合两次投影，反射则用变形后的法线。面部只显示水珠。水膜使用方向渐变模拟天光，折射只偏移局部底色。空中雨和水珠没有逐滴对应关系，抬臂时流痕方向也会随参考姿态。",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/rain/character-rain/meta.yaml",
+        "spec": "categories/rain/character-rain/spec.md",
+        "core_files": [
+          "categories/rain/character-rain/core/time-map.ts",
+          "categories/rain/character-rain/core/wet.glsl"
         ]
       }
     },
@@ -4869,6 +5112,96 @@
         "core_files": [
           "categories/vfx-decals/fluid-fire/core/fire.frag.glsl",
           "categories/vfx-decals/fluid-fire/core/simulation.frag.glsl"
+        ]
+      }
+    },
+    {
+      "id": "vfx-decals/domain-blend",
+      "title": "世界空间球形遮罩与双场景合成 · 领域展开",
+      "title_en": "World-Space Sphere Mask · Dual-Scene Transition",
+      "category": "vfx-decals",
+      "tags": [
+        "sumzap",
+        "world-space",
+        "sphere",
+        "domain"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "render_to_texture"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 2,
+      "texture_taps": "两次场景颜色与一次深度",
+      "alu_level": "medium",
+      "bandwidth_level": "high",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "以同一座石庭的晴天和雨夜为背景，移动球心或扩大半径。暂停后转动镜头，检查边界落点。",
+      "sacrifices": "依次查看两个输入、球形遮罩与边界。仅核心会冻结双场景以及捕获时的矩阵，只测合成。低中高档按宽高的 50%、83%、100% 捕获。两个世界共用晴天深度，若几何不同需单独处理遮挡。",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [
+        "reversed_z_depth_linearization"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/vfx-decals/domain-blend/meta.yaml",
+        "spec": "categories/vfx-decals/domain-blend/spec.md",
+        "core_files": [
+          "categories/vfx-decals/domain-blend/core/domain.frag.glsl",
+          "categories/vfx-decals/domain-blend/core/domain.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "vfx-decals/compute-blocks",
+      "title": "GPU 实例化与 Compute · 方块重组和崩落",
+      "title_en": "GPU Instancing & Compute · Block Dynamics",
+      "category": "vfx-decals",
+      "tags": [
+        "sumzap",
+        "instancing",
+        "compute",
+        "WebGPU"
+      ],
+      "min_api": "WebGPU_Vulkan_Metal",
+      "webgl_support": "webgpu",
+      "required_features": [
+        "compute_shader",
+        "instancing"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 1,
+      "texture_taps": "状态来自存储缓冲，无材质纹理",
+      "alu_level": "medium",
+      "bandwidth_level": "low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "varying",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "从波浪切到排斥、拆分或重力，比较 GPU 保留速度与 WebGL2 解析动画的区别。",
+      "sacrifices": "质量档依次为 4096、16384、65536 个方块。移动中心后停止扫动看回弹，再从重组切至重力。时间步上限 50 ms，卡顿时会慢放。WebGL2 回退只求解析位置，重力落下无反弹。离线 GLSL 报告仅适用于回退。原生计时排除最终 WebGL 展示拷贝。",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [],
+      "demo_mode": "webgpu",
+      "paths": {
+        "meta": "categories/vfx-decals/compute-blocks/meta.yaml",
+        "spec": "categories/vfx-decals/compute-blocks/spec.md",
+        "core_files": [
+          "categories/vfx-decals/compute-blocks/core/blocks.wgsl",
+          "categories/vfx-decals/compute-blocks/core/fallback.frag.glsl",
+          "categories/vfx-decals/compute-blocks/core/fallback.vert.glsl"
         ]
       }
     },

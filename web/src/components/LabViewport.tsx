@@ -21,7 +21,7 @@ import type {
 } from '@shared/types/technique';
 import { loadTechniqueFactory } from '../registry/demos';
 import { useI18n } from '../i18n';
-import { scenePresetFor } from '../utils/scene';
+import { scenePresetFor, usesAoi } from '../utils/scene';
 import { getApiBadgeClass, getMobileBadgeMeta } from '../utils/badges';
 import { ConstraintPanel } from './ConstraintPanel';
 import { SpecInspector } from './SpecInspector';
@@ -518,7 +518,7 @@ export const LabViewport: React.FC<LabViewportProps> = ({
 
         {/* Right: Hardware Constraints & Technique Params */}
         <ConstraintPanel
-          onLoadPortrait={leftId === 'npr/face-shadow-lab' || (isComparing && rightId === 'npr/face-shadow-lab') ? files => {
+          onLoadPortrait={usesAoi(leftId) || (isComparing && usesAoi(rightId)) ? files => {
             leftRuntimeRef.current?.loadLocalFiles?.(files);
             rightRuntimeRef.current?.loadLocalFiles?.(files);
           } : undefined}

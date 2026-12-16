@@ -4,6 +4,50 @@
     "description": "The full practical NPR stack: GLES 2.0 MatCap and cel ramps, inverted-hull outlines with smooth normals, hand-drawn hatching and halftone dots, depth-offset anime rim light, screen-space crease outlines, surface-stable 3D fractal dithering (Obra Dinn-style 1-bit and CMYK print), ink wash landscapes, high-cost anisotropic Kuwahara painterly strokes, and a next-gen optical-flow stylization pipeline."
   },
   "techniques": {
+    "npr/toon-sss": {
+      "summary": "Move the toon threshold to compare narrow and broad scattering bands, transmission and unmodified skin.",
+      "mobileTier": "Reduce shadow resolution before checking close-ups.",
+      "tbdrNotes": "Measure the bandwidth of intermediate targets.",
+      "textureTaps": "One additional ramp read on skin",
+      "memoryNotes": "Nominal dimensions exclude alignment and caching.",
+      "gains": "Move the toon threshold to compare narrow and broad scattering bands, transmission and unmodified skin.",
+      "sacrifices": "Local approximation without cross-pixel diffusion.",
+      "bestFor": "Cel-shaded characters",
+      "avoidWhen": "Spatial diffusion on realistic skin",
+      "externalRepos": [
+        {
+          "title": "Sumzap · Dual-Band Scattering & Transmission · Toon Skin",
+          "engine": "Unity",
+          "url": "https://tech.sumzap.co.jp/entry/toon-shader-subsurface-scattering",
+          "notes": "Source technique and production context."
+        },
+        {
+          "engine": "FBX",
+          "title": "Hayakawa Aoi · free on BOOTH",
+          "url": "https://booth.pm/en/items/5405703",
+          "notes": "© 2024 WARPSTORE. Import your own unpacked files locally."
+        }
+      ]
+    },
+    "npr/nylon-weave": {
+      "summary": "Rotate the fiber direction on a draped textile. Inspect sheen, transmission and distant weave aliasing.",
+      "mobileTier": "Check distant detail and high-DPI fill.",
+      "tbdrNotes": "Check repeated shading and blending.",
+      "textureTaps": "Analytic weave with no texture taps",
+      "memoryNotes": "No offscreen targets added.",
+      "gains": "Rotate the fiber direction on a draped textile. Inspect sheen, transmission and distant weave aliasing.",
+      "sacrifices": "The fiber basis assumes an upright fabric sample.",
+      "bestFor": "Draped garment samples",
+      "avoidWhen": "Arbitrarily oriented UV islands",
+      "externalRepos": [
+        {
+          "title": "Sumzap · Anisotropic Highlights & Derivative Filtering · Nylon",
+          "engine": "Unity",
+          "url": "https://tech.sumzap.co.jp/entry/toon-character-tights-wet-expression",
+          "notes": "Source technique and production context."
+        }
+      ]
+    },
     "npr/ink-wash": {
       "summary": "Explore brush outlines, broken dry edges and layered tones on a 3D mountain landscape. A moving lake reflects the ridges under a flowing inscription.",
       "mobileTier": "Reduce reflection dimensions to one quarter or disable the lake and the second outline.",

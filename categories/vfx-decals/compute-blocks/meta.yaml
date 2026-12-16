@@ -1,0 +1,72 @@
+id: vfx-decals/compute-blocks
+title: GPU 实例化与 Compute · 方块重组和崩落
+title_en: GPU Instancing & Compute · Block Dynamics
+category: vfx-decals
+order: 10
+tags:
+  - sumzap
+  - instancing
+  - compute
+  - WebGPU
+summary: 从波浪切到排斥、拆分或重力，比较 GPU 保留速度与 WebGL2 解析动画的区别。
+backend:
+  min_api: WebGPU_Vulkan_Metal
+  webgl_support: webgpu
+  required_features:
+    - compute_shader
+    - instancing
+  precision:
+    position: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 低档从 4096 块开始。
+  tbdr_notes: 注意同一像素的重复绘制与混合。
+  early_z_impact: none
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 1
+  render_targets:
+    - { name: canvas, scale: "1", format: BGRA8, bytes_per_pixel: 4 }
+    - { name: depth, scale: "1", format: Depth24Plus, bytes_per_pixel: 4 }
+  texture_taps_per_pixel: 状态来自存储缓冲，无材质纹理
+  alu_level: medium
+  bandwidth_level: low
+  memory_notes: 状态缓冲最大 2 MiB，另有原生颜色与深度目标。
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/fallback.frag.glsl
+    work_registers: 19
+    uniform_registers: 0
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.02
+      load_store: 0
+      texture: 0
+      varying: 0.38
+      bound: varying
+    longest_path_cycles:
+      arithmetic: 0.05
+      load_store: 0
+      texture: 0
+      varying: 0.38
+      bound: varying
+tradeoffs:
+  gains: 从波浪切到排斥、拆分或重力，比较 GPU 保留速度与 WebGL2 解析动画的区别。
+  sacrifices: 质量档依次为 4096、16384、65536 个方块。移动中心后停止扫动看回弹，再从重组切至重力。时间步上限 50 ms，卡顿时会慢放。WebGL2 回退只求解析位置，重力落下无反弹。离线 GLSL 报告仅适用于回退。原生计时排除最终 WebGL 展示拷贝。
+  best_for: 大量同形网格的有状态动画
+  avoid_when: 需要块间刚体碰撞
+  fallback_to: null
+  upgrade_to: null
+porting_hazards: []
+demo:
+  mode: webgpu
+  scene: vfx-arena
+  entry: ./demo.ts
+  external_repos:
+    - title: Sumzap · GPU 实例化与 Compute · 方块重组和崩落
+      engine: Unity
+      url: https://tech.sumzap.co.jp/entry/graphic-api-mass-mesh-rendering
+      notes: 实现思路与原文对照见 Spec。

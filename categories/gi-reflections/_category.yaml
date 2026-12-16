@@ -37,3 +37,9 @@ decision_guide:
   - scenario: 次世代 PC/主机与旗舰移动光追无盲区动态 GI
     recommended_id: gi-reflections/lumen-ddgi-rtgi
     reason: NVIDIA DDGI（八面体探针 + Chebyshev 方差防漏光）与 UE5 Lumen 彻底摆脱屏幕空间视野盲区限制
+  - scenario: 固定场景的天气过渡
+    recommended_id: gi-reflections/lightmap-cycle
+    reason: 在同一间展厅混合日照和月光地面贴图，对比动态物体与地面的受光差异。
+  - scenario: 接收间接光的运动物体
+    recommended_id: gi-reflections/probe-cycle
+    reason: 在六个时段间插值两处 L2 球谐探针，查看同一组移动物体如何接收左右墙面的色溢。

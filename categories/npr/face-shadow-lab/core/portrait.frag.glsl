@@ -12,6 +12,7 @@ uniform float part, offsetPx, softness, exposure, turnBias, texel, pixelRatio;
 uniform bool useSDF, useProxy, useLocal, useRim, useSSS;
 uniform int mode, filterSize;
 
+// MATERIAL_EXTENSION
 // Signed distances were quantized with a range of one face radius.
 // Clamp the half-texel boundary of each of the seven atlas cells.
 float sdfSample(vec2 uv, float frame) {
@@ -84,6 +85,10 @@ void main(){
   float faceLit=smoothstep(-w,w,field);
   float lit=smoothstep(.09,.17,nl);
   if(face&&useSDF)lit=faceLit;
+#ifdef SKIN_BANDS
+  float dist=(face&&useSDF)?field-(boundary-.13):nl-boundary;
+  if(skin)lit=smoothstep(-w,w,dist);
+#endif
   if(eye)lit=1.;
   float shade=lit*env*(useLocal?1.-contact:1.);
   vec3 base=c.rgb;
@@ -108,6 +113,13 @@ void main(){
     float rim=smoothstep(.58,.88,1.-nv)*max(.15,nl);
     color+=vec3(1.,.79,.51)*rim*.51;
   }
+#ifdef RAIN_SKIN
+  if(!eye)color=applyWet(color,N,V,face);
+#endif
+#ifdef SKIN_BANDS
+  if(skin)color=skinBands(color,dist,N,V,L);
+  else if(skinView>=2)color*=.12;
+#endif
   color*=exposure;
   vec3 neutral=vec3(.12,.15,.22)*(.7+.3*nv);
   if(mode==1)color=face?vec3(.5+.5*field):neutral;

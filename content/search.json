@@ -1,5 +1,12 @@
 {
   "aliases": {
+    "rain/character-rain": ["时间贴图","角色淋雨","早川葵","静止姿态双平面投影与时间贴图","Sumzap"],
+    "npr/toon-sss": ["subsurface scattering","次表面散射","皮肤","早川葵","双层散射带与透光遮罩","Toon 皮肤 SSS","Sumzap"],
+    "npr/nylon-weave": ["摩尔纹","尼龙","织物","丝绸","各向异性高光与导数过滤","尼龙织物","Sumzap"],
+    "vfx-decals/domain-blend": ["空间切换","领域展开","转场","世界空间球形遮罩与双场景合成","Sumzap"],
+    "vfx-decals/compute-blocks": ["方块","重组","崩塌","排斥","GPU 实例化与 Compute","方块重组和崩落","Sumzap"],
+    "gi-reflections/lightmap-cycle": ["昼夜","光照贴图","天气变化","双 Lightmap 线性混合","地面昼夜过渡","Sumzap"],
+    "gi-reflections/probe-cycle": ["探针","昼夜","多时段","固定布局 SH 探针插值","多时段间接光","Sumzap"],
     "fog": ["雾","雾气","大气雾","迷雾","fog"],
     "foliage": ["植被","植物","vegetation"],
     "gi-reflections": ["反射","全局光照","间接光照","GI"],

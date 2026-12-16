@@ -1,7 +1,7 @@
 id: rain
 title: 下雨效果
 title_en: Rain Effects
-description: 在同一座雨夜石庭，分别观察雨丝怎样触地、积水怎样打碎灯影、像素雨怎样用一层后处理表现远近。拖动镜头或暂停动画，检查落点与地面的关系。
+description: 在同一座雨夜石庭，分别观察雨丝怎样触地、积水怎样打碎灯影、像素雨怎样用一层后处理表现远近。还可以冻结早川葵身上的水珠，观察静止姿态投影如何随行走动画变形。
 default_scene: rain-court
 comparison_axes:
   - key: space
@@ -23,3 +23,6 @@ decision_guide:
   - scenario: 固定视角或缓慢平移的像素风场景
     recommended_id: rain/pixel-rain
     reason: 在像素网格中分层合成雨丝、飞溅与雾，不需要维护逐滴状态。
+  - scenario: 走动角色的近景雨水
+    recommended_id: rain/character-rain
+    reason: 让早川葵走动，冻结水滴并切换投影时机，观察水珠、流痕和水膜能否贴住衣料。

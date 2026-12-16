@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { createHash } from 'node:crypto';
+import { shaderHash } from './shader-source.ts';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
@@ -158,7 +158,7 @@ function main() {
         shaderReports: coreFiles.flatMap(file => {
           const row = reports[meta.id + '/' + file.filename];
           if (!row) return [];
-          const hash = createHash('sha256').update(file.content.replace(/\r\n/g,'\n')).digest('hex');
+          const hash = shaderHash(CATEGORIES_DIR, meta.id + '/' + file.filename, file.content);
           return row.hash === hash ? row.reports : [];
         }),
         spec_markdown: specMarkdown,

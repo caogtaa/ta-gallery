@@ -220,7 +220,23 @@ export interface FillSample {
   saturated: boolean;
 }
 
+export interface DrawEvent {
+  pass:number;
+  target:string;
+  size:string;
+  object:string;
+  shader:string;
+  instances:number;
+  triangles:number;
+  test:string;
+  write:number;
+  blend:string;
+  textures:string;
+}
 export interface FrameProfile {
+  events?: DrawEvent[];
+  textureBytes?: number;
+  unknownTextures?: number;
   native?: boolean;
   gpuMs: number | null;
   timerSupported: boolean;

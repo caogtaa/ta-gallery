@@ -146,6 +146,7 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
     { label: '光线步进 vs Froxel 体积雾', label_en: 'Raymarch vs froxel volumetrics', leftId: 'fog/raymarched-volumetric-fog', rightId: 'fog/froxel-volumetric-fog' },
   ],
   npr: [
+    { label: '双层散射 vs 原始控影', label_en: 'Dual-band scattering vs face shadows', leftId: 'npr/toon-sss', rightId: 'npr/face-shadow-lab' },
     { label: '面部投影 vs 深度边缘光', label_en: 'Face shadows vs depth rim', leftId: 'npr/face-shadow-lab', rightId: 'npr/anime-character-npr' },
     { label: '法线外扩 vs 屏幕空间描边', label_en: 'Inverted hull vs screen-space outline', leftId: 'npr/inverted-hull-outline', rightId: 'npr/screen-space-outline' },
     { label: '赛璐璐角色 vs 油画滤镜', label_en: 'Cel character vs painterly filter', leftId: 'npr/anime-character-npr', rightId: 'npr/kuwahara-painterly' },
@@ -184,6 +185,7 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
     { label: '无限投影海面 vs 水下过渡', label_en: 'Projected ocean vs underwater split', leftId: 'water/projected-grid-ocean', rightId: 'water/underwater-transition' },
   ],
   'gi-reflections': [
+    { label: '双光照贴图 vs 多时段 SH', label_en: 'Dual lightmaps vs SH cycle', leftId: 'gi-reflections/lightmap-cycle', rightId: 'gi-reflections/probe-cycle' },
     { label: '盒投影 CubeMap vs SSR', label_en: 'Box-projected cubemap vs SSR', leftId: 'gi-reflections/box-projected-cubemap', rightId: 'gi-reflections/screen-space-reflections' },
     { label: '球谐探针 vs 半分辨率 SSGI', label_en: 'SH probes vs half-res SSGI', leftId: 'gi-reflections/spherical-harmonics-gi', rightId: 'gi-reflections/screen-space-gi' },
   ],
@@ -192,6 +194,7 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
     { label: '单散射 vs Hillaire 2020 LUT', label_en: 'Single scattering vs Hillaire 2020 LUT', leftId: 'sky-clouds/rayleigh-mie-sky', rightId: 'sky-clouds/hillaire-atmosphere-lut' },
   ],
   rain: [
+    { label: '角色水膜 vs 空中雨丝', label_en: 'Wet character vs streaks', leftId: 'rain/character-rain', rightId: 'rain/streak-splash' },
     { label: 'GPU 实例化雨丝 vs 屏幕空间像素雨', label_en: 'GPU instancing vs screen-space rain', leftId: 'rain/streak-splash', rightId: 'rain/pixel-rain' },
     { label: 'GPU 实例化飞溅 vs 法线扰动涟漪', label_en: 'Instanced splashes vs ripple normals', leftId: 'rain/streak-splash', rightId: 'rain/wet-pavement' },
   ],

@@ -1,6 +1,17 @@
 import type { TechniqueFactory } from '@shared/types/technique';
 
 const DEMO_LOADERS: Record<string, () => Promise<TechniqueFactory>> = {
+  'rain/character-rain': async () => (await import('@categories/rain/character-rain/demo')).createRuntime,
+  'npr/toon-sss': async () => (await import('@categories/npr/toon-sss/demo')).createRuntime,
+  'npr/nylon-weave': async () => (await import('@categories/npr/nylon-weave/demo')).createRuntime,
+  'vfx-decals/domain-blend': async () => (await import('@categories/vfx-decals/domain-blend/demo')).createRuntime,
+  'vfx-decals/compute-blocks': async () => {
+    const mod=await import('@categories/vfx-decals/compute-blocks/demo');
+    const adapter=await navigator.gpu?.requestAdapter().catch(()=>null);
+    return ()=>mod.createRuntime(adapter);
+  },
+  'gi-reflections/lightmap-cycle': async () => (await import('@categories/gi-reflections/lightmap-cycle/demo')).createRuntime,
+  'gi-reflections/probe-cycle': async () => (await import('@categories/gi-reflections/probe-cycle/demo')).createRuntime,
   // Shadows
   'shadows/blob-shadow': async () => {
     const mod = await import('@categories/shadows/blob-shadow/demo');

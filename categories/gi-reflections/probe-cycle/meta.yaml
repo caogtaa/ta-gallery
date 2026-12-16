@@ -1,0 +1,68 @@
+id: gi-reflections/probe-cycle
+title: 固定布局 SH 探针插值 · 多时段间接光
+title_en: Fixed SH Probe Blending · Six Lighting Scenarios
+category: gi-reflections
+order: 8
+tags:
+  - sumzap
+  - SH9
+  - APV
+  - GI
+summary: 在六个时段间插值两处 L2 球谐探针，查看同一组移动物体如何接收左右墙面的色溢。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: []
+  precision:
+    position: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 先观察远景和高像素密度下的填充。
+  tbdr_notes: 注意同一像素的重复绘制与混合。
+  early_z_impact: none
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: 两组 SH 求值，无 GI 纹理
+  alu_level: medium
+  bandwidth_level: low
+  memory_notes: 不增加离屏目标。
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/probes.frag.glsl
+    work_registers: 32
+    uniform_registers: 108
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 2.59
+      load_store: 0
+      texture: 0
+      varying: 0.75
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 2.74
+      load_store: 0
+      texture: 0
+      varying: 0.75
+      bound: arith_fma
+tradeoffs:
+  gains: 在六个时段间插值两处 L2 球谐探针，查看同一组移动物体如何接收左右墙面的色溢。
+  sacrifices: 片元按法线重建左右两组间接光，再根据世界 X 坐标平滑混合。分区视图展示权重，和双贴图版可同步时钟。仅模拟固定探针混合，不含 Unity APV 自适应砖块、流送、遮挡修复和反射探针系统。
+  best_for: 接收间接光的运动物体
+  avoid_when: 细小接触阴影或隔墙漏光
+  fallback_to: null
+  upgrade_to: null
+porting_hazards: []
+demo:
+  mode: webgl2
+  scene: gi-gallery
+  entry: ./demo.ts
+  external_repos:
+    - title: Sumzap · 固定布局 SH 探针插值 · 多时段间接光
+      engine: Unity
+      url: https://tech.sumzap.co.jp/entry/unity6-apv-lighting-scenario-time-of-day
+      notes: 实现思路与原文对照见 Spec。

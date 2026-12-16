@@ -51,3 +51,10 @@ test('preserves separate destinations for a shared effect and the external direc
   assert.ok(radar?.kind === 'external');
   assert.equal(radar.url, 'https://shader01.hkz404.com/lessons/radar-scan/');
 });
+
+test('Sumzap techniques resolve by method and effect',()=>{
+  assert.equal(ids('sumzap').length,7);
+  for(const [term,id] of [['角色淋雨','rain/character-rain'],['尼龙','npr/nylon-weave'],['领域展开','vfx-decals/domain-blend'],['SH 探针 昼夜','gi-reflections/probe-cycle']]){
+    assert.equal(ids(term)[0],id);
+  }
+});

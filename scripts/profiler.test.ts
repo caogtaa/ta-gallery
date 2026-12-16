@@ -279,6 +279,10 @@ test('core view captures inputs once, restores visibility and counts only active
   assert.equal(result.activeRtCount, 1);
   assert.equal(result.profile?.textures, 1);
   assert.equal(result.profile?.sampledTargets, 1);
+  assert.equal(result.profile?.textureBytes,256);
+  assert.equal(result.profile?.events?.length,1);
+  assert.equal(result.profile?.events?.[0].triangles,2);
+  assert.equal(result.profile?.events?.[0].target,'Screen');
   assert.ok(result.profile?.frozenInputs);
   profiler.reset();
   frame();

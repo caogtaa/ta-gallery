@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import type { FrameProfile, RuntimeStats, TechniqueRuntime, ViewportRect } from '../types/technique';
+import { textureSize } from './texture-size';
+import type { DrawEvent, FrameProfile, RuntimeStats, TechniqueRuntime, ViewportRect } from '../types/technique';
 import { GpuTimer } from './gpu-timer';
 import { Overdraw, type CoverageLayer, type CoverageMode, type ScreenDraw } from './overdraw';
 
@@ -21,6 +22,7 @@ function recordMaterial(
   material: THREE.Material,
   object: THREE.Object3D,
 ) {
+  const textures = new Set<string>();
   const props = renderer.properties.get(material) as {
     uniformsList?: Uniform[];
     uniforms?: Record<string, THREE.IUniform>;
@@ -28,6 +30,7 @@ function recordMaterial(
   function add(value: unknown, uniform?: Uniform) {
     if (value instanceof THREE.Texture) {
       sample.textures.add(value);
+      textures.add(value.name || 'T' + value.id);
       const target = (value as THREE.Texture & { renderTarget?: THREE.RenderTarget }).renderTarget;
       if (target) {
         sample.sampled.add(value);
@@ -44,6 +47,7 @@ function recordMaterial(
   }
   if (object instanceof THREE.SkinnedMesh) add(object.skeleton.boneTexture);
   if (object instanceof THREE.InstancedMesh) add(object.morphTexture);
+  return [...textures].join(' | ');
 }
 
 export class FrameProfiler {
@@ -52,6 +56,7 @@ export class FrameProfiler {
     TechniqueRuntime,
     Pick<RuntimeStats, 'profile' | 'passes' | 'drawCalls' | 'triangles' | 'activeRtCount'>
   >();
+  private native = new WeakSet<TechniqueRuntime>();
   private frames = new WeakMap<TechniqueRuntime, number>();
   private readonly probes = new Map<TechniqueRuntime, Overdraw>();
   private inputs = new WeakMap<THREE.RenderTarget, number>();
@@ -93,11 +98,18 @@ export class FrameProfiler {
   measure(runtime: TechniqueRuntime, vp: ViewportRect, render: () => void) {
     const age = this.frames.get(runtime) ?? 0;
     if (runtime.externalGpu) {
-      if (!age && runtime.configureNative?.(this.coreOnly, this.mode, this.layer)) this.frames.set(runtime, 1);
+      if (
+        (!age || !this.native.has(runtime)) &&
+        runtime.configureNative?.(this.coreOnly, this.mode, this.layer)
+      ) {
+        this.frames.set(runtime, 1);
+        this.native.add(runtime);
+      }
       render();
       this.results.delete(runtime);
       return;
     }
+    this.native.delete(runtime);
     this.frames.set(runtime, age + 1);
     const renderer = this.renderer;
     const renderScene = renderer.render,
@@ -134,6 +146,8 @@ export class FrameProfiler {
       sampled: new Set(),
     };
     const screen: ScreenDraw[] = [];
+    const events: DrawEvent[] = [];
+    const scale = renderer.getPixelRatio();
     const hidden = new Set<THREE.Object3D>();
     const hide = () => {
       if (!coreOnly) return;
@@ -153,13 +167,44 @@ export class FrameProfiler {
     if (capture || this.readCounters)
       renderer.renderBufferDirect = (camera, scene, geo, material, object, group) => {
         const before = renderer.info.render.calls;
+        const tris = renderer.info.render.triangles;
         direct.call(renderer, camera, scene, geo, material, object, group);
         if (renderer.info.render.calls > before) {
           if (materials && !renderer.getRenderTarget()) {
             const mesh = object as THREE.Mesh;
             materials.set(mesh, mesh.material);
           }
-          if (this.readCounters) recordMaterial(sample, renderer, material, object);
+          if (this.readCounters) {
+            const textures = recordMaterial(sample, renderer, material, object);
+            const rt = renderer.getRenderTarget();
+            const count =
+              object instanceof THREE.InstancedMesh
+                ? object.count
+                : geo instanceof THREE.InstancedBufferGeometry
+                  ? geo.instanceCount
+                  : 1;
+            events.push({
+              pass: sample.passes + 1,
+              target: rt ? rt.texture.name || 'T' + rt.texture.id : 'Screen',
+              size: rt
+                ? rt.width + '×' + rt.height
+                : Math.round(vp.width * scale) + '×' + Math.round(vp.height * scale),
+              object: object.name || object.type + '#' + object.id,
+              shader: material.name || material.type + '#' + material.id,
+              instances: count,
+              triangles: renderer.info.render.triangles - tris,
+              test: material.depthTest
+                ? (['Never', 'Always', '<', '≤', '=', '≥', '>', '≠'][material.depthFunc] ??
+                  String(material.depthFunc))
+                : 'off',
+              write: Number(material.depthWrite),
+              blend:
+                !material.transparent && material.blending === THREE.NormalBlending
+                  ? 'off'
+                  : ['off', 'normal', 'add', 'subtract', 'multiply', 'custom'][material.blending],
+              textures,
+            });
+          }
         }
       };
     renderer.render = (scene, camera) => {
@@ -202,7 +247,17 @@ export class FrameProfiler {
       }
     }
     if (!this.readCounters || (frozenInputs && age === 0)) return;
+    let textureBytes = 0,
+      unknownTextures = 0;
+    for (const texture of sample.textures) {
+      const bytes = textureSize(texture);
+      if (bytes === null) unknownTextures++;
+      else textureBytes += bytes;
+    }
     const profile: FrameProfile = {
+      events,
+      textureBytes,
+      unknownTextures,
       gpuMs: this.timer.average(runtime),
       timerSupported: this.timer.supported,
       textures: sample.textures.size,

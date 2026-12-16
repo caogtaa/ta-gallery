@@ -3,7 +3,7 @@ import { fallingControls, makeRain, shader } from '../runtime';
 import vertex from './core/drops.vert.glsl?raw';
 import fragment from './core/drops.frag.glsl?raw';
 
-export function createRuntime() {
+export function createDrops() {
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.setAttribute(
     'position',
@@ -26,6 +26,11 @@ export function createRuntime() {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.renderOrder = 2;
+  return mesh;
+}
+
+export function createRuntime() {
+  const mesh = createDrops();
   return makeRain({ id: 'streak-splash', mesh }, [
     ...fallingControls,
     {

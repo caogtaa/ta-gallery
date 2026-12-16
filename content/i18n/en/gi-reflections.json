@@ -4,6 +4,44 @@
     "description": "A Cornell-style archviz gallery (red and blue diffuse bleed walls, a metal sphere with a roughness gradient, polished marble floor, and a moving emissive orb) used to compare box-projected cubemaps, L2 spherical-harmonic probes, split-sum PBR IBL with multi-scattering compensation, linear and Hi-Z screen-space reflections, half-resolution SSGI, and flagship DDGI / UE5 Lumen hardware ray tracing."
   },
   "techniques": {
+    "gi-reflections/lightmap-cycle": {
+      "summary": "Blend sunlit and moonlit floor maps and compare static floor details against moving objects.",
+      "mobileTier": "Check distant detail and high-DPI fill.",
+      "tbdrNotes": "Check repeated shading and blending.",
+      "textureTaps": "Two floor irradiance reads",
+      "memoryNotes": "No offscreen targets added.",
+      "gains": "Blend sunlit and moonlit floor maps and compare static floor details against moving objects.",
+      "sacrifices": "Analytic floor maps omit dynamic receivers.",
+      "bestFor": "Static surfaces and weather",
+      "avoidWhen": "Moving objects needing spatial GI",
+      "externalRepos": [
+        {
+          "title": "Sumzap · Dual Lightmap Blend · Day and Night",
+          "engine": "Unity",
+          "url": "https://tech.sumzap.co.jp/entry/technology-regarding-weather-changes-in-jujutsuphanpara-mugenkairo",
+          "notes": "Source technique and production context."
+        }
+      ]
+    },
+    "gi-reflections/probe-cycle": {
+      "summary": "Blend six time keys at two fixed L2 probes and inspect light on moving objects between the colored walls.",
+      "mobileTier": "Check distant detail and high-DPI fill.",
+      "tbdrNotes": "Check repeated shading and blending.",
+      "textureTaps": "Two SH evaluations, no GI textures",
+      "memoryNotes": "No offscreen targets added.",
+      "gains": "Blend six time keys at two fixed L2 probes and inspect light on moving objects between the colored walls.",
+      "sacrifices": "Two fixed probes omit adaptive subdivision.",
+      "bestFor": "Moving diffuse receivers",
+      "avoidWhen": "Contact shadows or thin walls",
+      "externalRepos": [
+        {
+          "title": "Sumzap · Fixed SH Probe Blending · Six Lighting Scenarios",
+          "engine": "Unity",
+          "url": "https://tech.sumzap.co.jp/entry/unity6-apv-lighting-scenario-time-of-day",
+          "notes": "Source technique and production context."
+        }
+      ]
+    },
     "gi-reflections/box-projected-cubemap": {
       "summary": "Uses Sebastien Lagarde's parallax-correction formula to intersect each world-space reflection ray with the probe's AABB, then re-normalises the lookup around the probe centre. At zero extra runtime passes, marble floors pick up the red and blue walls and arches exactly where they should.",
       "mobileTier": "The value king for mobile indoor lobbies, museums, garages, and puddles (Unity Reflection Probe box projection, UE5 Box Reflection Capture). Zero extra runtime passes and zero RT bandwidth: eight ALU ray-box tests plus one samplerCube lookup produce a convincing grounded reflection.",

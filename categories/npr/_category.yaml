@@ -50,3 +50,9 @@ decision_guide:
   - scenario: 次世代 3A 定制风格化管线（消除油画闪烁与逐物体 Material ID 差异化处理）
     recommended_id: npr/stylized-multibuffer-pipeline
     reason: 需多 G-Buffer 与光流重投影笔触管线，属于重管线引擎级方案
+  - scenario: 保留硬分色的动漫皮肤
+    recommended_id: npr/toon-sss
+    reason: 在同一张脸上对比关闭散射、窄带、宽带与逆光透射。调节明暗阈值观察红润区域是否跟随。
+  - scenario: 服装面料与丝带
+    recommended_id: npr/nylon-weave
+    reason: 旋转纤维方向，在褶皱布样上对比定向高光、透色与远处织纹的摩尔纹。

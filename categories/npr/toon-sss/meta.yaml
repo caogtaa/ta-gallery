@@ -1,0 +1,89 @@
+id: npr/toon-sss
+title: 双层散射带与透光遮罩 · Toon 皮肤 SSS
+title_en: Dual-Band Scattering & Transmission · Toon Skin
+category: npr
+order: 12
+tags:
+  - sumzap
+  - skin
+  - subsurface scattering
+  - SSS
+summary: 在同一张脸上对比关闭散射、窄带、宽带与逆光透射。调节明暗阈值观察红润区域是否跟随。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - render_to_texture
+  precision:
+    position: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 先降低角色投影分辨率，再检查皮肤近景。
+  tbdr_notes: 离屏颜色需在后续阶段读取，先测降采样收益。
+  early_z_impact: alpha_test_break
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 2
+  render_targets:
+    - name: ID
+      scale: "1.0"
+      format: RGBA8
+      bytes_per_pixel: 4
+    - name: ID depth
+      scale: "1.0"
+      format: D24
+      bytes_per_pixel: 4
+    - name: Shadow color
+      scale: shadowMapSize
+      format: RGBA8
+      bytes_per_pixel: 4
+    - name: Shadow depth
+      scale: shadowMapSize
+      format: D24
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: 散射额外读取一次 Ramp
+  alu_level: medium
+  bandwidth_level: high
+  memory_notes: 估算按标称尺寸计算，忽略驱动对齐和缓存。
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/bands.glsl
+    work_registers: 50
+    uniform_registers: 128
+    stack_spilling: false
+    has_late_zs_update: true
+    shortest_path_cycles:
+      arithmetic: 0.02
+      load_store: 0
+      texture: 0.25
+      varying: 0.25
+      bound: varying/texture
+    longest_path_cycles:
+      arithmetic: 5.08
+      load_store: 1
+      texture: 2.5
+      varying: 1.38
+      bound: arith_cvt (dynamic-loop/iter)
+tradeoffs:
+  gains: 在同一张脸上对比关闭散射、窄带、宽带与逆光透射。调节明暗阈值观察红润区域是否跟随。
+  sacrifices: 把光源转到身后，调高透射。用光线与视线的对向程度、掠射角和透光权重限制强度。使用材质 ID 和静止位置近似透光权重，未导入专门的厚度贴图。散射在主材质里完成，沿用基础控影的深度和 ID 预绘，不进行跨像素扩散。
+  best_for: 保留硬分色的动漫皮肤
+  avoid_when: 需要跨表面扩散的写实皮肤
+  fallback_to: null
+  upgrade_to: null
+porting_hazards: []
+demo:
+  mode: webgl2
+  scene: npr-stage
+  entry: ./demo.ts
+  external_repos:
+    - title: Sumzap · 双层散射带与透光遮罩 · Toon 皮肤 SSS
+      engine: Unity
+      url: https://tech.sumzap.co.jp/entry/toon-shader-subsurface-scattering
+      notes: 实现思路与原文对照见 Spec。
+    - engine: FBX
+      title: 早川葵 · BOOTH 免费下载
+      url: https://booth.pm/en/items/5405703
+      notes: © 2024 WARPSTORE。下载并解包后从实验室导入模型文件夹，发布包不包含原始模型或贴图。

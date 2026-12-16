@@ -4,6 +4,44 @@
     "description": "Core real-time combat and cinematic VFX building blocks: hardware-depth soft particles with overdraw fill-rate heatmaps, stepped and motion-interpolated explosion flipbooks, noise dissolve with charred ash and HDR burn rims, screen-space heat haze and chromatic shockwave refraction with foreground depth guards, back-face depth-reconstructed projected decals with angle-stretch fading, and a compute-driven million-particle GPU simulation reference for Unity VFX Graph and UE5 Niagara."
   },
   "techniques": {
+    "vfx-decals/domain-blend": {
+      "summary": "Expand a sphere through a sunlit courtyard to reveal a rainy night. Orbit to inspect the transition boundary.",
+      "mobileTier": "Reduce offscreen resolution first.",
+      "tbdrNotes": "Measure the bandwidth of intermediate targets.",
+      "textureTaps": "Two colors and one depth sample",
+      "memoryNotes": "Nominal dimensions exclude alignment and caching.",
+      "gains": "Expand a sphere through a sunlit courtyard to reveal a rainy night. Orbit to inspect the transition boundary.",
+      "sacrifices": "Reconstruction uses matched geometry and day depth.",
+      "bestFor": "Spatial scene changes",
+      "avoidWhen": "Mismatched geometry or tight memory",
+      "externalRepos": [
+        {
+          "title": "Sumzap · World-Space Sphere Mask · Dual-Scene Transition",
+          "engine": "Unity",
+          "url": "https://tech.sumzap.co.jp/entry/domain-expansion-in-jujutsuphanpara",
+          "notes": "Source technique and production context."
+        }
+      ]
+    },
+    "vfx-decals/compute-blocks": {
+      "summary": "Switch between waves, repulsion, assembly and gravity. Compare persistent GPU velocity with an analytic WebGL2 fallback.",
+      "mobileTier": "Start with 4,096 blocks.",
+      "tbdrNotes": "Check repeated shading and blending.",
+      "textureTaps": "Storage reads, no material textures",
+      "memoryNotes": "Up to 2 MiB of state plus native color and depth.",
+      "gains": "Switch between waves, repulsion, assembly and gravity. Compare persistent GPU velocity with an analytic WebGL2 fallback.",
+      "sacrifices": "WebGL fallback has no stored velocity.",
+      "bestFor": "Stateful repeated geometry",
+      "avoidWhen": "Rigid body contacts between blocks",
+      "externalRepos": [
+        {
+          "title": "Sumzap · GPU Instancing & Compute · Block Dynamics",
+          "engine": "Unity",
+          "url": "https://tech.sumzap.co.jp/entry/graphic-api-mass-mesh-rendering",
+          "notes": "Source technique and production context."
+        }
+      ]
+    },
     "vfx-decals/fluid-fire": {
       "summary": "Swing the torch or drag a metal ring through a burning barrel. A camera-facing sheet transports heat and smoke around the moving cross-section of the ring.",
       "mobileTier": "Start with a 128² grid and four pressure iterations for one close-up fire. Use flipbooks for distant crowds of flames.",

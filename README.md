@@ -2,7 +2,7 @@
 
 # TA Gallery
 
-**One testbed. One light. One camera. 91 rendering techniques, side by side.**
+**One testbed. One light. One camera. 98 rendering techniques, side by side.**
 
 <p align="center">
   <b>English</b> | <a href="./README_zh.md">简体中文</a>
@@ -14,9 +14,9 @@
   <a href="https://caogtaa.github.io/ta-gallery/?lang=zh">中文站点</a>
 </p>
 
-![techniques](https://img.shields.io/badge/techniques-91-B4462F?style=flat-square)
+![techniques](https://img.shields.io/badge/techniques-98-B4462F?style=flat-square)
 ![fields](https://img.shields.io/badge/fields-12-1C1814?style=flat-square)
-![live demos](https://img.shields.io/badge/live%20demos-80-5B6B4A?style=flat-square)
+![live demos](https://img.shields.io/badge/live%20demos-87-5B6B4A?style=flat-square)
 ![three.js](https://img.shields.io/badge/three.js-r176-1C1814?style=flat-square)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square)
 [![License: MIT](https://img.shields.io/badge/License-MIT-5B6B4A?style=flat-square)](./LICENSE)
@@ -52,18 +52,20 @@ Every entry is an engineering decision aid rather than a pretty picture: what it
 | Field | # | What you compare |
 | :--- | :--: | :--- |
 | Shadows | 5 | Blob → planar → PCF → PCSS → Virtual Shadow Maps |
-| Reflections & Global Illumination | 6 | Box-projected cubemap → SSR → SSGI → SH GI → split-sum IBL |
+| Reflections & Global Illumination | 8 | Box-projected cubemap → SSR → SSGI → SH GI → split-sum IBL, dual lightmaps and SH time keys |
 | Fog & Atmospheric Scattering | 6 | Analytical height fog → exponential fog → froxel / ray-marched volumetrics |
 | Sky, Atmosphere & Volumetric Clouds | 6 | Gradient sky → Rayleigh–Mie → Hillaire LUT → ray-marched clouds |
 | Foliage & Grass Rendering | 13 | Alpha cards vs. instanced blades, wind & trampling, t3ssel8r 3D pixel-art grass / [6.3 Astra Remake](categories/foliage/pixel-art-grass-astra/spec.md), LOD impostors |
 | Water & Fluid Simulation | 11 | Mobile Fresnel / Tiled Flow → Wind Waker cel toon ocean → depth refraction / caustics → Gerstner → projected grid & Bruneton BRDF → underwater meniscus / Snell's Window → PDE ripples → [Interactive shallows](categories/water/tidal-shallows/spec.md) → Navier-Stokes → cascaded FFT / SPH |
 | Terrain Rendering & Landscape LOD | 6 | Splatmaps, height blending, triplanar cliffs, anti-tiling, clipmap / CDLOD |
-| Non-Photorealistic Rendering (NPR) | 11 | [Ink wash landscape](categories/npr/ink-wash/spec.md), cel ramps, inverted-hull vs. screen-space outlines, hatching, surface-stable fractal dither, Kuwahara, MatCap |
+| Non-Photorealistic Rendering (NPR) | 13 | [Ink wash landscape](categories/npr/ink-wash/spec.md), cel ramps, inverted-hull vs. screen-space outlines, hatching, surface-stable fractal dither, Kuwahara, MatCap, toon SSS and nylon |
 | Post-Processing & HDR Pipeline | 10 | Tonemap / LUT / Color Adjustment, Dual Kawase bloom, SSAO / GTAO, 10-mode image blur & DoF, glitch art, pixelize, edge detection, vignette, FXAA / SMAA, TAA & upscaling |
 | Navigation & Crowd Avoidance | 6 | Grid A\* + JPS → NavMesh funnel → flow field → ORCA / RVO2 → context steering |
-| VFX, Particles & Decals | 8 | Hardware-depth soft particles & overdraw → flipbook playback → motion vector interpolation → triplanar/Voronoi dissolve & burn edge → heat haze & chromatic shockwave refraction → depth-reconstructed screen-space decals → GPU compute particles |
-| Rain Effects | 3 | [GPU Instancing · World-Space Rain & Splashes](categories/rain/streak-splash/spec.md), [Normal Perturbation & Planar Reflection · Wet Pavement & Puddle Ripples](categories/rain/wet-pavement/spec.md), [Screen-Space Post-Processing · Pixel Art Rain & Ground Spatter](categories/rain/pixel-rain/spec.md) |
-| **Total** | **91** | **80 run live in the browser; 11 are `external-only` engine features** |
+| VFX, Particles & Decals | 10 | Hardware-depth soft particles & overdraw → flipbook playback → motion vector interpolation → triplanar/Voronoi dissolve & burn edge → heat haze & chromatic shockwave refraction → depth-reconstructed screen-space decals → GPU compute particles, sphere transitions and compute blocks |
+| Rain Effects | 4 | [GPU Instancing · World-Space Rain & Splashes](categories/rain/streak-splash/spec.md), [Normal Perturbation & Planar Reflection · Wet Pavement & Puddle Ripples](categories/rain/wet-pavement/spec.md), [Screen-Space Post-Processing · Pixel Art Rain & Ground Spatter](categories/rain/pixel-rain/spec.md), [timed character droplets](categories/rain/character-rain/spec.md) |
+| **Total** | **98** | **87 run live in the browser; 11 are `external-only` engine features** |
+
+In the lab, expand Draw events to freeze a sampled list of WebGL draws, compare changes or export CSV. Texture size estimates count unique sampled textures including mip levels. They exclude unsampled attachments, driver alignment, CPU copies and storage buffers. MiB/f estimates RT traffic per frame. See Sumzap’s [frame event analysis](https://tech.sumzap.co.jp/entry/frame-debugger-all-events-to-csv) and [texture memory calculations](https://tech.sumzap.co.jp/entry/texture-memory-analyzation).
 
 <p align="center">
   <img src="web/public/shots/tech/water-underwater-transition-800.jpg" width="32%" alt="Underwater waterline split" />
@@ -146,13 +148,13 @@ agent/                  SKILL.md protocol + generated index.json router
 content/i18n/en/        English editorial copy, one file per field
 porting-guides/         Cross-engine conventions and the Unity URP guide
 shared/                 Procedural testbeds, scissor compare engine, assets
-categories/             The 91 entries: meta.yaml / spec.md / core/ / demo.ts
+categories/             The 98 entries: meta.yaml / spec.md / core/ / demo.ts
 web/                    Vite + React + Tailwind gallery (three views)
 ```
 
 ## Content language
 
-The web gallery is fully bilingual. English covers all UI, the 12 field descriptions and every technique's summary, trade-offs, mobile/TBDR notes, texture and memory costs, plus the comparison table and lab labels. The 91 `spec.md` documents, `agent/SKILL.md` and `porting-guides/` stay Chinese-only as the single source of truth; the English lab marks the spec panel as *originally written in Chinese*. The first visit follows the browser language, and the choice is remembered in `localStorage`.
+The web gallery is fully bilingual. English covers all UI, the 12 field descriptions and every technique's summary, trade-offs, mobile/TBDR notes, texture and memory costs, plus the comparison table and lab labels. The 98 `spec.md` documents, `agent/SKILL.md` and `porting-guides/` stay Chinese-only as the single source of truth; the English lab marks the spec panel as *originally written in Chinese*. The first visit follows the browser language, and the choice is remembered in `localStorage`.
 
 ---
 

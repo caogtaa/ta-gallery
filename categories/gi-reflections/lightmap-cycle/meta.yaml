@@ -1,0 +1,67 @@
+id: gi-reflections/lightmap-cycle
+title: 双 Lightmap 线性混合 · 地面昼夜过渡
+title_en: Dual Lightmap Blend · Day and Night
+category: gi-reflections
+order: 7
+tags:
+  - sumzap
+  - lightmap
+  - GI
+summary: 在同一间展厅混合日照和月光地面贴图，对比动态物体与地面的受光差异。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: []
+  precision:
+    position: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 先观察远景和高像素密度下的填充。
+  tbdr_notes: 注意同一像素的重复绘制与混合。
+  early_z_impact: none
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: 地面两次照度读取
+  alu_level: medium
+  bandwidth_level: low
+  memory_notes: 不增加离屏目标。
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/lightmap.frag.glsl
+    work_registers: 32
+    uniform_registers: 38
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 1.31
+      load_store: 0
+      texture: 0
+      varying: 0.75
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 1.55
+      load_store: 0
+      texture: 0.5
+      varying: 1
+      bound: arith_fma
+tradeoffs:
+  gains: 在同一间展厅混合日照和月光地面贴图，对比动态物体与地面的受光差异。
+  sacrifices: 把时钟调至日出或黄昏，查看仅间接光和 UV 分区。先插值照度，再乘材质底色，最后做显示映射。仅核心隐藏运动雕塑和光球，保留承载贴图的表面。离开静态 UV 的物体不会继承贴图细节。
+  best_for: 固定场景的天气过渡
+  avoid_when: 需要动态物体采样空间 GI
+  fallback_to: null
+  upgrade_to: null
+porting_hazards: []
+demo:
+  mode: webgl2
+  scene: gi-gallery
+  entry: ./demo.ts
+  external_repos:
+    - title: Sumzap · 双 Lightmap 线性混合 · 地面昼夜过渡
+      engine: Unity
+      url: https://tech.sumzap.co.jp/entry/technology-regarding-weather-changes-in-jujutsuphanpara-mugenkairo
+      notes: 实现思路与原文对照见 Spec。

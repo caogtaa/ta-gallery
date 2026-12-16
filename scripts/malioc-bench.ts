@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import { ShaderChunk } from 'three';
-import { createHash } from 'node:crypto';
+import { shaderHash, shaderSource } from './shader-source.ts';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -216,8 +216,8 @@ function pickPrimaryFragmentShader(coreDir: string): string | null {
 
 // Expand the GLSL headers normally provided by Three before offline compilation.
 function compileStandalone(src: string, key: string, name: string, version: string, define: string) {
-  let source = fs.readFileSync(src,'utf8');
-  if (key.startsWith('npr/face-shadow-lab/')) {
+  let { source, extension } = shaderSource(CATEGORIES_DIR, key, fs.readFileSync(src, 'utf8'));
+  if (extension || key.startsWith('npr/face-shadow-lab/')) {
     const vertex = src.endsWith('.vert.glsl');
     const stage = vertex ? `#define varying out
 #define USE_SKINNING
@@ -237,7 +237,7 @@ ${source.replace(/#include <(\w+)>/g,(_,chunk:keyof typeof ShaderChunk)=>ShaderC
     return analyzeShader(src,name,targetGpu,version,define);
   }
   const temp = fs.mkdtempSync(path.join(os.tmpdir(),'ta-mali-'));
-  const file = path.join(temp,path.basename(src));
+  const file = path.join(temp,extension?'skin.frag.glsl':path.basename(src));
   try {
     fs.writeFileSync(file,'#version 300 es\n'+source);
     return analyzeShader(file,name,targetGpu,version,define);
@@ -276,7 +276,7 @@ function main() {
       const metaPath = path.join(techDir, 'meta.yaml');
       if (args.includes('--inventory')) {
         if (!fs.existsSync(coreDir)) continue;
-        for (const file of fs.readdirSync(coreDir).filter(f => /\.(vert|frag)\.glsl$/.test(f)).sort()) {
+        for (const file of fs.readdirSync(coreDir).filter(f => /\.(vert|frag)\.glsl$/.test(f) || ['wet.glsl','bands.glsl'].includes(f)).sort()) {
           const src = path.join(coreDir,file);
           const key = [catName,techName,file].join('/');
           const variants = key === 'npr/face-shadow-lab/portrait.frag.glsl' ? ['','AUXILIARY']
@@ -291,7 +291,7 @@ function main() {
             const report = compileStandalone(src, key, 'core/'+file+(define ? ' · '+define : ''), version, define);
             if (report) reports.push(report);
           }
-          const hash = createHash('sha256').update(fs.readFileSync(src,'utf8').replace(/\r\n/g,'\n')).digest('hex');
+          const hash = shaderHash(CATEGORIES_DIR, key, fs.readFileSync(src, 'utf8'));
           if (reports.length) inventory[key] = {hash,reports};
         }
         continue;
