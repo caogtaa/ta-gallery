@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-16T00:56:46.278Z",
+  "generated_at": "2026-12-16T04:24:45.276Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -308,6 +308,28 @@
           "scenario": "现代 3A 开放世界解决高光闪烁、细线锯齿与分辨率性能缩放",
           "recommended_id": "post-processing/taa-and-upscaling",
           "reason": "Halton 抖动 + 蒙皮 Motion Vectors + YCoCg 方差裁剪是 TAA/FSR2/DLSS 基石，但强依赖引擎运动矢量管线"
+        }
+      ]
+    },
+    {
+      "id": "rain",
+      "title": "下雨效果",
+      "title_en": "Rain Effects",
+      "decision_guide": [
+        {
+          "scenario": "第三人称镜头绕行，需要看清雨滴与水花的对应关系",
+          "recommended_id": "rain/streak-splash",
+          "reason": "以同一落点反推雨丝轨迹，并从这里发射三颗水珠。"
+        },
+        {
+          "scenario": "近距离观察雨后的石板路",
+          "recommended_id": "rain/wet-pavement",
+          "reason": "单独调节雨量和积水量，停雨后仍能保留倒影。"
+        },
+        {
+          "scenario": "固定视角或缓慢平移的像素风场景",
+          "recommended_id": "rain/pixel-rain",
+          "reason": "在像素网格中分层合成雨丝、飞溅与雾，不需要维护逐滴状态。"
         }
       ]
     },
@@ -3370,6 +3392,139 @@
         "spec": "categories/post-processing/taa-and-upscaling/spec.md",
         "core_files": [
           "categories/post-processing/taa-and-upscaling/core/taa-resolve.hlsl.txt"
+        ]
+      }
+    },
+    {
+      "id": "rain/streak-splash",
+      "title": "GPU 实例化 · 世界空间雨丝与落地飞溅",
+      "title_en": "GPU Instancing · World-Space Rain & Splashes",
+      "category": "rain",
+      "tags": [
+        "particles",
+        "instancing",
+        "streaks",
+        "splash",
+        "niagara"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "instancing"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 1,
+      "texture_taps": "雨丝和飞溅无需纹理采样。",
+      "alu_level": "medium",
+      "bandwidth_level": "low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "varying",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "绕看时雨丝有视差，落点与飞溅共用时钟。",
+      "sacrifices": "只求与水平地面的交点，屋檐和道具无法拦雨。",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/rain/streak-splash/meta.yaml",
+        "spec": "categories/rain/streak-splash/spec.md",
+        "core_files": [
+          "categories/rain/streak-splash/core/drops.frag.glsl",
+          "categories/rain/streak-splash/core/drops.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "rain/wet-pavement",
+      "title": "法线扰动与平面反射 · 湿石板与积水涟漪",
+      "title_en": "Normal Perturbation & Planar Reflection · Wet Pavement & Puddle Ripples",
+      "category": "rain",
+      "tags": [
+        "wetness",
+        "puddles",
+        "ripples",
+        "planar-reflection",
+        "shader-graph"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "render_to_texture"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 1,
+      "texture_taps": "地表读取一次反射图，其余遮罩和法线由算术生成。",
+      "alu_level": "high",
+      "bandwidth_level": "medium",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "停雨与退水可分开调节，波纹随地面固定。",
+      "sacrifices": "仅适用于平面，不能模拟积水流向或波之间的传播。",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/rain/wet-pavement/meta.yaml",
+        "spec": "categories/rain/wet-pavement/spec.md",
+        "core_files": [
+          "categories/rain/wet-pavement/core/stone.frag.glsl",
+          "categories/rain/wet-pavement/core/stone.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "rain/pixel-rain",
+      "title": "屏幕空间后处理 · 像素风雨幕与地面溅点",
+      "title_en": "Screen-Space Post-Processing · Pixel Art Rain & Ground Spatter",
+      "category": "rain",
+      "tags": [
+        "pixel-art",
+        "screen-space",
+        "rain",
+        "mist",
+        "post-processing"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "render_to_texture",
+        "nearest_filter"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 2,
+      "texture_taps": "合成读取一次场景，开启飞溅后再读下方一格。",
+      "alu_level": "medium",
+      "bandwidth_level": "low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "在一次全屏绘制里调节雨层、地面溅点和雾。",
+      "sacrifices": "雨幕跟随屏幕，旋转时缺少逐滴视差。",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/rain/pixel-rain/meta.yaml",
+        "spec": "categories/rain/pixel-rain/spec.md",
+        "core_files": [
+          "categories/rain/pixel-rain/core/rain.frag.glsl",
+          "categories/rain/pixel-rain/core/rain.vert.glsl"
         ]
       }
     },

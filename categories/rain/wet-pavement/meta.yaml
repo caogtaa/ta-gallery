@@ -1,0 +1,74 @@
+id: rain/wet-pavement
+title: 法线扰动与平面反射 · 湿石板与积水涟漪
+title_en: Normal Perturbation & Planar Reflection · Wet Pavement & Puddle Ripples
+category: rain
+order: 2
+tags:
+  - wetness
+  - puddles
+  - ripples
+  - planar-reflection
+  - shader-graph
+summary: 只观察地面。石缝与石材吸水差异决定积水边界，两层环形波扰动门柱和灯笼的倒影。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - render_to_texture
+  precision:
+    position: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 从三分之一边长的反射图开始，远处逐渐减弱小波纹。
+  tbdr_notes: 平面反射额外绘制一次庭院，离屏颜色需要写回并由地表采样。
+  early_z_impact: none
+  overdraw_risk: low
+cost_profile:
+  extra_passes: 1
+  render_targets:
+    - name: court_reflection
+      scale: 0.5 × viewport
+      format: RGBA8
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: 地表读取一次反射图，其余遮罩和法线由算术生成。
+  alu_level: high
+  bandwidth_level: medium
+  memory_notes: 中档反射图宽高各为视口的一半，另有深度附件。
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/stone.frag.glsl
+    work_registers: 64
+    uniform_registers: 128
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 10.25
+      load_store: 0
+      texture: 0
+      varying: 0.75
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 15.44
+      load_store: 0
+      texture: 0.25
+      varying: 0.75
+      bound: arith_fma
+tradeoffs:
+  gains: 停雨与退水可分开调节，波纹随地面固定。
+  sacrifices: 仅适用于平面，不能模拟积水流向或波之间的传播。
+  best_for: 雨后石路、浅水洼与近景倒影
+  avoid_when: 高差大的地形或多层水面
+  fallback_to: null
+  upgrade_to: null
+porting_hazards: []
+demo:
+  mode: webgl2
+  scene: rain-court
+  entry: ./demo.ts
+  external_repos:
+    - engine: YouTube · Unity
+      title: RAIN EFFECTS Shader Graph Deep Dive ft. Ben Cloward
+      url: https://www.youtube.com/watch?v=Q9sNQNdik1E
+      notes: 湿润度、渗透性、朝向与动态雨滴。

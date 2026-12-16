@@ -22,6 +22,7 @@ export type SceneCameraPreset =
   | 'water-cove'
   | 'open-ocean'
   | 'gi-gallery'
+  | 'rain-court'
   | 'sky-vista'
   | 'vfx-arena';
 
@@ -90,6 +91,7 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
     pos: [0.0, 3.05, 8.8],
     target: [0.0, 1.85, -1.6],
   },
+  'rain-court': { pos: [0.65, 1.82, 6], target: [0, 0.64, -2] },
   'sky-vista': {
     pos: [0.0, 23.0, 42.0],
     target: [0.0, 20.5, -68.0],
@@ -218,6 +220,12 @@ export class CompareEngine {
     } else if (this.cameraPreset === 'foliage-tree') {
       this.controls.minDistance = 1;
       this.controls.maxPolarAngle = Math.PI * 0.58;
+    } else if (this.cameraPreset === 'rain-court') {
+      this.controls.minDistance = 1.6;
+      this.controls.maxDistance = 11;
+      this.controls.maxPolarAngle = Math.PI * 0.495;
+      this.controls.cursor.set(...CAMERA_PRESETS['rain-court'].target);
+      this.controls.maxTargetRadius = 0.55;
     } else if (pixelRuins) {
       this.controls.minDistance = 3;
       this.controls.maxPolarAngle = THREE.MathUtils.degToRad(66);

@@ -73,6 +73,20 @@
   },
   {
     "kind": "category",
+    "id": "rain",
+    "title": "下雨效果",
+    "title_en": "Rain Effects",
+    "keywords": [
+      "下雨",
+      "降雨",
+      "雨天",
+      "雨水",
+      "rain",
+      "rainfall"
+    ]
+  },
+  {
+    "kind": "category",
     "id": "shadows",
     "title": "阴影渲染",
     "title_en": "Shadow Rendering",
@@ -1083,6 +1097,73 @@
       "halton-jitter",
       "upscaling",
       "engine-only"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "rain/streak-splash",
+    "parent": "rain",
+    "title": "GPU 实例化 · 世界空间雨丝与落地飞溅",
+    "title_en": "GPU Instancing · World-Space Rain & Splashes",
+    "keywords": [
+      "GPU Instancing",
+      "实例化雨丝",
+      "雨线",
+      "雨丝",
+      "雨滴",
+      "落地水花",
+      "雨滴飞溅",
+      "Niagara",
+      "rain particles",
+      "particles",
+      "instancing",
+      "streaks",
+      "splash",
+      "niagara"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "rain/wet-pavement",
+    "parent": "rain",
+    "title": "法线扰动与平面反射 · 湿石板与积水涟漪",
+    "title_en": "Normal Perturbation & Planar Reflection · Wet Pavement & Puddle Ripples",
+    "keywords": [
+      "波纹法线",
+      "法线扰动",
+      "平面反射",
+      "湿地",
+      "湿润度",
+      "雨后积水",
+      "雨滴涟漪",
+      "水洼",
+      "湿地反射",
+      "Ben Cloward",
+      "wetness",
+      "puddles",
+      "ripples",
+      "planar-reflection",
+      "shader-graph"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "rain/pixel-rain",
+    "parent": "rain",
+    "title": "屏幕空间后处理 · 像素风雨幕与地面溅点",
+    "title_en": "Screen-Space Post-Processing · Pixel Art Rain & Ground Spatter",
+    "keywords": [
+      "屏幕空间像素雨",
+      "像素雨",
+      "雨雾",
+      "像素风下雨",
+      "t3ssel8r",
+      "pixel art rain",
+      "pixel-art",
+      "screen-space",
+      "rain",
+      "mist",
+      "post-processing"
     ]
   },
   {

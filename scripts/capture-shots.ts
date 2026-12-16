@@ -2,7 +2,7 @@
  * Capture the still plates used on the gallery homepage from the live demos.
  *
  *   1. pnpm run dev
- *   2. pnpm run shots
+ *   2. pnpm run shots (optionally --category=rain for a single field and its cover)
  *
  * Chromium is discovered from CHROME_PATH, then the ms-playwright cache, then
  * playwright-core's bundled path. If none exists, install a browser build or
@@ -29,6 +29,7 @@ fs.mkdirSync(TECH_DIR, { recursive: true });
 fs.mkdirSync(COVER_DIR, { recursive: true });
 
 const only = process.argv.find((arg) => arg.startsWith('--tech='))?.slice('--tech='.length);
+const field = process.argv.find((arg) => arg.startsWith('--category='))?.slice('--category='.length);
 const coversOnly = process.argv.includes('--covers-only');
 
 interface Job {
@@ -41,6 +42,7 @@ interface Job {
 
 const techJobs = catalog.techniques
   .filter((tech) => tech.demo.mode !== 'external-only')
+  .filter((tech) => !field || tech.category === field)
   .filter((tech) => !only || tech.id === only)
   .map<Job>((tech) => ({
     id: tech.id,
@@ -51,7 +53,7 @@ const techJobs = catalog.techniques
   }));
 
 const coverJobs = coversOnly || !only
-  ? Object.entries(CATEGORY_COVER_TECH).map<Job>(([category, id]) => ({
+  ? Object.entries(CATEGORY_COVER_TECH).filter(([category]) => !field || category === field).map<Job>(([category, id]) => ({
       id,
       out: path.join(COVER_DIR, `${category}-1280.jpg`),
       width: 1280,

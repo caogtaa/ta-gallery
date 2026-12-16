@@ -1,0 +1,65 @@
+{
+  "category": {
+    "title": "Rain Effects",
+    "description": "Orbit the same lantern-lit courtyard to compare world-space drops, ripples on wet stone and a layered pixel art rain pass."
+  },
+  "techniques": {
+    "rain/streak-splash": {
+      "summary": "Wind bends each streak toward its landing point. Three beads spring from that point on contact. Toggle the two phases independently.",
+      "mobileTier": "Low caps the population at 2,400 candidate sites. Reduce density and trail length first.",
+      "tbdrNotes": "Depth-tested additive trails overlap more pixels as they grow longer.",
+      "textureTaps": "No texture reads for streaks or beads.",
+      "memoryNotes": "Instance IDs generate sites without per-drop buffers. The courtyard adds a reflection target.",
+      "gains": "Parallax under rotation with a shared impact clock.",
+      "sacrifices": "Only a horizontal plane receives hits. Props do not block rain.",
+      "bestFor": "Free-camera outdoor rain",
+      "avoidWhen": "Scenes requiring shelter, slopes or moving colliders",
+      "externalRepos": [
+        {
+          "title": "UE5.6中的真实雨水系统",
+          "engine": "Bilibili · UE5",
+          "url": "https://www.bilibili.com/video/BV1RiWVzBEb8/",
+          "notes": "Reference for airborne particles and ground splashes."
+        }
+      ]
+    },
+    "rain/wet-pavement": {
+      "summary": "Examine the ground alone. Stone absorption and surface relief shape the puddles. Two ripple fields distort reflected lanterns.",
+      "mobileTier": "Start with a third-size reflection and fade distant rings.",
+      "tbdrNotes": "A mirrored courtyard pass writes color for the pavement to sample.",
+      "textureTaps": "One reflection read per ground fragment. Masks and normals use arithmetic.",
+      "memoryNotes": "Medium uses a half-width, half-height color target plus depth.",
+      "gains": "Rain and retained water are independent. Waves stay on the stone.",
+      "sacrifices": "Flat ground only, with no runoff or wave propagation.",
+      "bestFor": "Wet paths, shallow puddles and close reflections",
+      "avoidWhen": "Uneven terrain or multiple water levels",
+      "externalRepos": [
+        {
+          "title": "RAIN EFFECTS Shader Graph Deep Dive ft. Ben Cloward",
+          "engine": "YouTube · Unity",
+          "url": "https://www.youtube.com/watch?v=Q9sNQNdik1E",
+          "notes": "Wetness, permeability, orientation and animated raindrops."
+        }
+      ]
+    },
+    "rain/pixel-rain": {
+      "summary": "Two slanted rain layers cross the courtyard. A ground mask admits pixel splashes and rings, while tiny flecks catch silhouettes.",
+      "mobileTier": "Try 144 rows to reduce scene cost. The composite still covers the full viewport.",
+      "tbdrNotes": "The receiver tag shares scene alpha, avoiding a separate mask target.",
+      "textureTaps": "One scene read plus the texel below when spatter is enabled.",
+      "memoryNotes": "Default medium uses a 216-row scene and a 108-row reflection, both with depth.",
+      "gains": "Layered rain, spatter and drifting mist in one fullscreen draw.",
+      "sacrifices": "Screen-anchored rain lacks rotational parallax.",
+      "bestFor": "Fixed views and side-scrolling pixel art",
+      "avoidWhen": "Rapid orbits or individual impact tracking",
+      "externalRepos": [
+        {
+          "title": "Pixel Art Rain Shader",
+          "engine": "YouTube · t3ssel8r",
+          "url": "https://www.youtube.com/watch?v=ony4o3E0J20",
+          "notes": "Layered streaks, splashes, edge spatter and mist."
+        }
+      ]
+    }
+  }
+}

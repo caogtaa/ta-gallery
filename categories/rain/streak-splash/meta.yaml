@@ -1,0 +1,74 @@
+id: rain/streak-splash
+title: GPU 实例化 · 世界空间雨丝与落地飞溅
+title_en: GPU Instancing · World-Space Rain & Splashes
+category: rain
+order: 1
+tags:
+  - particles
+  - instancing
+  - streaks
+  - splash
+  - niagara
+summary: 雨丝沿风向斜落，触地后分裂出三颗水珠。关掉空中雨丝或落地水花，分别观察轨迹与弹跳。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - instancing
+  precision:
+    position: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 低档以 2400 个候选落点为上限，先减雨量再缩短雨丝。
+  tbdr_notes: 雨丝使用加法混合与深度测试，长雨丝会增加同一像素被反复绘制的次数。
+  early_z_impact: none
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 1
+  render_targets:
+    - name: court_reflection
+      scale: 0.5 × viewport
+      format: RGBA8
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: 雨丝和飞溅无需纹理采样。
+  alu_level: medium
+  bandwidth_level: low
+  memory_notes: 从实例编号生成落点，无逐滴状态缓冲。石庭另用一张反射图。
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/drops.frag.glsl
+    work_registers: 20
+    uniform_registers: 10
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.19
+      load_store: 0
+      texture: 0
+      varying: 0.5
+      bound: varying
+    longest_path_cycles:
+      arithmetic: 0.23
+      load_store: 0
+      texture: 0
+      varying: 0.5
+      bound: varying
+tradeoffs:
+  gains: 绕看时雨丝有视差，落点与飞溅共用时钟。
+  sacrifices: 只求与水平地面的交点，屋檐和道具无法拦雨。
+  best_for: 可自由转动镜头的室外雨景
+  avoid_when: 需要屋顶遮雨、斜坡或动态角色碰撞的场景
+  fallback_to: null
+  upgrade_to: null
+porting_hazards: []
+demo:
+  mode: webgl2
+  scene: rain-court
+  entry: ./demo.ts
+  external_repos:
+    - engine: Bilibili · UE5
+      title: UE5.6中的真实雨水系统
+      url: https://www.bilibili.com/video/BV1RiWVzBEb8/
+      notes: 参考雨丝和地面水花的组合。

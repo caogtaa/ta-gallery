@@ -10,6 +10,7 @@ const SCENE_PRESETS: Record<string, SceneCameraPreset> = {
   'nav-arena': 'nav-arena',
   'water-cove': 'water-cove',
   'gi-gallery': 'gi-gallery',
+  'rain-court': 'rain-court',
   'sky-vista': 'sky-vista',
   'vfx-arena': 'vfx-arena',
 };

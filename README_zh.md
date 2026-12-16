@@ -2,7 +2,7 @@
 
 # TA Gallery
 
-**同一个测试场，同一束光，同一台相机 — 88 项实时渲染技巧，并排对比。**
+**同一个测试场，同一束光，同一台相机 — 91 项实时渲染技巧，并排对比。**
 
 <p align="center">
   <a href="./README.md">English</a> | <b>简体中文</b>
@@ -14,9 +14,9 @@
   <a href="https://caogtaa.github.io/ta-gallery/?lang=en">English view</a>
 </p>
 
-![techniques](https://img.shields.io/badge/techniques-88-B4462F?style=flat-square)
-![fields](https://img.shields.io/badge/fields-11-1C1814?style=flat-square)
-![live demos](https://img.shields.io/badge/live%20demos-77-5B6B4A?style=flat-square)
+![techniques](https://img.shields.io/badge/techniques-91-B4462F?style=flat-square)
+![fields](https://img.shields.io/badge/fields-12-1C1814?style=flat-square)
+![live demos](https://img.shields.io/badge/live%20demos-80-5B6B4A?style=flat-square)
 ![three.js](https://img.shields.io/badge/three.js-r176-1C1814?style=flat-square)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square)
 [![License: MIT](https://img.shields.io/badge/License-MIT-5B6B4A?style=flat-square)](./LICENSE)
@@ -62,7 +62,8 @@
 | 后处理与 HDR 管线 | 10 | Tonemap / LUT / 色彩调节、双重 Kawase 辉光、SSAO / GTAO、10 种图像模糊与景深、故障艺术、像素化、边缘检测、暗角、FXAA / SMAA、TAA 与超分 |
 | 寻路与集群避障 | 6 | Grid A\* + JPS → NavMesh Funnel → 流场 → ORCA / RVO2 → 上下文转向 |
 | 实时特效与屏幕交互 | 8 | 硬件深度软粒子与 Overdraw → 纯 Flipbook 序列帧 → 运动向量插帧 → Triplanar/Voronoi 溶解与燃烧边 → 热浪折射与冲击波色散 → 深度反推屏幕空间延迟贴花 → GPU Compute 百万粒子 |
-| **合计** | **88** | **77 项可在浏览器实时运行，11 项为 `external-only` 引擎特性** |
+| 下雨效果 | 3 | [GPU 实例化 · 世界空间雨丝与落地飞溅](categories/rain/streak-splash/spec.md)、[法线扰动与平面反射 · 湿石板与积水涟漪](categories/rain/wet-pavement/spec.md)、[屏幕空间后处理 · 像素风雨幕与地面溅点](categories/rain/pixel-rain/spec.md) |
+| **合计** | **91** | **80 项可在浏览器实时运行，11 项为 `external-only` 引擎特性** |
 
 <p align="center">
   <img src="web/public/shots/tech/water-underwater-transition-800.jpg" width="32%" alt="水上水下弯月面过渡" />
@@ -138,13 +139,13 @@ agent/                  SKILL.md 协议 + 自动生成的 index.json 路由索�
 content/i18n/en/        站点英文文案源，按技术面拆分
 porting-guides/         跨引擎底层约定与 Unity URP 移植手册
 shared/                 程序化测试场、Scissor 对比引擎与资产
-categories/             88 项技巧：meta.yaml / spec.md / core/ / demo.ts
+categories/             91 项技巧：meta.yaml / spec.md / core/ / demo.ts
 web/                    Vite + React + Tailwind 交互画廊（三种视图）
 ```
 
 ## 内容语言
 
-站点已完整双语化：英文覆盖全部 UI、11 个技术面说明，以及每项技巧的摘要、取舍、移动端 / TBDR 说明、纹理与内存成本，并包含对比表与实验室标签。88 篇 `spec.md`、`agent/SKILL.md` 和 `porting-guides/` 保持中文唯一来源；英文实验室会在规格面板标注“原文为中文”。首次访问跟随浏览器语言，选择会记录在 `localStorage` 中。
+站点已完整双语化：英文覆盖全部 UI、12 个技术面说明，以及每项技巧的摘要、取舍、移动端 / TBDR 说明、纹理与内存成本，并包含对比表与实验室标签。91 篇 `spec.md`、`agent/SKILL.md` 和 `porting-guides/` 保持中文唯一来源；英文实验室会在规格面板标注“原文为中文”。首次访问跟随浏览器语言，选择会记录在 `localStorage` 中。
 
 ---
 

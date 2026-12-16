@@ -1,0 +1,79 @@
+id: rain/pixel-rain
+title: 屏幕空间后处理 · 像素风雨幕与地面溅点
+title_en: Screen-Space Post-Processing · Pixel Art Rain & Ground Spatter
+category: rain
+order: 3
+tags:
+  - pixel-art
+  - screen-space
+  - rain
+  - mist
+  - post-processing
+summary: 两层斜雨掠过石庭，台阶般的水花和小圆环只出现在受雨地面，轮廓上偶尔跳起亮点。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - render_to_texture
+    - nearest_filter
+  precision:
+    position: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 先用 144 行降低场景开销。最终合成仍覆盖整个视口。
+  tbdr_notes: 受雨标记复用低分辨率颜色的 Alpha 通道，省去独立遮罩图。
+  early_z_impact: none
+  overdraw_risk: low
+cost_profile:
+  extra_passes: 2
+  render_targets:
+    - name: court_reflection
+      scale: 0.5 × pixel_scene
+      format: RGBA8
+      bytes_per_pixel: 4
+    - name: pixel_scene
+      scale: 216 rows
+      format: RGBA8
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: 合成读取一次场景，开启飞溅后再读下方一格。
+  alu_level: medium
+  bandwidth_level: low
+  memory_notes: 中档默认 216 行场景图及 108 行反射图，均含深度附件。
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/rain.frag.glsl
+    work_registers: 32
+    uniform_registers: 88
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.77
+      load_store: 0
+      texture: 0.25
+      varying: 0.25
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 5.39
+      load_store: 0
+      texture: 0.5
+      varying: 0.25
+      bound: arith_fma
+tradeoffs:
+  gains: 在一次全屏绘制里调节雨层、地面溅点和雾。
+  sacrifices: 雨幕跟随屏幕，旋转时缺少逐滴视差。
+  best_for: 像素风固定镜头、横版场景
+  avoid_when: 高速旋转或逐滴碰撞
+  fallback_to: null
+  upgrade_to: null
+porting_hazards: []
+demo:
+  mode: webgl2
+  scene: rain-court
+  entry: ./demo.ts
+  external_repos:
+    - engine: YouTube · t3ssel8r
+      title: Pixel Art Rain Shader
+      url: https://www.youtube.com/watch?v=ony4o3E0J20
+      notes: 参考分层雨幕、地面水花、轮廓溅点和雨雾。

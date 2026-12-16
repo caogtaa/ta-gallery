@@ -22,6 +22,13 @@ test('bilingual aliases, punctuation, partial phrases and typos', () => {
   for (const version of ['pixel-art-grass', 'pixel-art-grass-astra']) {
     assert.ok(ids('像素草').includes('foliage/' + version));
   }
+  assert.equal(ids('下雨')[0], 'rain');
+  assert.equal(ids('GPU Instancing 雨丝')[0], 'rain/streak-splash');
+  assert.equal(ids('平面反射 涟漪')[0], 'rain/wet-pavement');
+  assert.equal(ids('屏幕空间 像素雨')[0], 'rain/pixel-rain');
+  assert.equal(ids('落地水花')[0], 'rain/streak-splash');
+  assert.equal(ids('雨滴涟漪')[0], 'rain/wet-pavement');
+  assert.equal(ids('pixel art rain')[0], 'rain/pixel-rain');
   assert.equal(ids('植被')[0], 'foliage');
   assert.equal(ids('HPWater')[0], 'water/tidal-shallows');
   assert.equal(ids('浅水方程1.6')[0], 'water/tidal-shallows');

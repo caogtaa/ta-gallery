@@ -1,0 +1,25 @@
+id: rain
+title: 下雨效果
+title_en: Rain Effects
+description: 在同一座雨夜石庭，分别观察雨丝怎样触地、积水怎样打碎灯影、像素雨怎样用一层后处理表现远近。拖动镜头或暂停动画，检查落点与地面的关系。
+default_scene: rain-court
+comparison_axes:
+  - key: space
+    label: 雨滴所在空间
+    description: 转动镜头，比较世界空间的视差与屏幕空间的固定倾角。
+  - key: impact
+    label: 触地反馈
+    description: 比较抛物线水珠、扰动倒影的波纹和离散的像素溅点。
+  - key: cost
+    label: 着色开销
+    description: 分别改变雨量、反射分辨率和像素高度，观察实例提交、离屏绘制与全屏填充。
+decision_guide:
+  - scenario: 第三人称镜头绕行，需要看清雨滴与水花的对应关系
+    recommended_id: rain/streak-splash
+    reason: 以同一落点反推雨丝轨迹，并从这里发射三颗水珠。
+  - scenario: 近距离观察雨后的石板路
+    recommended_id: rain/wet-pavement
+    reason: 单独调节雨量和积水量，停雨后仍能保留倒影。
+  - scenario: 固定视角或缓慢平移的像素风场景
+    recommended_id: rain/pixel-rain
+    reason: 在像素网格中分层合成雨丝、飞溅与雾，不需要维护逐滴状态。

@@ -9,6 +9,7 @@ export const CATEGORY_COVER_TECH: Record<string, string> = {
   shadows: 'shadows/pcf-shadow',
   'sky-clouds': 'sky-clouds/billboard-parallax-clouds',
   terrain: 'terrain/triplanar-cliff-terrain',
+  rain: 'rain/streak-splash',
   'vfx-decals': 'vfx-decals/screen-space-decals',
   water: 'water/gerstner-planar-ocean',
 };
@@ -24,6 +25,7 @@ export const CATEGORY_SHORT_EN: Record<string, string> = {
   shadows: 'SHADOW RENDERING',
   'sky-clouds': 'SKY & VOLUMETRIC CLOUDS',
   terrain: 'TERRAIN & LANDSCAPE LOD',
+  rain: 'RAIN EFFECTS',
   'vfx-decals': 'VFX, PARTICLES & DECALS',
   water: 'WATER & FLUIDS',
 };
@@ -39,6 +41,7 @@ export const CATEGORY_BLURB: Record<string, string> = {
   shadows: '从脚下一团假影子，到能动的虚拟阴影贴图。',
   'sky-clouds': '一层渐变天空，或一整套会散射的大气。',
   terrain: '把两张贴图之间的接缝，藏进石头缝里。',
+  rain: '在同一座石庭里观察雨丝落地、积水反光与像素雨雾。',
   'vfx-decals': '软粒子、爆炸序列帧与运动向量插帧、热浪折射，以及贴合台阶的延迟贴花。',
   water: '算出来的反光，和真正起伏的几何海浪。',
 };
@@ -53,6 +56,7 @@ export const CATEGORY_BLURB_EN: Record<string, string> = {
   shadows: 'From a fake blob under the feet to movable virtual shadow maps.',
   'sky-clouds': 'A gradient sky, or a whole atmosphere that actually scatters.',
   terrain: 'Hiding the seam between two textures inside a rock crevice.',
+  rain: 'Compare falling streaks, rippling reflections and pixel rain in one courtyard.',
   'vfx-decals': 'Soft smoke, explosion flipbooks with and without motion vectors, heat refraction, and decals on stairs.',
   water: 'Computed reflections, and geometry that genuinely rolls.',
 };
@@ -186,6 +190,10 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
   'sky-clouds': [
     { label: '艺术渐变 vs 物理散射天空', label_en: 'Artistic gradient vs scattering sky', leftId: 'sky-clouds/procedural-gradient-sky', rightId: 'sky-clouds/rayleigh-mie-sky' },
     { label: '单散射 vs Hillaire 2020 LUT', label_en: 'Single scattering vs Hillaire 2020 LUT', leftId: 'sky-clouds/rayleigh-mie-sky', rightId: 'sky-clouds/hillaire-atmosphere-lut' },
+  ],
+  rain: [
+    { label: 'GPU 实例化雨丝 vs 屏幕空间像素雨', label_en: 'GPU instancing vs screen-space rain', leftId: 'rain/streak-splash', rightId: 'rain/pixel-rain' },
+    { label: 'GPU 实例化飞溅 vs 法线扰动涟漪', label_en: 'Instanced splashes vs ripple normals', leftId: 'rain/streak-splash', rightId: 'rain/wet-pavement' },
   ],
   'vfx-decals': [
     { label: '纯 Flipbook vs 运动向量插帧', label_en: 'Flipbook vs Flipbook + Motion Vectors', leftId: 'vfx-decals/flipbook', rightId: 'vfx-decals/flipbook-motion-vector' },
