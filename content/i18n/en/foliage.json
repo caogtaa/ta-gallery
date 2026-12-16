@@ -4,6 +4,63 @@
     "description": "Thirteen foliage techniques covering cutout cards, instanced blades, painterly meadows, fluffy grass, interactive wind and trampling, two pixel grass variants, WebGPU grass, canopy normal transfer, solid leaves with warm backlighting, masked birch canopies, distant impostors and GPU culling."
   },
   "techniques": {
+    "foliage/sliding-trails": {
+      "summary": "Drag a rolling ball over grass. Compare history copies with a wrapped texture and inspect boundary behavior.",
+      "mobileTier": "Check strip draw count",
+      "tbdrNotes": "Estimates exclude alignment, cache and compression.",
+      "textureTaps": "One history read per vertex",
+      "memoryNotes": "256 KiB per texture. Update bounds may overlap and wrapping can increase draws.",
+      "gains": "Drag a rolling ball over grass. Compare history copies with a wrapped texture and inspect boundary behavior.",
+      "sacrifices": "256 KiB per texture. Update bounds may overlap and wrapping can increase draws.",
+      "bestFor": "Moving interaction windows",
+      "avoidWhen": "Permanent global history",
+      "externalRepos": [
+        {
+          "title": "Procedural Pixels · Moving top-down camera with preserved world-space texture content",
+          "engine": "Unity",
+          "url": "https://www.proceduralpixels.com/blog/dynamic-top-down-camera-with-preserved-world-space-texture-content",
+          "notes": "Jan Mróz · Procedural Pixels"
+        }
+      ]
+    },
+    "foliage/shell-moss": {
+      "summary": "Compare instanced shells with per-fragment intersection tests on the same mossy stones.",
+      "mobileTier": "Reduce layer or step count",
+      "tbdrNotes": "Inspect fill rate and blending.",
+      "textureTaps": "Procedural directional hash",
+      "memoryNotes": "Coverage cannot measure the cost of the internal ray loop.",
+      "gains": "Compare instanced shells with per-fragment intersection tests on the same mossy stones.",
+      "sacrifices": "Coverage cannot measure the cost of the internal ray loop.",
+      "bestFor": "Fuzzy surfaces",
+      "avoidWhen": "General mesh intersections",
+      "externalRepos": [
+        {
+          "title": "Procedural Pixels · Shell texturing vs raymarching",
+          "engine": "Unity",
+          "url": "https://www.proceduralpixels.com/blog/shell-texturing-vs-raymarching",
+          "notes": "Jan Mróz · Procedural Pixels"
+        }
+      ]
+    },
+    "foliage/gpu-brush": {
+      "summary": "Paint grass or flowers, erase patches and compare the RGB mask with the culled instance list.",
+      "mobileTier": "Enable distance thinning",
+      "tbdrNotes": "Estimates exclude alignment, cache and compression.",
+      "textureTaps": "GPU density and instance storage",
+      "memoryNotes": "Culling scans 65,536 cells. WebGL2 uses a simplified 128² CPU grid.",
+      "gains": "Paint grass or flowers, erase patches and compare the RGB mask with the culled instance list.",
+      "sacrifices": "Culling scans 65,536 cells. WebGL2 uses a simplified 128² CPU grid.",
+      "bestFor": "Local vegetation editing",
+      "avoidWhen": "Exact mesh picking",
+      "externalRepos": [
+        {
+          "title": "Procedural Pixels · Custom GPU-Driven rendering in Unity",
+          "engine": "Unity",
+          "url": "https://www.proceduralpixels.com/blog/custom-gpu-driven-rendering-in-unity",
+          "notes": "Jan Mróz · Procedural Pixels"
+        }
+      ]
+    },
     "foliage/masked-leaf-tree": {
       "summary": "Blender hair particles distribute masked leaf cards over two solid birch crowns. Edited radial normals keep the light continuous across the leaf patches.",
       "mobileTier": "Use detailed cards on foreground trees. The background grove uses instanced trunks and simplified solid crowns.",

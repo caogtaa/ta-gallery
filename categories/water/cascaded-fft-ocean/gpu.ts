@@ -68,7 +68,9 @@ export function createSimulation(device: GPUDevice, canvas: HTMLCanvasElement) {
   const integrate = kernel(shader(variance), 'integrate', [{ buffer: initial }, { buffer: energy }], [3]);
   const horizontal = kernel(fft, 'horizontal', [{ buffer: initial }, { buffer: rows }], [256, 3]);
   const vertical = kernel(fft, 'vertical', [null, { buffer: rows }, disp, slope, { buffer: foam }], [256, 3]);
-  const propagate = waves.map((w, i) => kernel(wave, 'propagate', [w, waves[1 - i]], [32, 32]));
+  const pick = device.createTexture({size:[1,1],format:'rgba16float',usage:T.RENDER_ATTACHMENT|T.TEXTURE_BINDING});
+  const pickDepth = device.createTexture({size:[1,1],format:'depth24plus',usage:T.RENDER_ATTACHMENT});
+  const propagate = waves.map((w, i) => kernel(wave, 'propagate', [w, waves[1 - i], pick.createView()], [32, 32]));
   const module = shader(ocean);
   function renderPipeline(vertex: string, fragment: string, mesh = false, heat?: typeof coverage.layer) {
     return device.createRenderPipeline({
@@ -92,7 +94,7 @@ export function createSimulation(device: GPUDevice, canvas: HTMLCanvasElement) {
         module,
         entryPoint: fragment,
         constants: fragment === 'ocean' ? { skipHullDiscard: Number(heat === 'geometry' || heat === 'depth') } : undefined,
-        targets: [heat ? countTarget() : { format }],
+        targets: [heat ? countTarget() : { format: fragment === 'pickUV' ? 'rgba16float' : format }],
       },
       depthStencil: heat === 'geometry'
         ? undefined
@@ -102,6 +104,8 @@ export function createSimulation(device: GPUDevice, canvas: HTMLCanvasElement) {
   const reflection = renderPipeline('reflection', 'paint', true);
   const hullGroups = (pipeline: GPURenderPipeline) =>
     waves.map((w) => bind(pipeline, [disp, null, sampler, w]));
+  const picking = renderPipeline('pickGrid','pickUV');
+  const pickGroups = hullGroups(picking);
   const reflected = hullGroups(reflection);
   function layers(heat?: typeof coverage.layer) {
     const sky = renderPipeline('fullscreen', 'sky', false, heat);
@@ -192,6 +196,20 @@ export function createSimulation(device: GPUDevice, canvas: HTMLCanvasElement) {
       seed(encoder, stamp(0));
       integrate(encoder, stamp(1));
     }
+    const pickingNow = values[39] > 0 && values[54] === 2;
+    if (pickingNow) {
+      // Use the previous displayed displacement before this frame overwrites it.
+      const pass = encoder.beginRenderPass({
+        label:'Pick ocean',
+        colorAttachments:[{view:pick.createView(),clearValue:[0,0,0,0],loadOp:'clear',storeOp:'store'}],
+        depthStencilAttachment:{view:pickDepth.createView(),depthClearValue:1,depthLoadOp:'clear',depthStoreOp:'discard'},
+      });
+      pass.setPipeline(picking);
+      pass.setBindGroup(0,pickGroups[ping]);
+      pass.setIndexBuffer(grid,'uint32');
+      pass.drawIndexed(nx*ny*6);
+      pass.end();
+    }
     horizontal(encoder, stamp(2));
     vertical(encoder, stamp(3));
     const step = values[39] > 0;
@@ -259,10 +277,10 @@ export function createSimulation(device: GPUDevice, canvas: HTMLCanvasElement) {
         pixels: coverage.pixels,
         fill: coverage.sample,
       },
-      activeRtCount: drawBoat ? 4 : 2,
-      passes: 3 + Number(step) + Number(drawBoat) + 2 * Number(reset),
-      drawCalls: map ? 1 : 1 + Number(!coverage.core) + 2 * Number(drawBoat),
-      triangles: map ? 1 : Number(!coverage.core) + nx * ny * 2 + (drawBoat ? launch.length / 9 : 0),
+      activeRtCount: (drawBoat ? 4 : 2) + 2 * Number(pickingNow),
+      passes: 3 + Number(pickingNow) + Number(step) + Number(drawBoat) + 2 * Number(reset),
+      drawCalls: map ? 1 : 1 + Number(pickingNow) + Number(!coverage.core) + 2 * Number(drawBoat),
+      triangles: map ? 1 : Number(!coverage.core) + nx * ny * 2 * (1 + Number(pickingNow)) + (drawBoat ? launch.length / 9 : 0),
       estimatedRtBandwidthMb:
         (w * h * (drawBoat ? 14 : 12) + cells * 16 + (step ? 256 * 256 * 8 : 0)) / 1048576,
     };

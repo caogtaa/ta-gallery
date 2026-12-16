@@ -149,6 +149,7 @@ function pickPrimaryFragmentShader(coreDir: string): string | null {
       f.includes('raymarch') ||
       f.includes('kuwahara') ||
       f === 'wash.frag.glsl' ||
+      f === 'vortex.frag.glsl' ||
       f.includes('screen-outline') ||
       f.includes('anime-npr') ||
       f.includes('fractal-dither') ||
@@ -279,7 +280,10 @@ function main() {
         for (const file of fs.readdirSync(coreDir).filter(f => /\.(vert|frag)\.glsl$/.test(f) || ['wet.glsl','bands.glsl'].includes(f)).sort()) {
           const src = path.join(coreDir,file);
           const key = [catName,techName,file].join('/');
-          const variants = key === 'npr/face-shadow-lab/portrait.frag.glsl' ? ['','AUXILIARY']
+          const variants = techName === 'shell-moss' ? ['', 'RAY=1']
+            : techName === 'river-transport' && file.startsWith('bank.') ? ['', 'WATER=0']
+            : techName === 'stateless-vortex' && file === 'vortex.frag.glsl' ? ['', 'DIRECT']
+            : key === 'npr/face-shadow-lab/portrait.frag.glsl' ? ['','AUXILIARY']
             : techName === 'pixel-art-grass-astra' && file === 'stone.frag.glsl' ? ['', 'MIRROR']
             : techName === 'pixel-art-grass-astra' && file.startsWith('field.') ? ['GRASS', 'GROUND']
             : key === 'vfx-decals/fluid-fire/simulation.frag.glsl'

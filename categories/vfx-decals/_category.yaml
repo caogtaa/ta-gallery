@@ -49,3 +49,9 @@ decision_guide:
   - scenario: 大量同形网格的有状态动画
     recommended_id: vfx-decals/compute-blocks
     reason: 从波浪切到排斥、拆分或重力，比较 GPU 保留速度与 WebGL2 解析动画的区别。
+  - scenario: 静态模型表面风化
+    recommended_id: vfx-decals/mesh-embers
+    reason: 观察环结沿燃烧带瓦解或重组，切换发射带、出生点、粒子和完整合成。
+  - scenario: 循环风暴与法术
+    recommended_id: vfx-decals/stateless-vortex
+    reason: 用交叉长带卷出漏斗状风暴。展开单条网格检查三角形和连续 UV，再对比加权 OIT 与直接混合。

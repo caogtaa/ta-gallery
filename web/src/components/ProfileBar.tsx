@@ -179,6 +179,14 @@ export function ProfileBar({ sides, core, mode, layer, onCore, onMode, onLayer }
             {(en ? ['Render', 'Fill rate', 'Overdraw'] : ['正常渲染', '屏幕填充率', 'Overdraw 热力图'])[i]}
           </button>
         ))}
+        {!sides.some((s) => s.tech.id === 'post-processing/depth-cost') && (
+          <a
+            href={`?view=lab&mode=single&lang=${en ? 'en' : 'zh'}&tech=post-processing/depth-cost`}
+            className="px-2 text-cyan-200 hover:underline"
+          >
+            {en ? 'Overdraw lab' : 'Overdraw 实验'}
+          </a>
+        )}
         {mode !== 'off' && (
           <select
             className="ml-1 rounded border border-white/15 bg-[#191b21] px-2 py-1 text-cyan-200"

@@ -1,0 +1,60 @@
+id: vfx-decals/mesh-embers
+title: GPU 三角形采样与间接绘制 · 模型粒子化溶解
+title_en: GPU Triangle Sampling & Indirect Draw · Dissolve Embers
+category: vfx-decals
+order: 11
+tags:
+  - procedural-pixels
+  - Mesh Dissolve
+  - Compute
+  - Indirect Draw
+summary: 观察环结沿燃烧带瓦解或重组，切换发射带、出生点、粒子和完整合成。
+backend:
+  min_api: WebGPU_Vulkan_Metal
+  webgl_support: webgpu
+  required_features:
+    - compute_shader
+  precision:
+    position: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 降低粒子容量和粒径
+  tbdr_notes: 估算不含对齐、缓存和压缩。
+  early_z_impact: alpha_test_break
+  overdraw_risk: high
+cost_profile:
+  extra_passes: 2
+  render_targets:
+    - name: Canvas
+      scale: "1"
+      format: BGRA8
+      bytes_per_pixel: 4
+    - name: Depth
+      scale: "1"
+      format: Depth24Plus
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: 从存储缓冲读取索引和状态
+  alu_level: medium
+  bandwidth_level: high
+  memory_notes: 每个槽 48 B，另有 4 B 存活编号。用分阶段时间区分发射、模拟和小三角形成本。WebGL2 回退从顶点生成解析点精灵。
+tradeoffs:
+  gains: 观察环结沿燃烧带瓦解或重组，切换发射带、出生点、粒子和完整合成。
+  sacrifices: 固定阈值后比较 Billboard 与立方体。三角形被等频选取，面内均匀不保证不同面积的面之间均匀。重组让粒子飞回出生点，不能精确倒放风场。出生点视图只显示当前存活样本。
+  best_for: 静态模型表面风化
+  avoid_when: 任意蒙皮模型直接发射
+  fallback_to: null
+  upgrade_to: null
+porting_hazards: []
+demo:
+  mode: webgpu
+  scene: vfx-arena
+  entry: ./demo.ts
+  external_repos:
+    - title: Procedural Pixels · Implementing mesh dissolve effect from scratch
+      engine: Unity
+      url: https://www.proceduralpixels.com/blog/implementing-mesh-dissolve-effect-from-scratch
+      notes: Jan Mróz · Procedural Pixels
+    - title: Procedural Pixels · Optimizing GPU-driven particle system to run 4x faster
+      engine: Unity
+      url: https://www.proceduralpixels.com/blog/optimizing-gpu-driven-particle-system-to-run-4x-faster
+      notes: Jan Mróz · Procedural Pixels

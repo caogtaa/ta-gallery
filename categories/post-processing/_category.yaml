@@ -47,3 +47,6 @@ decision_guide:
   - scenario: 现代 3A 开放世界解决高光闪烁、细线锯齿与分辨率性能缩放
     recommended_id: post-processing/taa-and-upscaling
     reason: Halton 抖动 + 蒙皮 Motion Vectors + YCoCg 方差裁剪是 TAA/FSR2/DLSS 基石，但强依赖引擎运动矢量管线
+  - scenario: 定位片元和深度瓶颈
+    recommended_id: post-processing/depth-cost
+    reason: 固定镜头和层数，切换提交顺序、深度预绘与材质路径，比较热力图和 GPU 时间。

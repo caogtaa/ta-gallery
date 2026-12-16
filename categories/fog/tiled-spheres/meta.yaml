@@ -1,0 +1,82 @@
+id: fog/tiled-spheres
+title: 解析球体积分与 Compute 屏幕分块 · 灯笼光雾
+title_en: Analytic Fog Spheres & Compute Tiles · Garden Lanterns
+category: fog
+order: 7
+tags:
+  - procedural-pixels
+  - Tiled
+  - Tile Culling
+  - Bucket
+  - analytic sphere
+summary: 在庭院里切换局部光雾与指数雾，观察灯笼、桥栏和枝叶如何截断雾层。对比逐球、全屏分块与实例分块。
+backend:
+  min_api: WebGPU_Vulkan_Metal
+  webgl_support: webgpu
+  required_features:
+    - compute_shader
+  precision:
+    position: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 增大 Tile 或减少雾球
+  tbdr_notes: 估算不含对齐、缓存和压缩。
+  early_z_impact: none
+  overdraw_risk: high
+cost_profile:
+  extra_passes: 2
+  render_targets:
+    - name: Canvas
+      scale: "1"
+      format: BGRA8
+      bytes_per_pixel: 4
+    - name: Depth
+      scale: "1"
+      format: Depth24Plus
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: 分块路径每个着色像素读取一次场景深度，雾球从存储缓冲读取。
+  alu_level: high
+  bandwidth_level: high
+  memory_notes: 每块 128 B，按需扩容至历史峰值，最多 16 MiB。庭院使用 16 层 256² RGBA8 材质纹理。WebGL2 回退全屏遍历。
+tradeoffs:
+  gains: 按场景深度截断解析弦长。分块合并局部雾贡献，减少重复混合。
+  sacrifices: 每块最多 31 个索引。局部雾采用加法近似，不计算体积阴影。
+  best_for: 同屏大量局部光晕
+  avoid_when: 任意形状烟云
+  fallback_to: null
+  upgrade_to: null
+porting_hazards: []
+demo:
+  mode: webgpu
+  scene: fog-valley
+  entry: ./demo.ts
+  external_repos:
+    - title: Procedural Pixels · Volumetric fog without the raymarching cost
+      engine: Unity
+      url: https://www.proceduralpixels.com/blog/volumetric-fog-without-the-raymarching-cost
+      notes: Jan Mróz · Procedural Pixels
+    - title: Procedural Pixels · I Made My Volumetric Fog 2x Faster
+      engine: Unity
+      url: https://www.proceduralpixels.com/blog/i-made-my-volumetric-fog-2x-faster
+      notes: Jan Mróz · Procedural Pixels
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/analytic.frag.glsl
+    work_registers: 31
+    uniform_registers: 32
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.16
+      load_store: 0
+      texture: 0.5
+      varying: 0.25
+      bound: texture
+    longest_path_cycles:
+      arithmetic: 0.94
+      load_store: 2
+      texture: 0.5
+      varying: 0.25
+      bound: load_store (dynamic-loop/iter)

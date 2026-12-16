@@ -35,3 +35,6 @@ decision_guide:
   - scenario: 3A 开放世界 8~16+ 材质层 + 道路贴花耦合 + 电影级微几何起伏
     recommended_id: terrain/rvt-and-tessellation
     reason: 用运行时虚拟纹理把多层混合烘焙进物理页缓存实现主 Pass O(1) 采样，并由 Compute 驱动无缝细分
+  - scenario: 快速试验地貌
+    recommended_id: terrain/slab-erosion
+    reason: 对比侵蚀前后的山脊，改变阈值层数、邻域半径和迭代次数，观察高度和坡度。

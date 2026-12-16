@@ -1,3 +1,4 @@
+@group(0) @binding(3) var picked:texture_2d<f32>;
 @group(0) @binding(1) var last:texture_2d<f32>;
 @group(0) @binding(2) var next:texture_storage_2d<rgba16float,write>;
 fn height(p:vec2i)->f32 { return textureLoad(last,clamp(p,vec2i(0),vec2i(255)),0).x; }
@@ -19,8 +20,10 @@ fn propagate(@builtin(global_invocation_id) id:vec3u) {
   // Zero-mean pressure pulses leave a trough around each crest.
   let radius=4.*stern*stern+2.*beam*beam;
   let thrust=select(exp(-radius),0.,f.flags.x>0.);
-  let click=distance(f.brush.xy,p);
-  let impulse=f.brush.z*exp(-click*click*3.);
+  var brush=f.brush.xyz;
+  if(brush.z>1.5){brush=textureLoad(picked,vec2i(0),0).xyz;}
+  let click=distance(brush.xy,p);
+  let impulse=brush.z*exp(-click*click*3.);
   let edge=1.-smoothstep(.42,.5,max(abs(uv.x-.5),abs(uv.y-.5)));
   let force=(1.-radius)*thrust*24.;
   let v=(h.y+dt*(16.*lap/(step*step)-.68*h.y+force)+impulse*7.*(1.-click*click*3.))*edge;

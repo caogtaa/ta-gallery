@@ -1,0 +1,82 @@
+id: water/river-transport
+title: 交错网格浅水输运 · 地形约束动态河流
+title_en: Staggered Shallow-Water Transport · Terrain River
+category: water
+order: 12
+tags:
+  - procedural-pixels
+  - staggered grid
+  - river
+  - Flow Mapping
+  - Heightfield Normals
+summary: 调节来水、河床摩擦和落差，拖动注水，检查干床上的推进、水量与流速。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - render_to_texture
+  precision:
+    position: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 限制补步次数
+  tbdr_notes: 估算不含对齐、缓存和压缩。
+  early_z_impact: alpha_test_break
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 3
+  render_targets:
+    - name: River A
+      scale: 256²
+      format: RGBA32F
+      bytes_per_pixel: 16
+    - name: River B
+      scale: 256²
+      format: RGBA32F
+      bytes_per_pixel: 16
+  texture_taps_per_pixel: 水面片元读取两次细浪斜率。顶点阶段重建相邻四格水位与坡度。
+  alu_level: high
+  bandwidth_level: high
+  memory_notes: 两张 256² RGBA32F 共 2 MiB，半浮点回退共 1 MiB。另有 513² 河床和带 mip 的 512² RG8 细浪。
+tradeoffs:
+  gains: 调节来水、河床摩擦和落差，拖动注水，检查干床上的推进、水量与流速。
+  sacrifices: 单层高度场无法模拟翻卷。限制输运深度以抑制振荡，深水流量偏低。
+  best_for: 河道与浅滩
+  avoid_when: 翻卷浪花
+  fallback_to: null
+  upgrade_to: null
+porting_hazards: []
+demo:
+  mode: webgl2
+  scene: water-cove
+  entry: ./demo.ts
+  external_repos:
+    - title: Procedural Pixels · Fast realtime water simulation
+      engine: Unity
+      url: https://www.proceduralpixels.com/blog/fast-realtime-water-simulation
+      notes: Jan Mróz · Procedural Pixels
+    - title: Procedural Pixels · Making a realtime simulated river
+      engine: Unity
+      url: https://www.proceduralpixels.com/blog/making-a-realtime-simulated-river
+      notes: Jan Mróz · Procedural Pixels
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/bank.frag.glsl
+    work_registers: 32
+    uniform_registers: 50
+    stack_spilling: false
+    has_late_zs_update: true
+    shortest_path_cycles:
+      arithmetic: 0.06
+      load_store: 0
+      texture: 0
+      varying: 0.5
+      bound: varying
+    longest_path_cycles:
+      arithmetic: 1.88
+      load_store: 0
+      texture: 0.5
+      varying: 1.25
+      bound: arith_fma

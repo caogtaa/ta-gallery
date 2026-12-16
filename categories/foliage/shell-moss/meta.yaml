@@ -1,0 +1,67 @@
+id: foliage/shell-moss
+title: Shell 壳层与射线步进 · 绒苔覆盖岩石
+title_en: Shell Layers vs Ray Marching · Mossy Stones
+category: foliage
+order: 15
+tags:
+  - procedural-pixels
+  - Shell Texturing
+  - Raymarching
+summary: 在同一组苔石上切换实例壳层和着色器内逐层求交，近看绒毛边缘。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: []
+  precision:
+    position: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 减小层数或步数
+  tbdr_notes: 关注屏幕填充和混合。
+  early_z_impact: depth_write_break
+  overdraw_risk: high
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: 程序化方向哈希，无毛发贴图
+  alu_level: high
+  bandwidth_level: low
+  memory_notes: 检查层数、三角形数和三种 Overdraw 口径。射线版本的循环工作量无法由热力图直接表达。
+tradeoffs:
+  gains: 在同一组苔石上切换实例壳层和着色器内逐层求交，近看绒毛边缘。
+  sacrifices: 固定层数和步数再比较。壳层采用三角近似，射线按理想球求交，轮廓可能略有差异。球内视角和任意形状的网格不适用本解析步进。
+  best_for: 苔藓或绒毛近景
+  avoid_when: 任意拓扑求交
+  fallback_to: null
+  upgrade_to: null
+porting_hazards: []
+demo:
+  mode: webgl2
+  scene: foliage-meadow
+  entry: ./demo.ts
+  external_repos:
+    - title: Procedural Pixels · Shell texturing vs raymarching
+      engine: Unity
+      url: https://www.proceduralpixels.com/blog/shell-texturing-vs-raymarching
+      notes: Jan Mróz · Procedural Pixels
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/moss.frag.glsl
+    work_registers: 32
+    uniform_registers: 44
+    stack_spilling: false
+    has_late_zs_update: true
+    shortest_path_cycles:
+      arithmetic: 0.94
+      load_store: 0
+      texture: 0
+      varying: 0.5
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 1.53
+      load_store: 0
+      texture: 0
+      varying: 0.5
+      bound: arith_fma

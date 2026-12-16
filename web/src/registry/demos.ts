@@ -1,6 +1,32 @@
 import type { TechniqueFactory } from '@shared/types/technique';
 
 const DEMO_LOADERS: Record<string, () => Promise<TechniqueFactory>> = {
+  'fog/tiled-spheres': async () => {
+    const mod = await import('@categories/fog/tiled-spheres/demo');
+    const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
+    const garden = await mod.loadGarden();
+    return () => mod.createRuntime(adapter,garden);
+  },
+  'vfx-decals/mesh-embers': async () => {
+    const mod = await import('@categories/vfx-decals/mesh-embers/demo');
+    const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
+    return () => mod.createRuntime(adapter);
+  },
+  'foliage/sliding-trails': async () => (await import('@categories/foliage/sliding-trails/demo')).createRuntime,
+  'foliage/shell-moss': async () => (await import('@categories/foliage/shell-moss/demo')).createRuntime,
+  'foliage/gpu-brush': async () => {
+    const mod = await import('@categories/foliage/gpu-brush/demo');
+    const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
+    return () => mod.createRuntime(adapter);
+  },
+  'vfx-decals/stateless-vortex': async () => (await import('@categories/vfx-decals/stateless-vortex/demo')).createRuntime,
+  'terrain/slab-erosion': async () => {
+    const mod = await import('@categories/terrain/slab-erosion/demo');
+    const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
+    return () => mod.createRuntime(adapter);
+  },
+  'water/river-transport': async () => (await import('@categories/water/river-transport/demo')).createRuntime,
+  'post-processing/depth-cost': async () => (await import('@categories/post-processing/depth-cost/demo')).createRuntime,
   'rain/character-rain': async () => (await import('@categories/rain/character-rain/demo')).createRuntime,
   'npr/toon-sss': async () => (await import('@categories/npr/toon-sss/demo')).createRuntime,
   'npr/nylon-weave': async () => (await import('@categories/npr/nylon-weave/demo')).createRuntime,

@@ -152,6 +152,13 @@ function main() {
             }))
         : [];
 
+      // Keep the displayed WGSL identical to the composed module sent to WebGPU.
+      for (const file of coreFiles) {
+        if (file.filename.endsWith('.wgsl') && file.content.startsWith('// @include study.wgsl')) {
+          const shared = fs.readFileSync(path.join(ROOT, 'shared/harness/study.wgsl'), 'utf8');
+          file.content = shared + '\n' + file.content;
+        }
+      }
       const relBase = `categories/${catName}/${techName}`;
       techniques.push({
         ...meta,

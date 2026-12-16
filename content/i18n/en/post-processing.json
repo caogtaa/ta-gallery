@@ -4,6 +4,25 @@
     "description": "Ten major post-processing families unifying modern HDR pipelines with QianMo's X-PostProcessing-Library (sub-algorithms switched via technique controls): Color Adjustment & Tonemapping/LUT, Dual Kawase Bloom, SSAO/GTAO, Image Blur & Bokeh DoF (11 modes), Glitch Art (10 cyberpunk modes), Geometric Pixelize (8 modes), Edge Detection & Neon Contours (7 modes), Vignette & CRT Framing (5 modes), FXAA 3.11, and TAA/FSR2."
   },
   "techniques": {
+    "post-processing/depth-cost": {
+      "summary": "Fix the view and layer count. Change submission order, prepass and fragment work, then compare coverage with GPU time.",
+      "mobileTier": "Fix the camera for comparisons",
+      "tbdrNotes": "Inspect fill rate and blending.",
+      "textureTaps": "Arithmetic loops without textures",
+      "memoryNotes": "Prepasses add geometry work. Compare GPU timings in normal mode.",
+      "gains": "Fix the view and layer count. Change submission order, prepass and fragment work, then compare coverage with GPU time.",
+      "sacrifices": "Prepasses add geometry work. Compare GPU timings in normal mode.",
+      "bestFor": "Depth and shading studies",
+      "avoidWhen": "Hardware counters",
+      "externalRepos": [
+        {
+          "title": "Procedural Pixels · Everything I know about the overdraw",
+          "engine": "Unity",
+          "url": "https://www.proceduralpixels.com/blog/what-is-overdraw",
+          "notes": "Jan Mróz · Procedural Pixels"
+        }
+      ]
+    },
     "post-processing/tonemapping-lut": {
       "summary": "Compresses unbounded linear HDR radiance via AgX, ACES Filmic, PBR Neutral, or Reinhard, then layers 16-cubed 3D LUT grading and X-PostProcessing-Library ColorAdjustment sub-modes (Contrast/Saturation/Hue, Bleach Bypass, Lens Filter, White Balance, Technicolor, Sepia).",
       "mobileTier": "A mandatory final composite pass for every modern 3D mobile and cross-platform project. Pack tonemapping, LUT, bloom composite, and color adjustment into one Uber-Post pass to save TBDR bandwidth.",

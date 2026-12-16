@@ -36,7 +36,7 @@
 
 平面反射与法线扰动采样的讨论见 [GPU Gems 2 第 19 章，水面渲染部分](https://developer.nvidia.com/gpugems/gpugems2/part-ii-shading-lighting-and-shadows/chapter-19-generic-refraction-simulation)。
 
-局部波场以 (0, −3) m 为中心，宽 48 m。两张 256² RGBA16F 纹理交替存储高度、速度和尾迹。用五点拉普拉斯更新阻尼波动方程，传播速度 4 m/s，边缘吸收。船尾和点击都施加中心与外圈方向相反的脉冲，减小水位漂移。单步限制为 30 ms，低帧率时局部波相对频谱会放慢。高度场无法模拟翻卷空腔、飞溅粒子或双向刚体受力。空间离散方法见 [Langtangen《Finite difference methods for wave motion》](https://hplgit.github.io/INF5620/doc/pub/main_wave.pdf)。
+局部波场以 (0, −3) m 为中心，宽 48 m。两张 256² RGBA16F 纹理交替存储高度、速度和尾迹。用五点拉普拉斯更新阻尼波动方程，传播速度 4 m/s，边缘吸收。点击海面时按需重绘位移网格的单个像素，取最近可见三角形插值出的位移前坐标作为局部波场落点。船尾和点击都施加中心与外圈方向相反的脉冲，减小水位漂移。单步限制为 30 ms，低帧率时局部波相对频谱会放慢。高度场无法模拟翻卷空腔、飞溅粒子或双向刚体受力。空间离散方法见 [Langtangen《Finite difference methods for wave motion》](https://hplgit.github.io/INF5620/doc/pub/main_wave.pdf)。
 
 ## 调试顺序
 

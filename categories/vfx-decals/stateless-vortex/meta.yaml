@@ -1,0 +1,86 @@
+id: vfx-decals/stateless-vortex
+title: Vertex ID 交叉长带与加权 OIT · 程序化龙卷风
+title_en: Vertex ID Crossed Ribbons & Weighted OIT · Procedural Tornado
+category: vfx-decals
+order: 12
+tags:
+  - procedural-pixels
+  - Stateless Particles
+  - Tornado
+  - Vertex ID
+  - Crossed Ribbons
+  - Weighted OIT
+summary: 用交叉长带卷出漏斗状风暴。展开单条网格检查三角形和连续 UV，再对比加权 OIT 与直接混合。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: []
+  precision:
+    position: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 优先减小带宽与长带数量，低端设备可切换直接混合。
+  tbdr_notes: 全分辨率双浮点附件需要混合与回读。先比较覆盖率，再看分段数。
+  early_z_impact: none
+  overdraw_risk: high
+cost_profile:
+  extra_passes: 2
+  render_targets:
+    - name: Arena
+      scale: "1"
+      format: SRGBA8
+      bytes_per_pixel: 4
+    - name: Depth
+      scale: "1"
+      format: D24
+      bytes_per_pixel: 4
+    - name: Weighted color
+      scale: "1"
+      format: RGBA16F
+      bytes_per_pixel: 8
+    - name: Optical depth
+      scale: "1"
+      format: R16F
+      bytes_per_pixel: 2
+  texture_taps_per_pixel: 长带 3 次噪声，完整场景额外读 1 次深度。合成读 2 至 3 个附件。
+  alu_level: medium
+  bandwidth_level: high
+  memory_notes: 无逐条状态缓冲。OIT 附件共 10 B/像素，场景颜色和深度另计约 8 B/像素。
+tradeoffs:
+  gains: 一次实例绘制生成交叉螺旋带，透明合成无需对长带排序。
+  sacrifices: 加权颜色近似遮挡，高重叠会增大填充和混合开销。
+  best_for: 循环风暴与法术
+  avoid_when: 历史相关碰撞
+  fallback_to: null
+  upgrade_to: null
+porting_hazards: []
+demo:
+  mode: webgl2
+  scene: vfx-arena
+  entry: ./demo.ts
+  external_repos:
+    - title: Procedural Pixels · Stateless particles - rendering without a mesh
+      engine: Unity
+      url: https://www.proceduralpixels.com/blog/stateless-particles---rendering-without-a-mesh
+      notes: Jan Mróz · Procedural Pixels
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/vortex.frag.glsl
+    work_registers: 32
+    uniform_registers: 34
+    stack_spilling: false
+    has_late_zs_update: true
+    shortest_path_cycles:
+      arithmetic: 0.09
+      load_store: 0
+      texture: 0.25
+      varying: 0
+      bound: texture
+    longest_path_cycles:
+      arithmetic: 1.06
+      load_store: 0
+      texture: 1
+      varying: 2
+      bound: varying

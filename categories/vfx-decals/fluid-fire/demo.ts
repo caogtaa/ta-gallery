@@ -1,3 +1,4 @@
+import { pointerNdc } from '@shared/harness/surface-pointer';
 import * as THREE from 'three';
 import type { TechniqueControlDef, TechniqueRuntime, ViewportRect } from '@shared/types/technique';
 import { computeLightDirection } from '@shared/harness/shader-utils';
@@ -39,12 +40,8 @@ export function createFluidFireRuntime(): TechniqueRuntime {
   let pointer = -1;
   const listeners = new AbortController();
 
-  function locate(e: PointerEvent, initial: boolean) {
-    const rect = canvas.getBoundingClientRect(), vp = viewport;
-    const x = e.clientX-rect.left, y = rect.bottom-e.clientY;
-    if (initial && (x<vp.scissorX || x>=vp.scissorX+vp.scissorWidth ||
-        y<vp.scissorY || y>=vp.scissorY+vp.scissorHeight)) return false;
-    cursor.set(2*(x-vp.x)/vp.width-1,2*(y-vp.y)/vp.height-1);
+  function locate(e: PointerEvent) {
+    if (!pointerNdc(e, canvas, viewport, cursor)) return false;
     ray.setFromCamera(cursor,cameraCopy);
     if (!ray.ray.intersectPlane(plane,hit)) return false;
     hit.sub(stage.scene.position).sub(base);
@@ -55,7 +52,7 @@ export function createFluidFireRuntime(): TechniqueRuntime {
     canvas = element;
     const options = { capture:true, signal:listeners.signal };
     canvas.addEventListener('pointerdown',e => {
-      if (!e.isPrimary || e.button!==0 || !locate(e,true)) return;
+      if (!e.isPrimary || e.button!==0 || !locate(e)) return;
       const ring = params.scene==='ring';
       if (!ring && cursor.y<handle.y) {
         // The grip extends below the emitter. Raycast it as well as the hot tip.
@@ -68,7 +65,7 @@ export function createFluidFireRuntime(): TechniqueRuntime {
       goal.copy(handle);
     },options);
     canvas.addEventListener('pointermove',e => {
-      if (e.pointerId!==pointer || !locate(e,false)) return;
+      if (e.pointerId!==pointer || !locate(e)) return;
       goal.copy(cursor).add(offset);
       goal.x = THREE.MathUtils.clamp(goal.x,-2.8,2.8);
       goal.y = THREE.MathUtils.clamp(goal.y,params.scene==='ring' ? .34 : -.16,2.5);

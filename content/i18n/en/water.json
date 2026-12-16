@@ -4,6 +4,31 @@
     "description": "From mobile zero-RT dual-normal, Valve flow-map, and tiled directional flow water, iconic Wind Waker cel-shaded toon ocean, through depth-buffer Beer-Lambert absorption, refraction, and underwater caustics, Gerstner physical waves with oblique planar reflection, infinite projected-grid oceans with Bruneton slope-variance BRDF and wave-overlay hull clipping, seamless above/below waterline meniscus transitions with Snell's Window, to GPU real-time 2D shallow-water PDE ripples, tidal shallows with wetting and drying, Eulerian Navier-Stokes vortices, and flagship compute FFT oceans with SPH particle fluids."
   },
   "techniques": {
+    "water/river-transport": {
+      "summary": "Adjust the inlet, friction and drop, then drag to inject water and inspect the advancing front.",
+      "mobileTier": "Bound the substeps",
+      "tbdrNotes": "Estimates exclude alignment, cache and compression.",
+      "textureTaps": "Two ripple samples per water fragment. Four neighboring cell levels per vertex.",
+      "memoryNotes": "Two 256² RGBA32F targets (2 MiB total, 1 MiB with the FP16 fallback), a 513² bed and a mipmapped 512² ripple texture.",
+      "gains": "Adjust the inlet, friction and drop, then drag to inject water and inspect the advancing front.",
+      "sacrifices": "Capped transport underestimates deep flow. A height field cannot represent overturning waves.",
+      "bestFor": "Rivers and shoals",
+      "avoidWhen": "Breaking wave sheets",
+      "externalRepos": [
+        {
+          "title": "Procedural Pixels · Fast realtime water simulation",
+          "engine": "Unity",
+          "url": "https://www.proceduralpixels.com/blog/fast-realtime-water-simulation",
+          "notes": "Jan Mróz · Procedural Pixels"
+        },
+        {
+          "title": "Procedural Pixels · Making a realtime simulated river",
+          "engine": "Unity",
+          "url": "https://www.proceduralpixels.com/blog/making-a-realtime-simulated-river",
+          "notes": "Jan Mróz · Procedural Pixels"
+        }
+      ]
+    },
     "water/cascaded-fft-ocean": {
       "summary": "Inspect three directional JONSWAP bands, their inverse transforms, choppy displacement, slope, breaking foam and the boat's local wake. Click the water to launch a wave.",
       "mobileTier": "Requires WebGPU. The low tier reduces projected grid density. GPU timings require timestamp queries.",

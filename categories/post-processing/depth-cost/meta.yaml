@@ -1,0 +1,69 @@
+id: post-processing/depth-cost
+title: 深度预绘、裁剪与透明混合 · Overdraw 受控实验
+title_en: Depth Prepass, Cutout & Blending · Overdraw Lab
+category: post-processing
+order: 11
+tags:
+  - procedural-pixels
+  - Early Z
+  - Overdraw
+  - Depth Prepass
+  - Alpha Clip
+summary: 固定镜头和层数，切换提交顺序、深度预绘与材质路径，比较热力图和 GPU 时间。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: []
+  precision:
+    position: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 固定镜头后再比较不同深度路径
+  tbdr_notes: 关注屏幕填充和混合。
+  early_z_impact: alpha_test_break
+  overdraw_risk: high
+cost_profile:
+  extra_passes: 1
+  render_targets: []
+  texture_taps_per_pixel: 无纹理，循环增加片元算术量
+  alu_level: medium
+  bandwidth_level: low
+  memory_notes: 预绘会增加提交和顶点成本。以正常模式的 GPU 计时为准，热力图只作空间定位。
+tradeoffs:
+  gains: 固定镜头和层数，切换提交顺序、深度预绘与材质路径，比较热力图和 GPU 时间。
+  sacrifices: 暂停动画后改变 ALU 迭代次数，比较几何、深度测试和可见片元。透明混合的顺序会改变外观。回放没有采集硬件片元调用数，也不能直接推断 Early-Z 的命中率。
+  best_for: 定位片元和深度瓶颈
+  avoid_when: 直接推导硬件计数
+  fallback_to: null
+  upgrade_to: null
+porting_hazards: []
+demo:
+  mode: webgl2
+  scene: post-stage
+  entry: ./demo.ts
+  external_repos:
+    - title: Procedural Pixels · Everything I know about the overdraw
+      engine: Unity
+      url: https://www.proceduralpixels.com/blog/what-is-overdraw
+      notes: Jan Mróz · Procedural Pixels
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/gate.frag.glsl
+    work_registers: 32
+    uniform_registers: 40
+    stack_spilling: false
+    has_late_zs_update: true
+    shortest_path_cycles:
+      arithmetic: 0.58
+      load_store: 0
+      texture: 0
+      varying: 0.25
+      bound: arith_fma
+    longest_path_cycles:
+      arithmetic: 1.8
+      load_store: 0
+      texture: 0
+      varying: 0.38
+      bound: arith_fma (dynamic-loop/iter)

@@ -75,7 +75,15 @@ fn atmosphere(d:vec3f)->vec3f {
 }
 
 struct Grid { @builtin(position) clip:vec4f, @location(0) p:vec3f, @location(1) uv:vec2f, @location(2) cell:vec2f }
-@vertex fn grid(@builtin(vertex_index) i:u32)->Grid {
+@vertex fn grid(@builtin(vertex_index) i:u32)->Grid { return displacedGrid(i); }
+// Recover pre-displacement ripple coordinates at the frontmost visible triangle.
+@vertex fn pickGrid(@builtin(vertex_index) i:u32)->Grid {
+  var o=displacedGrid(i);
+  o.clip=vec4f((o.clip.xy-f.brush.xy*o.clip.w)*f.grid.zw,o.clip.zw);
+  return o;
+}
+@fragment fn pickUV(o:Grid)->@location(0) vec4f { return vec4f(o.uv,1.,1.); }
+fn displacedGrid(i:u32)->Grid {
   let pitch=u32(f.grid.x)+1u;
   let cell=vec2f(f32(i%pitch),f32(i/pitch));
   let d=ray((cell/f.grid.xy*2.-1.)*1.18);

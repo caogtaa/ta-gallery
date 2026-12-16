@@ -4,6 +4,50 @@
     "description": "Core real-time combat and cinematic VFX building blocks: hardware-depth soft particles with overdraw fill-rate heatmaps, stepped and motion-interpolated explosion flipbooks, noise dissolve with charred ash and HDR burn rims, screen-space heat haze and chromatic shockwave refraction with foreground depth guards, back-face depth-reconstructed projected decals with angle-stretch fading, and a compute-driven million-particle GPU simulation reference for Unity VFX Graph and UE5 Niagara."
   },
   "techniques": {
+    "vfx-decals/mesh-embers": {
+      "summary": "Watch a knot dissolve or reform. Inspect the emission band, birth positions and live particles.",
+      "mobileTier": "Reduce particle capacity and size",
+      "tbdrNotes": "Estimates exclude alignment, cache and compression.",
+      "textureTaps": "Index and state buffers",
+      "memoryNotes": "48 B per slot and 4 B per live index. WebGL2 approximates with analytic points.",
+      "gains": "Watch a knot dissolve or reform. Inspect the emission band, birth positions and live particles.",
+      "sacrifices": "48 B per slot and 4 B per live index. WebGL2 approximates with analytic points.",
+      "bestFor": "Static surface effects",
+      "avoidWhen": "Skinned mesh emission",
+      "externalRepos": [
+        {
+          "title": "Procedural Pixels · Implementing mesh dissolve effect from scratch",
+          "engine": "Unity",
+          "url": "https://www.proceduralpixels.com/blog/implementing-mesh-dissolve-effect-from-scratch",
+          "notes": "Jan Mróz · Procedural Pixels"
+        },
+        {
+          "title": "Procedural Pixels · Optimizing GPU-driven particle system to run 4x faster",
+          "engine": "Unity",
+          "url": "https://www.proceduralpixels.com/blog/optimizing-gpu-driven-particle-system-to-run-4x-faster",
+          "notes": "Jan Mróz · Procedural Pixels"
+        }
+      ]
+    },
+    "vfx-decals/stateless-vortex": {
+      "summary": "Unroll a crossed ribbon, inspect its UVs and compare weighted OIT with direct alpha blending.",
+      "mobileTier": "Reduce ribbon width and count first. Try direct blending on slower devices.",
+      "tbdrNotes": "Two full-resolution floating-point attachments require blending and a resolve.",
+      "textureTaps": "Three noise samples plus optional scene depth. Resolve reads two or three attachments.",
+      "memoryNotes": "No per-strip state. OIT takes 10 B/pixel plus about 8 B/pixel for the scene.",
+      "gains": "One instanced draw builds the spiral ribbons without sorting them.",
+      "sacrifices": "Weighted colors approximate occlusion. Overlapping ribbons increase fill cost.",
+      "bestFor": "Looping storms",
+      "avoidWhen": "Stateful collisions",
+      "externalRepos": [
+        {
+          "title": "Procedural Pixels · Stateless particles - rendering without a mesh",
+          "engine": "Unity",
+          "url": "https://www.proceduralpixels.com/blog/stateless-particles---rendering-without-a-mesh",
+          "notes": "Jan Mróz · Procedural Pixels"
+        }
+      ]
+    },
     "vfx-decals/domain-blend": {
       "summary": "Expand a sphere through a sunlit courtyard to reveal a rainy night. Orbit to inspect the transition boundary.",
       "mobileTier": "Reduce offscreen resolution first.",

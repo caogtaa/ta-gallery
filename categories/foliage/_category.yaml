@@ -53,3 +53,12 @@ decision_guide:
   - scenario: 次世代百万级开放世界草木（零 CPU 裁切开销 + 远景密度稀释）
     recommended_id: foliage/gpu-driven-nanite-foliage
     reason: Compute Shader 执行视锥+Hi-Z 遮挡剔除与 Indirect Draw，配合微多边形树冠彻底淘汰透明片
+  - scenario: 大地图局部交互
+    recommended_id: foliage/sliding-trails
+    reason: 拖动滚球穿越草坡，对比整图搬移与环形纹理，查看窗口边缘和压痕恢复。
+  - scenario: 苔藓或绒毛近景
+    recommended_id: foliage/shell-moss
+    reason: 在同一组苔石上切换实例壳层和着色器内逐层求交，近看绒毛边缘。
+  - scenario: 编辑局部植被
+    recommended_id: foliage/gpu-brush
+    reason: 拖动绘制草、金色花或紫色花，擦除后查看 RGB 密度图与可见实例数。

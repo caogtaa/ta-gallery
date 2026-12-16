@@ -1,3 +1,5 @@
+import { heightHit, pointerNdc } from '@shared/harness/surface-pointer';
+import { evaluateValleyHeight } from '@shared/scenes/fog-valley';
 import * as THREE from 'three';
 import type { ViewportRect } from '@shared/types/technique';
 
@@ -11,8 +13,8 @@ export function createFogPointer() {
   let tap: PointerEvent | null = null;
   const point = new THREE.Vector2();
   const caster = new THREE.Raycaster();
-  const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.55);
-  const hit = new THREE.Vector3();
+  const bounds = new THREE.Box3(new THREE.Vector3(-15, -1, -19), new THREE.Vector3(15, 20, 11));
+  const guideHeight = (x: number, z: number) => Math.max(evaluateValleyHeight(x, z) + 1.15, -0.55);
 
   function bind(canvas: HTMLCanvasElement) {
     bound = true;
@@ -68,20 +70,10 @@ export function createFogPointer() {
       const burst = !!tap;
       tap = null;
       if (!event) return null;
-      const bounds = canvas.getBoundingClientRect();
-      const x = event.clientX - bounds.left;
-      const y = bounds.bottom - event.clientY;
-      if (
-        x < rect.scissorX ||
-        x >= rect.scissorX + rect.scissorWidth ||
-        y < rect.scissorY ||
-        y >= rect.scissorY + rect.scissorHeight
-      )
-        return null;
-      point.set((2 * (x - rect.x)) / rect.width - 1, (2 * (y - rect.y)) / rect.height - 1);
+      if (!pointerNdc(event, canvas, rect, point)) return null;
       caster.setFromCamera(point, camera);
-      if (!caster.ray.intersectPlane(plane, hit)) return null;
-      if (Math.abs(hit.x) > 15 || Math.abs(hit.z + 4) > 15) return null;
+      const hit = heightHit(caster.ray, bounds, guideHeight, 0.15);
+      if (!hit) return null;
       return { x: hit.x, z: hit.z, burst };
     },
     dispose: () => listeners.abort(),

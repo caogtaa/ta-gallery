@@ -1,3 +1,4 @@
+import { pointerNdc } from '@shared/harness/surface-pointer';
 import * as THREE from 'three';
 import { CopyShader } from 'three/examples/jsm/shaders/CopyShader.js';
 import { computeLightDirection } from '@shared/harness/shader-utils';
@@ -94,34 +95,31 @@ function createOcean(device: GPUDevice) {
   let viewport: ViewportRect,
     listening = false,
     impulse = 0;
-  function attach(element: HTMLCanvasElement, camera: THREE.PerspectiveCamera) {
+  function attach(element: HTMLCanvasElement) {
     listening = true;
-    const start = new THREE.Vector2();
+    const point = new THREE.Vector2();
+    let start: PointerEvent | null = null;
     const options = { signal: events.signal };
-    element.addEventListener('pointerdown', (e) => start.set(e.clientX, e.clientY), options);
+    element.addEventListener('pointerdown', e => {
+      start = e.isPrimary && e.button === 0 && pointerNdc(e,element,viewport,point) ? e : null;
+    },options);
     element.addEventListener(
       'pointerup',
       (e) => {
-        if (e.button !== 0 || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 5) return;
-        const box = element.getBoundingClientRect();
-        const x = e.clientX - box.left,
-          y = e.clientY - box.top;
+        if (start?.pointerId!==e.pointerId || e.button!==0 || Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>5) return;
+        start = null;
         const r = viewport;
-        if (x < r.scissorX || x >= r.scissorX + r.scissorWidth || y < 0 || y >= r.height) return;
-        const u = (x - r.x) / r.width - 0.5,
-          v = y / r.height - 0.5;
+        if (!pointerNdc(e,element,r,point)) return;
         if (frame[46] === 11) {
           const scale = 48 / Math.min(r.scissorWidth, r.height);
-          frame[52] = (x - r.scissorX - r.scissorWidth * 0.5) * scale;
-          frame[53] = v * r.height * scale - 3;
-        } else if ([0, 12].includes(frame[46])) {
-          const ray = new THREE.Vector3(u * 2, -v * 2, 0).unproject(camera).sub(camera.position);
-          const t = -camera.position.y / ray.y;
-          if (!Number.isFinite(t) || t < 0) return;
-          frame[52] = camera.position.x + t * ray.x;
-          frame[53] = camera.position.z + t * ray.z;
-        } else return;
-        if (Math.abs(frame[52]) < 24 && Math.abs(frame[53] + 3) < 24) impulse = 1;
+          frame[52] = (r.x+(point.x+1)*r.width*.5-r.scissorX-r.scissorWidth*.5)*scale;
+          frame[53] = -point.y*r.height*.5*scale-3;
+          impulse = 1;
+        } else if ([0,12].includes(frame[46])) {
+          frame[52] = point.x;
+          frame[53] = point.y;
+          impulse = 2;
+        }
       },
       options,
     );
@@ -136,7 +134,7 @@ function createOcean(device: GPUDevice) {
   };
   const render: TechniqueRuntime['renderViewport'] = (renderer, camera, r, c) => {
     viewport = r;
-    if (!listening) attach(renderer.domElement, camera);
+    if (!listening) attach(renderer.domElement);
     vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     vp.toArray(frame, 0);
     vp.invert().toArray(frame, 16);

@@ -1,5 +1,6 @@
+import { heightHit, surfacePointer } from '@shared/harness/surface-pointer';
 import * as THREE from 'three';
-import type { TechniqueControlDef, TechniqueRuntime, ViewportRect } from '@shared/types/technique';
+import type { TechniqueControlDef, TechniqueRuntime } from '@shared/types/technique';
 import { createRawGLSL3Material, computeLightDirection } from '@shared/harness/shader-utils';
 import { makeBasin } from './basin';
 import wake from './core/wake.frag.glsl?raw';
@@ -39,7 +40,7 @@ const controls: TechniqueControlDef[] = [
     defaultValue: 0,
   },
   { key: 'auto', label: '自动推球 / Auto sweep', type: 'boolean', defaultValue: true },
-  { key: 'orbit', label: '拖动旋转视角 / Orbit', type: 'boolean', defaultValue: false },
+  { key: 'orbit', label: '暂停交互 / Pause interaction', type: 'boolean', defaultValue: false },
   {
     key: 'radius',
     label: '球半径 / Radius',
@@ -146,62 +147,33 @@ export function createTidalShallows(): TechniqueRuntime {
     bytes = 0;
   const dest = new THREE.Vector2(),
     pos = new THREE.Vector2();
-  const events = new AbortController();
-  let canvas: HTMLCanvasElement | undefined, rect: ViewportRect, camera: THREE.PerspectiveCamera;
-  let drag = -1,
-    manualUntil = 0;
-  const ray = new THREE.Raycaster(),
-    hit = new THREE.Vector3(),
-    datum = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  function attach(el: HTMLCanvasElement) {
-    canvas = el;
-    function move(e: PointerEvent) {
-      if (drag !== e.pointerId) return;
-      const box = el.getBoundingClientRect();
-      ray.setFromCamera(
-        new THREE.Vector2(
-          (2 * (e.clientX - box.left - rect.x)) / rect.width - 1,
-          1 - (2 * (e.clientY - box.top)) / rect.height,
-        ),
-        camera,
-      );
-      if (!ray.ray.intersectPlane(datum, hit)) return;
-      const goal = +params.basin === 2 ? u.jet.value : dest;
-      goal.set(THREE.MathUtils.clamp(hit.x, -9, 9), THREE.MathUtils.clamp(hit.z + 2, -9, 8));
-      manualUntil = clock + 5;
-    }
-    const options = { signal: events.signal, capture: true };
-    el.addEventListener(
-      'pointerdown',
-      (e) => {
-        const x = e.clientX - el.getBoundingClientRect().left;
-        if (
-          e.button !== 0 ||
-          e.shiftKey ||
-          params.orbit ||
-          drag !== -1 ||
-          x < rect.scissorX ||
-          x >= rect.scissorX + rect.scissorWidth
-        )
-          return;
-        e.stopImmediatePropagation();
-        el.setPointerCapture(e.pointerId);
-        drag = e.pointerId;
-        move(e);
-        if (+params.basin === 1) u.poke.value.set(dest.x, dest.y, 1);
-      },
-      options,
-    );
-    el.addEventListener('pointermove', move, options);
-    const release = (e: PointerEvent) => {
-      if (e.pointerId === drag) {
-        drag = -1;
-        manualUntil = clock + 5;
-      }
-    };
-    for (const key of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
-      el.addEventListener(key, release, options);
-  }
+  let manualUntil = 0;
+  const bounds = new THREE.Box3(new THREE.Vector3(-12, -4, -14), new THREE.Vector3(12, 6, 10));
+  // shore.vert samples a linearly filtered half-float map at the grid corners.
+  const bedAt = (x: number, z: number) => {
+    const data = u.bedMap.value!.image.data as Uint16Array;
+    const i = (x + 12) / u.dx.value, j = (z + 14) / u.dx.value;
+    const a = Math.floor(i), b = Math.floor(j);
+    const clamp = (q:number) => THREE.MathUtils.clamp(q,0,n-1);
+    const h = (ix:number,iz:number) => THREE.DataUtils.fromHalfFloat(data[4*(clamp(iz)*n+clamp(ix))]);
+    const corner = (ix:number,iz:number) => (h(ix-1,iz-1)+h(ix,iz-1)+h(ix-1,iz)+h(ix,iz))*.25;
+    // PlaneGeometry splits each quad along the (0,1) to (1,0) diagonal.
+    const upper = i-a+j-b>1;
+    const origin = upper ? corner(a+1,b+1) : corner(a,b);
+    const bed = origin + (corner(a+1,b)-origin)*(upper ? b+1-j : i-a)
+                       + (corner(a,b+1)-origin)*(upper ? a+1-i : j-b);
+    return u.dry.value ? bed : Math.max(0,bed);
+  };
+  const pointer = surfacePointer(() => !params.orbit, (ray, first) => {
+    const hit = heightHit(ray.ray, bounds, bedAt, u.dx.value * .5);
+    if (!hit) return false;
+    const goal = u.dry.value ? u.jet.value : dest;
+    const limit = u.dry.value ? 12 : 9;
+    goal.set(THREE.MathUtils.clamp(hit.x,-limit,limit), THREE.MathUtils.clamp(hit.z+2,-limit,u.dry.value ? 12 : 8));
+    if (first && +params.basin === 1) u.poke.value.set(hit.x, hit.z+2, 1);
+    manualUntil = clock + 5;
+    return true;
+  });
 
   return {
     id: 'water/tidal-shallows',
@@ -301,8 +273,9 @@ export function createTidalShallows(): TechniqueRuntime {
       lag = Math.min(lag, 6 * dt);
       while (lag >= dt) {
         clock += dt;
+        if (pointer.active) manualUntil = clock + 5;
         lag -= dt;
-        if (params.auto && drag < 0 && clock > manualUntil) {
+        if (params.auto && !pointer.active && clock > manualUntil) {
           dest.set(3.35 * Math.sin(clock * 1.14 - 0.92), 1.7 + 1.11 * Math.sin(clock * 1.8 + 0.4));
         }
         u.motion.value.copy(pos);
@@ -333,9 +306,7 @@ export function createTidalShallows(): TechniqueRuntime {
       renderer.setRenderTarget(null);
     },
     renderViewport(renderer, cam, vp) {
-      rect = vp;
-      camera = cam;
-      if (!canvas) attach(renderer.domElement);
+      pointer.bind(renderer.domElement,cam,vp);
       renderer.render(scene, cam);
     },
     getStats: () => ({
@@ -349,13 +320,13 @@ export function createTidalShallows(): TechniqueRuntime {
         n +
         '² SWE · ' +
         (params.orbit
-          ? '拖动旋转 / Orbit'
+          ? '暂停交互 / Pause interaction'
           : +params.basin === 1
             ? '点击激波 · 拖动推球 / Tap or drag'
             : u.dry.value
               ? '拖动注水口 / Move inlet'
               : '拖动推球 / Drag sphere') +
-        ' · Shift + 拖动旋转',
+        ' · 右键拖动转向',
       diagnostic: +params.view
         ? {
             title: views[+params.view],
@@ -372,8 +343,7 @@ export function createTidalShallows(): TechniqueRuntime {
         : undefined,
     }),
     dispose() {
-      if (drag>=0 && canvas?.hasPointerCapture(drag)) canvas.releasePointerCapture(drag);
-      events.abort();
+      pointer.dispose();
       u.bedMap.value?.dispose();
       for (const rt of [current, next, surface, caustic, short, temp]) rt.dispose();
       for (const mesh of [step, waves, finalise, terrain, ball, water, light]) mesh.material.dispose();

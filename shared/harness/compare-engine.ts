@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bindCameraMovement } from './camera-movement';
 import { FrameProfiler } from './frame-profiler';
 import type { CoverageLayer, CoverageMode } from './overdraw';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -8,11 +9,13 @@ export type CompareLayoutMode = 'single' | 'split' | 'side-by-side';
 export type SceneCameraPreset =
   | 'shadow-gym'
   | 'fog-valley'
+  | 'fog-garden'
   | 'fog-basin'
   | 'npr-stage'
   | 'ink-landscape'
   | 'npr-portrait'
   | 'post-stage'
+  | 'erosion-range'
   | 'terrain-ridge'
   | 'foliage-meadow'
   | 'pixel-ruins'
@@ -35,6 +38,7 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
     pos: [1.4, 5.6, 15.8],
     target: [0.0, 2.2, -16.0],
   },
+  'fog-garden': { pos: [6.45,1.72,6.45], target: [-1.7,1.28,-4.9] },
   'fog-basin': {
     pos: [2.2, 9.5, 13.5],
     target: [0, -1.1, -3.5],
@@ -55,6 +59,7 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
     pos: [0.4, 2.55, 6.4],
     target: [0.0, 1.55, -2.5],
   },
+  'erosion-range': { pos: [-9, 32, 40], target: [0, 3, -4] },
   'terrain-ridge': {
     pos: [-6.4, 10.6, 22.8],
     target: [0.8, 3.2, -3.5],
@@ -122,6 +127,7 @@ export class CompareEngine {
   private readonly followCamera = new THREE.PerspectiveCamera();
   private framedPortrait = false;
   private readonly controls: OrbitControls;
+  private readonly movement: ReturnType<typeof bindCameraMovement>;
   private activeOrbit: TechniqueRuntime['orbit'];
   private readonly container: HTMLElement;
   private readonly callbacks: CompareEngineCallbacks;
@@ -175,6 +181,7 @@ export class CompareEngine {
     this.camera.position.set(6.8, 6.2, 9.6);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.movement = bindCameraMovement(this.renderer.domElement, this.controls);
     this.controls.addEventListener('start', () => this.activeOrbit?.beginGesture());
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.06;
@@ -206,11 +213,12 @@ export class CompareEngine {
   }
 
   private applyControlsLimits() {
+    this.camera.far = this.cameraPreset === 'erosion-range' ? 350 : 220;
     this.camera.near = this.cameraPreset === 'npr-portrait' ? 0.02 : 0.25;
     this.camera.updateProjectionMatrix();
     // Keep the orthographic frame inside the finite hillside when orbiting the ruins.
     const pixelRuins = this.cameraPreset === 'pixel-ruins';
-    this.controls.maxDistance = pixelRuins ? 27 : 55;
+    this.controls.maxDistance = this.cameraPreset === 'erosion-range' ? 165 : pixelRuins ? 27 : 55;
     this.controls.maxTargetRadius = pixelRuins ? 5 : Infinity;
     if (pixelRuins) this.controls.cursor.set(...CAMERA_PRESETS['pixel-ruins'].target);
     else this.controls.cursor.set(0, 0, 0);
@@ -257,6 +265,7 @@ export class CompareEngine {
   }
 
   public resetCamera() {
+    this.movement.reset();
     this.activeOrbit?.reset();
     const cfg = CAMERA_PRESETS[this.cameraPreset];
     this.applyControlsLimits();
@@ -315,8 +324,10 @@ export class CompareEngine {
         orbit?.reset();
         // The constrained orbit owns its easing. Avoid a second damping tail.
         this.controls.enableDamping = !orbit;
+        this.controls.mouseButtons.RIGHT = orbit ? THREE.MOUSE.ROTATE : null;
       }
       this.controls.update();
+      this.movement.update((now - this.lastFrameTime) / 1000);
       orbit?.update(this.camera, this.controls.target, now);
       this.camera.updateMatrixWorld();
 
@@ -486,6 +497,7 @@ export class CompareEngine {
     }
     this.leftRuntime = null;
     this.rightRuntime = null;
+    this.movement.dispose();
     this.controls.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {

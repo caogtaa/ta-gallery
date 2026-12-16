@@ -1,5 +1,14 @@
 {
   "aliases": {
+    "fog/tiled-spheres": ["Procedural Pixels","ProceduralPixels","Jan Mróz","解析球体积分与 Compute 屏幕分块","灯笼光雾","Tiled","局部体积雾","灯光雾","光晕","Tile Culling","Bucket","analytic sphere","分桶","分块光照","GardenScene","庭院","指数雾","深度截断","球体弦长","灯笼"],
+    "vfx-decals/mesh-embers": ["Procedural Pixels","ProceduralPixels","Jan Mróz","GPU 三角形采样与间接绘制","模型粒子化溶解","粒子化","溶解","Mesh Dissolve","重心坐标","灰烬","Compute","Indirect Draw","模型瓦解"],
+    "foliage/sliding-trails": ["Procedural Pixels","ProceduralPixels","Jan Mróz","世界空间滑动 RT 与环形寻址","持续交互压痕","Sliding RT","环形寻址","交互压草","踩踏","痕迹","脚印","移动窗口","世界空间","Texel Snap"],
+    "foliage/shell-moss": ["Procedural Pixels","ProceduralPixels","Jan Mróz","Shell 壳层与射线步进","绒苔覆盖岩石","Shell Texturing","Raymarching","苔藓","毛绒","壳层","毛发","苔石"],
+    "foliage/gpu-brush": ["Procedural Pixels","ProceduralPixels","Jan Mróz","Compute 局部生成与间接实例化","植被笔刷","实例化","GPU Driven","Indirect Draw","密度绘制","视锥裁剪","LOD","刷草"],
+    "vfx-decals/stateless-vortex": ["Procedural Pixels","ProceduralPixels","Jan Mróz","Vertex ID 与无状态粒子","程序化龙卷风","龙卷风","Stateless Particles","Tornado","无状态粒子","Vertex ID","旋涡","交叉长带","螺旋带","Crossed Ribbons","Triangle Strip","加权 OIT","Weighted Blended OIT","顺序无关透明"],
+    "terrain/slab-erosion": ["Procedural Pixels","ProceduralPixels","Jan Mróz","多阈值距离重建与 Compute","近似地形侵蚀","Terrain Erosion","地形侵蚀","阈值","距离场","Slab","Compute","程序化地形"],
+    "water/river-transport": ["Procedural Pixels","ProceduralPixels","Jan Mróz","交错网格浅水输运","地形约束动态河流","浅水方程","河流","干床","输运","河床","浅水模拟","staggered grid","river","流向贴图","Flow Mapping","高度场法线","曼宁摩擦","Manning"],
+    "post-processing/depth-cost": ["Procedural Pixels","ProceduralPixels","Jan Mróz","深度预绘、裁剪与透明混合","Overdraw 受控实验","Early Z","Overdraw","Depth Prepass","Alpha Clip","层叠","深度预绘","过度绘制","填充率"],
     "rain/character-rain": ["时间贴图","角色淋雨","早川葵","静止姿态双平面投影与时间贴图","Sumzap"],
     "npr/toon-sss": ["subsurface scattering","次表面散射","皮肤","早川葵","双层散射带与透光遮罩","Toon 皮肤 SSS","Sumzap"],
     "npr/nylon-weave": ["摩尔纹","尼龙","织物","丝绸","各向异性高光与导数过滤","尼龙织物","Sumzap"],

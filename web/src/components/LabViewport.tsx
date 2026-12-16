@@ -137,7 +137,7 @@ function DiagnosticOverlay({ data, right, paired }: {
   if (!data) return null;
   const peak = Math.max(0.001, ...(data.rows ?? []).map(row => row.ms ?? 0));
   return (
-    <div className={`pointer-events-none absolute top-3 z-20 rounded-lg border border-white/15 bg-slate-950/85 p-3 text-xs text-slate-100 sm:top-14 ${right ? 'right-3' : 'left-3'} ${paired ? 'max-w-[46%]' : 'max-w-[90%]'}`}>
+    <div className={`pointer-events-none absolute top-3 z-20 rounded-lg border border-white/15 bg-slate-950/85 p-3 text-xs text-slate-100 ${right ? 'right-3 sm:top-36' : 'left-3 sm:top-14'} ${paired ? 'max-w-[46%]' : 'max-w-[90%]'}`}>
       <strong className="text-cyan-200">{data.title}</strong>
       {data.rows?.map(({label, ms}) => (
         <div key={label} className="relative mt-1.5 flex justify-between gap-4 py-0.5 text-[11px]">
@@ -432,7 +432,7 @@ export const LabViewport: React.FC<LabViewportProps> = ({
                 <span className="rounded-lg bg-[#0d0b08]/95 px-3 py-1 text-xs text-amber-100">
                   {!constraints.animate
                     ? (lang === 'en' ? 'Resume animation to stir the mist' : '继续播放动画即可扰动雾气')
-                    : (lang === 'en' ? 'Move to guide · Tap to disperse · Drag to orbit' : '移动引导棱晶 · 点按震散雾气 · 拖动旋转视角')}
+                    : (lang === 'en' ? 'Move to guide · Tap to disperse · Right-drag to look' : '移动引导棱晶 · 点按震散雾气 · 右键拖动转向')}
                 </span>
               </div>
             )}
@@ -482,6 +482,11 @@ export const LabViewport: React.FC<LabViewportProps> = ({
               <div className="pointer-events-none absolute inset-y-0 left-1/2 z-20 w-[1px] bg-slate-700/90" />
             )}
 
+            <div className={`pointer-events-none absolute right-3 z-10 select-none rounded-lg border border-white/10 bg-[#0d0b08]/80 px-2.5 py-1.5 text-xs leading-5 text-slate-100 shadow-sm [@media(pointer:coarse)]:hidden ${isComparing ? 'top-14' : 'top-3'}`}>
+              <div className="font-semibold text-cyan-200">{lang === 'en' ? 'Hold RMB · Drag to look' : '按住右键 · 拖动转向'}</div>
+              <div>{lang === 'en' ? 'WASD move · Q/E down/up · Shift boost' : 'WASD 移动 · Q 下降 / E 上升 · Shift 加速'}</div>
+              <div className="text-slate-300">{lang === 'en' ? 'Middle drag to pan · Scroll to zoom' : '中键拖动平移 · 滚轮缩放'}</div>
+            </div>
             {/* Top Corner Floating Labels */}
             <DiagnosticOverlay data={leftStats?.diagnostic} paired={isComparing} />
             {isComparing && <DiagnosticOverlay data={rightStats?.diagnostic} paired right />}

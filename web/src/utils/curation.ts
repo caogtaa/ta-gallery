@@ -161,6 +161,7 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
     { label: '高度混合 vs 三平面悬崖', label_en: 'Height blend vs triplanar cliffs', leftId: 'terrain/height-blend-terrain', rightId: 'terrain/triplanar-cliff-terrain' },
   ],
   foliage: [
+    { label: '滑动窗口 vs 固定压痕', label_en: 'Sliding vs fixed trails', leftId: 'foliage/sliding-trails', rightId: 'foliage/interactive-trampling-wind' },
     { label: '像素草 · 原版 vs 6.3 Astra Remake', label_en: 'Pixel grass · Original vs 6.3 Astra Remake', leftId: 'foliage/pixel-art-grass', rightId: 'foliage/pixel-art-grass-astra' },
     { label: '白桦遮罩树冠 vs 实体叶片', label_en: 'Masked birch vs solid leaves', leftId: 'foliage/masked-leaf-tree', rightId: 'foliage/solid-leaf-tree' },
     { label: '绒绒草 vs 吉卜力模型草', label_en: 'Round tufts vs modeled blades', leftId: 'foliage/round-tuft-grass', rightId: 'foliage/ghibli-grass' },
@@ -176,6 +177,7 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
     { label: '流场 vs ORCA 避障', label_en: 'Flow field vs ORCA avoidance', leftId: 'navigation/flow-field-crowd', rightId: 'navigation/orca-rvo2-avoidance' },
   ],
   water: [
+    { label: '河道输运 vs 礁滩推水', label_en: 'River vs tidal shallows', leftId: 'water/river-transport', rightId: 'water/tidal-shallows' },
     { label: '礁滩浅水方程 vs 涟漪波动方程', label_en: 'Tidal shallows vs wave ripples', leftId: 'water/tidal-shallows', rightId: 'water/shallow-water-ripples' },
     { label: '频谱海浪 vs 六波投影海面', label_en: 'FFT vs six-wave projected ocean', leftId: 'water/cascaded-fft-ocean', rightId: 'water/projected-grid-ocean' },
     { label: 'Gerstner vs 三级联 FFT', label_en: 'Gerstner vs cascaded FFT', leftId: 'water/gerstner-planar-ocean', rightId: 'water/cascaded-fft-ocean' },
@@ -199,6 +201,7 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
     { label: 'GPU 实例化飞溅 vs 法线扰动涟漪', label_en: 'Instanced splashes vs ripple normals', leftId: 'rain/streak-splash', rightId: 'rain/wet-pavement' },
   ],
   'vfx-decals': [
+    { label: '网格粒子化 vs 材质溶解', label_en: 'Surface emission vs dissolve', leftId: 'vfx-decals/mesh-embers', rightId: 'vfx-decals/dissolve-burn-edge' },
     { label: '纯 Flipbook vs 运动向量插帧', label_en: 'Flipbook vs Flipbook + Motion Vectors', leftId: 'vfx-decals/flipbook', rightId: 'vfx-decals/flipbook-motion-vector' },
     { label: '噪声燃烧溶解 vs 热浪冲击波', label_en: 'Burn-edge dissolve vs heat shockwave', leftId: 'vfx-decals/dissolve-burn-edge', rightId: 'vfx-decals/heat-refraction-distortion' },
     { label: '热浪折射 vs 屏幕空间延迟贴花', label_en: 'Heat distortion vs screen-space decals', leftId: 'vfx-decals/heat-refraction-distortion', rightId: 'vfx-decals/screen-space-decals' },

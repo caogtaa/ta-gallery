@@ -1,0 +1,56 @@
+id: foliage/gpu-brush
+title: Compute 局部生成与间接实例化 · 植被笔刷
+title_en: Compute Brush & Indirect Instancing · Vegetation Painter
+category: foliage
+order: 16
+tags:
+  - procedural-pixels
+  - GPU Driven
+  - Indirect Draw
+  - LOD
+summary: 拖动绘制草、金色花或紫色花，擦除后查看 RGB 密度图与可见实例数。
+backend:
+  min_api: WebGPU_Vulkan_Metal
+  webgl_support: webgpu
+  required_features:
+    - compute_shader
+  precision:
+    position: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 打开距离抽稀
+  tbdr_notes: 估算不含对齐、缓存和压缩。
+  early_z_impact: none
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 2
+  render_targets:
+    - name: Canvas
+      scale: "1"
+      format: BGRA8
+      bytes_per_pixel: 4
+    - name: Depth
+      scale: "1"
+      format: Depth24Plus
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: GPU 密度与实例缓冲
+  alu_level: medium
+  bandwidth_level: high
+  memory_notes: 笔刷只更新局部，裁剪仍扫描 65,536 格。WebGL2 回退采用 CPU 128² 候选，简化花型和调试视图。
+tradeoffs:
+  gains: 拖动绘制草、金色花或紫色花，擦除后查看 RGB 密度图与可见实例数。
+  sacrifices: 按住右键拖动转向。中间帧的指针位置合并为线段。落笔射线与起伏地表网格求交。每格最多一种植物，距离抽稀不改变已画密度。
+  best_for: 编辑局部植被
+  avoid_when: 需要精确网格拾取
+  fallback_to: null
+  upgrade_to: null
+porting_hazards: []
+demo:
+  mode: webgpu
+  scene: foliage-meadow
+  entry: ./demo.ts
+  external_repos:
+    - title: Procedural Pixels · Custom GPU-Driven rendering in Unity
+      engine: Unity
+      url: https://www.proceduralpixels.com/blog/custom-gpu-driven-rendering-in-unity
+      notes: Jan Mróz · Procedural Pixels

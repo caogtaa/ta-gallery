@@ -5,7 +5,7 @@ struct Frame {
   sea: vec4f,     // U10, wind angle, depth, horizontal steepness
   opts: vec4f,    // amplitude, foam threshold, view, inspected band
   grid: vec4f,    // subdivisions, physical viewport size
-  brush: vec4f,   // local XZ, impulse, reset history
+  brush: vec4f,   // XZ (1) or click NDC (2), input mode, reset history
   boat: vec4f,    // position XZ and heading
   sizes: vec4f,   // three spectral periods and local field width
   panel: vec4f,   // normalized center and extent of visible panel

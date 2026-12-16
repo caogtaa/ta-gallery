@@ -240,6 +240,36 @@
   },
   {
     "kind": "technique",
+    "id": "fog/tiled-spheres",
+    "parent": "fog",
+    "title": "解析球体积分与 Compute 屏幕分块 · 灯笼光雾",
+    "title_en": "Analytic Fog Spheres & Compute Tiles · Garden Lanterns",
+    "keywords": [
+      "Procedural Pixels",
+      "ProceduralPixels",
+      "Jan Mróz",
+      "解析球体积分与 Compute 屏幕分块",
+      "灯笼光雾",
+      "Tiled",
+      "局部体积雾",
+      "灯光雾",
+      "光晕",
+      "Tile Culling",
+      "Bucket",
+      "analytic sphere",
+      "分桶",
+      "分块光照",
+      "GardenScene",
+      "庭院",
+      "指数雾",
+      "深度截断",
+      "球体弦长",
+      "灯笼",
+      "procedural-pixels"
+    ]
+  },
+  {
+    "kind": "technique",
     "id": "foliage/alpha-card-grass",
     "parent": "foliage",
     "title": "传统交叉片 Alpha-Test 草皮 (Crossed Alpha-Test Grass Cards)",
@@ -506,6 +536,74 @@
       "sharp-bilinear",
       "cloud-shadows",
       "normal-buffer"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "foliage/sliding-trails",
+    "parent": "foliage",
+    "title": "世界空间滑动 RT 与环形寻址 · 持续交互压痕",
+    "title_en": "Sliding World RT & Ring Addressing · Grass Trails",
+    "keywords": [
+      "Procedural Pixels",
+      "ProceduralPixels",
+      "Jan Mróz",
+      "世界空间滑动 RT 与环形寻址",
+      "持续交互压痕",
+      "Sliding RT",
+      "环形寻址",
+      "交互压草",
+      "踩踏",
+      "痕迹",
+      "脚印",
+      "移动窗口",
+      "世界空间",
+      "Texel Snap",
+      "procedural-pixels"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "foliage/shell-moss",
+    "parent": "foliage",
+    "title": "Shell 壳层与射线步进 · 绒苔覆盖岩石",
+    "title_en": "Shell Layers vs Ray Marching · Mossy Stones",
+    "keywords": [
+      "Procedural Pixels",
+      "ProceduralPixels",
+      "Jan Mróz",
+      "Shell 壳层与射线步进",
+      "绒苔覆盖岩石",
+      "Shell Texturing",
+      "Raymarching",
+      "苔藓",
+      "毛绒",
+      "壳层",
+      "毛发",
+      "苔石",
+      "procedural-pixels"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "foliage/gpu-brush",
+    "parent": "foliage",
+    "title": "Compute 局部生成与间接实例化 · 植被笔刷",
+    "title_en": "Compute Brush & Indirect Instancing · Vegetation Painter",
+    "keywords": [
+      "Procedural Pixels",
+      "ProceduralPixels",
+      "Jan Mróz",
+      "Compute 局部生成与间接实例化",
+      "植被笔刷",
+      "实例化",
+      "GPU Driven",
+      "Indirect Draw",
+      "密度绘制",
+      "视锥裁剪",
+      "LOD",
+      "刷草",
+      "procedural-pixels"
     ]
   },
   {
@@ -1177,6 +1275,29 @@
   },
   {
     "kind": "technique",
+    "id": "post-processing/depth-cost",
+    "parent": "post-processing",
+    "title": "深度预绘、裁剪与透明混合 · Overdraw 受控实验",
+    "title_en": "Depth Prepass, Cutout & Blending · Overdraw Lab",
+    "keywords": [
+      "Procedural Pixels",
+      "ProceduralPixels",
+      "Jan Mróz",
+      "深度预绘、裁剪与透明混合",
+      "Overdraw 受控实验",
+      "Early Z",
+      "Overdraw",
+      "Depth Prepass",
+      "Alpha Clip",
+      "层叠",
+      "深度预绘",
+      "过度绘制",
+      "填充率",
+      "procedural-pixels"
+    ]
+  },
+  {
+    "kind": "technique",
     "id": "rain/streak-splash",
     "parent": "rain",
     "title": "GPU 实例化 · 世界空间雨丝与落地飞溅",
@@ -1534,6 +1655,28 @@
   },
   {
     "kind": "technique",
+    "id": "terrain/slab-erosion",
+    "parent": "terrain",
+    "title": "多阈值距离重建与 Compute · 近似地形侵蚀",
+    "title_en": "Multi-Threshold Distance Reconstruction · Terrain Erosion",
+    "keywords": [
+      "Procedural Pixels",
+      "ProceduralPixels",
+      "Jan Mróz",
+      "多阈值距离重建与 Compute",
+      "近似地形侵蚀",
+      "Terrain Erosion",
+      "地形侵蚀",
+      "阈值",
+      "距离场",
+      "Slab",
+      "Compute",
+      "程序化地形",
+      "procedural-pixels"
+    ]
+  },
+  {
+    "kind": "technique",
     "id": "vfx-decals/soft-particles",
     "parent": "vfx-decals",
     "title": "深度软粒子与防硬切穿帮 (Soft Particles & Depth Fade)",
@@ -1720,6 +1863,58 @@
       "instancing",
       "compute",
       "WebGPU"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "vfx-decals/mesh-embers",
+    "parent": "vfx-decals",
+    "title": "GPU 三角形采样与间接绘制 · 模型粒子化溶解",
+    "title_en": "GPU Triangle Sampling & Indirect Draw · Dissolve Embers",
+    "keywords": [
+      "Procedural Pixels",
+      "ProceduralPixels",
+      "Jan Mróz",
+      "GPU 三角形采样与间接绘制",
+      "模型粒子化溶解",
+      "粒子化",
+      "溶解",
+      "Mesh Dissolve",
+      "重心坐标",
+      "灰烬",
+      "Compute",
+      "Indirect Draw",
+      "模型瓦解",
+      "procedural-pixels"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "vfx-decals/stateless-vortex",
+    "parent": "vfx-decals",
+    "title": "Vertex ID 交叉长带与加权 OIT · 程序化龙卷风",
+    "title_en": "Vertex ID Crossed Ribbons & Weighted OIT · Procedural Tornado",
+    "keywords": [
+      "Procedural Pixels",
+      "ProceduralPixels",
+      "Jan Mróz",
+      "Vertex ID 与无状态粒子",
+      "程序化龙卷风",
+      "龙卷风",
+      "Stateless Particles",
+      "Tornado",
+      "无状态粒子",
+      "Vertex ID",
+      "旋涡",
+      "交叉长带",
+      "螺旋带",
+      "Crossed Ribbons",
+      "Triangle Strip",
+      "加权 OIT",
+      "Weighted Blended OIT",
+      "顺序无关透明",
+      "procedural-pixels",
+      "Weighted OIT"
     ]
   },
   {
@@ -1935,6 +2130,35 @@
       "caustics",
       "foam",
       "finite-volume"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "water/river-transport",
+    "parent": "water",
+    "title": "交错网格浅水输运 · 地形约束动态河流",
+    "title_en": "Staggered Shallow-Water Transport · Terrain River",
+    "keywords": [
+      "Procedural Pixels",
+      "ProceduralPixels",
+      "Jan Mróz",
+      "交错网格浅水输运",
+      "地形约束动态河流",
+      "浅水方程",
+      "河流",
+      "干床",
+      "输运",
+      "河床",
+      "浅水模拟",
+      "staggered grid",
+      "river",
+      "流向贴图",
+      "Flow Mapping",
+      "高度场法线",
+      "曼宁摩擦",
+      "Manning",
+      "procedural-pixels",
+      "Heightfield Normals"
     ]
   },
   {

@@ -4,6 +4,25 @@
     "description": "The six core techniques of open-world and large-scene terrain rendering: the classic 4-channel linear splatmap baseline, height-blended seam sharpening, triplanar/biplanar cliff stretch removal, Hex/Simplex stochastic anti-tiling, GPU geometry-clipmap continuous LOD (Clipmap / CDLOD), and next-gen runtime virtual texturing with GPU-driven tessellation (RVT & Tessellation)."
   },
   "techniques": {
+    "terrain/slab-erosion": {
+      "summary": "Compare ridges across a 1 km² terrain before and after reconstruction. Inspect slope, normals and height.",
+      "mobileTier": "Cache generated heights",
+      "tbdrNotes": "Estimates exclude alignment, cache and compression.",
+      "textureTaps": "Neighborhood buffer reads",
+      "memoryNotes": "Three 1024² FP32 fields take 12 MiB. One ordered scan resolves all thresholds. WebGL2 computes on the CPU.",
+      "gains": "Compare ridges across a 1 km² terrain before and after reconstruction. Inspect slope, normals and height.",
+      "sacrifices": "Three 1024² FP32 fields take 12 MiB. One ordered scan resolves all thresholds. WebGL2 computes on the CPU.",
+      "bestFor": "Terrain look development",
+      "avoidWhen": "Hydraulic transport",
+      "externalRepos": [
+        {
+          "title": "Procedural Pixels · Terrain hack: Fastest erosion algorithm ever",
+          "engine": "Unity",
+          "url": "https://www.proceduralpixels.com/blog/terrain-hack-fastest-erosion-algorithm-ever",
+          "notes": "Jan Mróz · Procedural Pixels"
+        }
+      ]
+    },
     "terrain/linear-splatmap": {
       "summary": "The industry's most classic setup: one RGBA control map plus four world-space XZ planar tiled materials blended linearly (the GLES 2.0 baseline). It establishes a clear reference and exposes the three classic terrain pain points: muddy transitions, stretched cliffs, and distant tiling grids.",
       "mobileTier": "The fallback baseline for four-layer terrain on ultra-low-end mobile, top-down MOBA/SLG, or budget-constrained projects. If a single terrain block has at most four layers and no large vertical cliffs, it ships cheaply in one pass. Note that going beyond four layers triggers Unity Terrain AddPass re-drawing the whole block, doubling overdraw.",

@@ -20,12 +20,14 @@ export const usesAoi = (id: string) => ['npr/face-shadow-lab','rain/character-ra
 export function scenePresetFor(scene: string, ...techniques: string[]): SceneCameraPreset {
   if (scene === 'foliage-meadow' && techniques.includes('foliage/pixel-art-grass-astra') &&
     techniques.every(id => !id || id === 'foliage/pixel-art-grass' || id === 'foliage/pixel-art-grass-astra')) return 'pixel-ruins';
+  if (techniques.includes('terrain/slab-erosion') && techniques.every(id => !id || id === 'terrain/slab-erosion')) return 'erosion-range';
   const treeViews = ['foliage/solid-leaf-tree', 'foliage/masked-leaf-tree'];
   if (scene === 'foliage-meadow' && techniques.some(id => treeViews.includes(id)) &&
     techniques.every(id => !id || treeViews.includes(id) || id === 'foliage/stylized-tree-foliage')) return 'foliage-tree';
   if (scene === 'npr-stage' && techniques.includes('npr/ink-wash') && techniques.every(id => !id || id === 'npr/ink-wash')) return 'ink-landscape';
   if (techniques.some(usesAoi) && techniques.every(id => !id || usesAoi(id))) return 'npr-portrait';
   if (techniques.includes('vfx-decals/domain-blend') && techniques.every(id=>!id || id==='vfx-decals/domain-blend')) return 'rain-court';
+  if (techniques.includes('fog/tiled-spheres') && techniques.every(id => !id || id === 'fog/tiled-spheres')) return 'fog-garden';
   // Keep both sides on the same camera when inspecting the valley floor.
   if (scene === 'fog-valley' && techniques.includes('fog/interactive-ground-fog')) return 'fog-basin';
   if (scene === 'water-cove' && techniques.includes('water/cascaded-fft-ocean')) return 'open-ocean';

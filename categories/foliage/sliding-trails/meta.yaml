@@ -1,0 +1,76 @@
+id: foliage/sliding-trails
+title: 世界空间滑动 RT 与环形寻址 · 持续交互压痕
+title_en: Sliding World RT & Ring Addressing · Grass Trails
+category: foliage
+order: 14
+tags:
+  - procedural-pixels
+  - Sliding RT
+  - Texel Snap
+summary: 拖动滚球穿越草坡，对比整图搬移与环形纹理，查看窗口边缘和压痕恢复。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - render_to_texture
+  precision:
+    position: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 优先测量环形条带提交数
+  tbdr_notes: 估算不含对齐、缓存和压缩。
+  early_z_impact: none
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 1
+  render_targets:
+    - name: Trail A
+      scale: 256²
+      format: RGBA8
+      bytes_per_pixel: 4
+    - name: Trail B
+      scale: 256²
+      format: RGBA8
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: 每顶点一次历史读取
+  alu_level: medium
+  bandwidth_level: high
+  memory_notes: 每张 256² RGBA8 为 256 KiB。显示更新矩形像素上界，环形寻址可能增加提交数，纹理流量按更新区域估算。
+tradeoffs:
+  gains: 拖动滚球穿越草坡，对比整图搬移与环形纹理，查看窗口边缘和压痕恢复。
+  sacrifices: 按住右键拖动转向。关闭巡游后可以手动绘制。RG 记录 20 Hz 时间，B 存强度，A 存倒伏方向。草叶按时间重建衰减。切换寻址、改变范围或时间回绕会清空历史，离开窗口的旧痕迹不永久保存。
+  best_for: 大地图局部交互
+  avoid_when: 需要全地图永久保存
+  fallback_to: null
+  upgrade_to: null
+porting_hazards: []
+demo:
+  mode: webgl2
+  scene: foliage-meadow
+  entry: ./demo.ts
+  external_repos:
+    - title: Procedural Pixels · Moving top-down camera with preserved world-space texture content
+      engine: Unity
+      url: https://www.proceduralpixels.com/blog/dynamic-top-down-camera-with-preserved-world-space-texture-content
+      notes: Jan Mróz · Procedural Pixels
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/field.frag.glsl
+    work_registers: 20
+    uniform_registers: 8
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.09
+      load_store: 0
+      texture: 0
+      varying: 0.63
+      bound: varying
+    longest_path_cycles:
+      arithmetic: 0.2
+      load_store: 0
+      texture: 0
+      varying: 0.63
+      bound: varying

@@ -1,0 +1,56 @@
+id: terrain/slab-erosion
+title: 多阈值距离重建与 Compute · 近似地形侵蚀
+title_en: Multi-Threshold Distance Reconstruction · Terrain Erosion
+category: terrain
+order: 7
+tags:
+  - procedural-pixels
+  - Terrain Erosion
+  - Slab
+  - Compute
+summary: 在 1 km² 连续山地上对比侵蚀前后的山脊，调节阈值层数和邻域半径，检查高度与坡度。
+backend:
+  min_api: WebGPU_Vulkan_Metal
+  webgl_support: webgpu
+  required_features:
+    - compute_shader
+  precision:
+    position: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 只在参数变化时计算
+  tbdr_notes: 估算不含对齐、缓存和压缩。
+  early_z_impact: none
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 1
+  render_targets:
+    - name: Canvas
+      scale: "1"
+      format: BGRA8
+      bytes_per_pixel: 4
+    - name: Depth
+      scale: "1"
+      format: Depth24Plus
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: 局部搜索高度缓冲
+  alu_level: high
+  bandwidth_level: high
+  memory_notes: 三张 1024² FP32 高度缓冲共 12 MiB。按距离顺序扫描邻域，阈值层共享结果。WebGL2 使用 CPU 重建。
+tradeoffs:
+  gains: 在 1 km² 连续山地上对比侵蚀前后的山脊，调节阈值层数和邻域半径，检查高度与坡度。
+  sacrifices: 左右模式在地形中线切换，会产生人为接缝。此算法重建坡面外形，不计算水流、泥沙或质量守恒。
+  best_for: 快速试验地貌
+  avoid_when: 物理水蚀
+  fallback_to: null
+  upgrade_to: null
+porting_hazards: []
+demo:
+  mode: webgpu
+  scene: terrain-ridge
+  entry: ./demo.ts
+  external_repos:
+    - title: "Procedural Pixels · Terrain hack: Fastest erosion algorithm ever"
+      engine: Unity
+      url: https://www.proceduralpixels.com/blog/terrain-hack-fastest-erosion-algorithm-ever
+      notes: Jan Mróz · Procedural Pixels

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-16T06:57:42.893Z",
+  "generated_at": "2026-12-16T17:09:47.747Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -48,6 +48,11 @@
           "scenario": "次世代局部异质烟雾、3D 流体/VDB 驱动体积与多散射云雾耦合",
           "recommended_id": "fog/heterogeneous-volumetric-fog",
           "reason": "需 Compute/稀疏体素与时域重投影，属于重管线引擎特性，适合 PC/主机高端管线"
+        },
+        {
+          "scenario": "同屏大量局部光晕",
+          "recommended_id": "fog/tiled-spheres",
+          "reason": "在庭院里切换局部光雾与指数雾，观察灯笼、桥栏和枝叶如何截断雾层。对比逐球、全屏分块与实例分块。"
         }
       ]
     },
@@ -115,6 +120,21 @@
           "scenario": "次世代百万级开放世界草木（零 CPU 裁切开销 + 远景密度稀释）",
           "recommended_id": "foliage/gpu-driven-nanite-foliage",
           "reason": "Compute Shader 执行视锥+Hi-Z 遮挡剔除与 Indirect Draw，配合微多边形树冠彻底淘汰透明片"
+        },
+        {
+          "scenario": "大地图局部交互",
+          "recommended_id": "foliage/sliding-trails",
+          "reason": "拖动滚球穿越草坡，对比整图搬移与环形纹理，查看窗口边缘和压痕恢复。"
+        },
+        {
+          "scenario": "苔藓或绒毛近景",
+          "recommended_id": "foliage/shell-moss",
+          "reason": "在同一组苔石上切换实例壳层和着色器内逐层求交，近看绒毛边缘。"
+        },
+        {
+          "scenario": "编辑局部植被",
+          "recommended_id": "foliage/gpu-brush",
+          "reason": "拖动绘制草、金色花或紫色花，擦除后查看 RGB 密度图与可见实例数。"
         }
       ]
     },
@@ -328,6 +348,11 @@
           "scenario": "现代 3A 开放世界解决高光闪烁、细线锯齿与分辨率性能缩放",
           "recommended_id": "post-processing/taa-and-upscaling",
           "reason": "Halton 抖动 + 蒙皮 Motion Vectors + YCoCg 方差裁剪是 TAA/FSR2/DLSS 基石，但强依赖引擎运动矢量管线"
+        },
+        {
+          "scenario": "定位片元和深度瓶颈",
+          "recommended_id": "post-processing/depth-cost",
+          "reason": "固定镜头和层数，切换提交顺序、深度预绘与材质路径，比较热力图和 GPU 时间。"
         }
       ]
     },
@@ -461,6 +486,11 @@
           "scenario": "3A 开放世界 8~16+ 材质层 + 道路贴花耦合 + 电影级微几何起伏",
           "recommended_id": "terrain/rvt-and-tessellation",
           "reason": "用运行时虚拟纹理把多层混合烘焙进物理页缓存实现主 Pass O(1) 采样，并由 Compute 驱动无缝细分"
+        },
+        {
+          "scenario": "快速试验地貌",
+          "recommended_id": "terrain/slab-erosion",
+          "reason": "对比侵蚀前后的山脊，改变阈值层数、邻域半径和迭代次数，观察高度和坡度。"
         }
       ]
     },
@@ -518,6 +548,16 @@
           "scenario": "大量同形网格的有状态动画",
           "recommended_id": "vfx-decals/compute-blocks",
           "reason": "从波浪切到排斥、拆分或重力，比较 GPU 保留速度与 WebGL2 解析动画的区别。"
+        },
+        {
+          "scenario": "静态模型表面风化",
+          "recommended_id": "vfx-decals/mesh-embers",
+          "reason": "观察环结沿燃烧带瓦解或重组，切换发射带、出生点、粒子和完整合成。"
+        },
+        {
+          "scenario": "循环风暴与法术",
+          "recommended_id": "vfx-decals/stateless-vortex",
+          "reason": "用交叉长带卷出漏斗状风暴。展开单条网格检查三角形和连续 UV，再对比加权 OIT 与直接混合。"
         }
       ]
     },
@@ -580,6 +620,11 @@
           "scenario": "PC/主机深海大浪 / 3D 泼溅水花与可交互物理液体",
           "recommended_id": "water/fft-ocean-sph-fluid",
           "reason": "Compute Shader 3 级联 JONSWAP FFT 频谱海面与 PBD/SPH 粒子流体，面向现代 Compute / 次世代引擎管线"
+        },
+        {
+          "scenario": "河道与浅滩",
+          "recommended_id": "water/river-transport",
+          "reason": "调节来水、河床摩擦和落差，拖动注水，检查干床上的推进、水量与流速。"
         }
       ]
     }
@@ -910,6 +955,50 @@
           "categories/fog/interactive-ground-fog/core/advect.frag.glsl",
           "categories/fog/interactive-ground-fog/core/fullscreen.vert.glsl",
           "categories/fog/interactive-ground-fog/core/volume.frag.glsl"
+        ]
+      }
+    },
+    {
+      "id": "fog/tiled-spheres",
+      "title": "解析球体积分与 Compute 屏幕分块 · 灯笼光雾",
+      "title_en": "Analytic Fog Spheres & Compute Tiles · Garden Lanterns",
+      "category": "fog",
+      "tags": [
+        "procedural-pixels",
+        "Tiled",
+        "Tile Culling",
+        "Bucket",
+        "analytic sphere"
+      ],
+      "min_api": "WebGPU_Vulkan_Metal",
+      "webgl_support": "webgpu",
+      "required_features": [
+        "compute_shader"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 2,
+      "texture_taps": "分块路径每个着色像素读取一次场景深度，雾球从存储缓冲读取。",
+      "alu_level": "high",
+      "bandwidth_level": "high",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "load_store (dynamic-loop/iter)",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "按场景深度截断解析弦长。分块合并局部雾贡献，减少重复混合。",
+      "sacrifices": "每块最多 31 个索引。局部雾采用加法近似，不计算体积阴影。",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [],
+      "demo_mode": "webgpu",
+      "paths": {
+        "meta": "categories/fog/tiled-spheres/meta.yaml",
+        "spec": "categories/fog/tiled-spheres/spec.md",
+        "core_files": [
+          "categories/fog/tiled-spheres/core/analytic.frag.glsl",
+          "categories/fog/tiled-spheres/core/lanterns.wgsl"
         ]
       }
     },
@@ -1631,6 +1720,132 @@
           "categories/foliage/pixel-art-grass-astra/core/upscale.frag.glsl",
           "categories/foliage/pixel-art-grass-astra/core/water.frag.glsl",
           "categories/foliage/pixel-art-grass-astra/core/water.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "foliage/sliding-trails",
+      "title": "世界空间滑动 RT 与环形寻址 · 持续交互压痕",
+      "title_en": "Sliding World RT & Ring Addressing · Grass Trails",
+      "category": "foliage",
+      "tags": [
+        "procedural-pixels",
+        "Sliding RT",
+        "Texel Snap"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "render_to_texture"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 1,
+      "texture_taps": "每顶点一次历史读取",
+      "alu_level": "medium",
+      "bandwidth_level": "high",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "varying",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "拖动滚球穿越草坡，对比整图搬移与环形纹理，查看窗口边缘和压痕恢复。",
+      "sacrifices": "按住右键拖动转向。关闭巡游后可以手动绘制。RG 记录 20 Hz 时间，B 存强度，A 存倒伏方向。草叶按时间重建衰减。切换寻址、改变范围或时间回绕会清空历史，离开窗口的旧痕迹不永久保存。",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/foliage/sliding-trails/meta.yaml",
+        "spec": "categories/foliage/sliding-trails/spec.md",
+        "core_files": [
+          "categories/foliage/sliding-trails/core/field.frag.glsl",
+          "categories/foliage/sliding-trails/core/field.vert.glsl",
+          "categories/foliage/sliding-trails/core/stamp.frag.glsl",
+          "categories/foliage/sliding-trails/core/window.ts"
+        ]
+      }
+    },
+    {
+      "id": "foliage/shell-moss",
+      "title": "Shell 壳层与射线步进 · 绒苔覆盖岩石",
+      "title_en": "Shell Layers vs Ray Marching · Mossy Stones",
+      "category": "foliage",
+      "tags": [
+        "procedural-pixels",
+        "Shell Texturing",
+        "Raymarching"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [],
+      "mobile_suitability": "conditional",
+      "extra_passes": 0,
+      "texture_taps": "程序化方向哈希，无毛发贴图",
+      "alu_level": "high",
+      "bandwidth_level": "low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "在同一组苔石上切换实例壳层和着色器内逐层求交，近看绒毛边缘。",
+      "sacrifices": "固定层数和步数再比较。壳层采用三角近似，射线按理想球求交，轮廓可能略有差异。球内视角和任意形状的网格不适用本解析步进。",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/foliage/shell-moss/meta.yaml",
+        "spec": "categories/foliage/shell-moss/spec.md",
+        "core_files": [
+          "categories/foliage/shell-moss/core/moss.frag.glsl",
+          "categories/foliage/shell-moss/core/moss.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "foliage/gpu-brush",
+      "title": "Compute 局部生成与间接实例化 · 植被笔刷",
+      "title_en": "Compute Brush & Indirect Instancing · Vegetation Painter",
+      "category": "foliage",
+      "tags": [
+        "procedural-pixels",
+        "GPU Driven",
+        "Indirect Draw",
+        "LOD"
+      ],
+      "min_api": "WebGPU_Vulkan_Metal",
+      "webgl_support": "webgpu",
+      "required_features": [
+        "compute_shader"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 2,
+      "texture_taps": "GPU 密度与实例缓冲",
+      "alu_level": "medium",
+      "bandwidth_level": "high",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "拖动绘制草、金色花或紫色花，擦除后查看 RGB 密度图与可见实例数。",
+      "sacrifices": "按住右键拖动转向。中间帧的指针位置合并为线段。落笔射线与起伏地表网格求交。每格最多一种植物，距离抽稀不改变已画密度。",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [],
+      "demo_mode": "webgpu",
+      "paths": {
+        "meta": "categories/foliage/gpu-brush/meta.yaml",
+        "spec": "categories/foliage/gpu-brush/spec.md",
+        "core_files": [
+          "categories/foliage/gpu-brush/core/garden.wgsl"
         ]
       }
     },
@@ -3595,6 +3810,48 @@
       }
     },
     {
+      "id": "post-processing/depth-cost",
+      "title": "深度预绘、裁剪与透明混合 · Overdraw 受控实验",
+      "title_en": "Depth Prepass, Cutout & Blending · Overdraw Lab",
+      "category": "post-processing",
+      "tags": [
+        "procedural-pixels",
+        "Early Z",
+        "Overdraw",
+        "Depth Prepass",
+        "Alpha Clip"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [],
+      "mobile_suitability": "conditional",
+      "extra_passes": 1,
+      "texture_taps": "无纹理，循环增加片元算术量",
+      "alu_level": "medium",
+      "bandwidth_level": "low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma (dynamic-loop/iter)",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "固定镜头和层数，切换提交顺序、深度预绘与材质路径，比较热力图和 GPU 时间。",
+      "sacrifices": "暂停动画后改变 ALU 迭代次数，比较几何、深度测试和可见片元。透明混合的顺序会改变外观。回放没有采集硬件片元调用数，也不能直接推断 Early-Z 的命中率。",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/post-processing/depth-cost/meta.yaml",
+        "spec": "categories/post-processing/depth-cost/spec.md",
+        "core_files": [
+          "categories/post-processing/depth-cost/core/gate.frag.glsl",
+          "categories/post-processing/depth-cost/core/gate.vert.glsl"
+        ]
+      }
+    },
+    {
       "id": "rain/streak-splash",
       "title": "GPU 实例化 · 世界空间雨丝与落地飞溅",
       "title_en": "GPU Instancing · World-Space Rain & Splashes",
@@ -4692,6 +4949,49 @@
       }
     },
     {
+      "id": "terrain/slab-erosion",
+      "title": "多阈值距离重建与 Compute · 近似地形侵蚀",
+      "title_en": "Multi-Threshold Distance Reconstruction · Terrain Erosion",
+      "category": "terrain",
+      "tags": [
+        "procedural-pixels",
+        "Terrain Erosion",
+        "Slab",
+        "Compute"
+      ],
+      "min_api": "WebGPU_Vulkan_Metal",
+      "webgl_support": "webgpu",
+      "required_features": [
+        "compute_shader"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 1,
+      "texture_taps": "局部搜索高度缓冲",
+      "alu_level": "high",
+      "bandwidth_level": "high",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "在 1 km² 连续山地上对比侵蚀前后的山脊，调节阈值层数和邻域半径，检查高度与坡度。",
+      "sacrifices": "左右模式在地形中线切换，会产生人为接缝。此算法重建坡面外形，不计算水流、泥沙或质量守恒。",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [],
+      "demo_mode": "webgpu",
+      "paths": {
+        "meta": "categories/terrain/slab-erosion/meta.yaml",
+        "spec": "categories/terrain/slab-erosion/spec.md",
+        "core_files": [
+          "categories/terrain/slab-erosion/core/height.ts",
+          "categories/terrain/slab-erosion/core/slab.wgsl"
+        ]
+      }
+    },
+    {
       "id": "vfx-decals/soft-particles",
       "title": "深度软粒子与防硬切穿帮 (Soft Particles & Depth Fade)",
       "title_en": "Hardware-Depth Soft Particles (Linear & NVIDIA S-Curve Intersection Fade)",
@@ -5202,6 +5502,92 @@
           "categories/vfx-decals/compute-blocks/core/blocks.wgsl",
           "categories/vfx-decals/compute-blocks/core/fallback.frag.glsl",
           "categories/vfx-decals/compute-blocks/core/fallback.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "vfx-decals/mesh-embers",
+      "title": "GPU 三角形采样与间接绘制 · 模型粒子化溶解",
+      "title_en": "GPU Triangle Sampling & Indirect Draw · Dissolve Embers",
+      "category": "vfx-decals",
+      "tags": [
+        "procedural-pixels",
+        "Mesh Dissolve",
+        "Compute",
+        "Indirect Draw"
+      ],
+      "min_api": "WebGPU_Vulkan_Metal",
+      "webgl_support": "webgpu",
+      "required_features": [
+        "compute_shader"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 2,
+      "texture_taps": "从存储缓冲读取索引和状态",
+      "alu_level": "medium",
+      "bandwidth_level": "high",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "观察环结沿燃烧带瓦解或重组，切换发射带、出生点、粒子和完整合成。",
+      "sacrifices": "固定阈值后比较 Billboard 与立方体。三角形被等频选取，面内均匀不保证不同面积的面之间均匀。重组让粒子飞回出生点，不能精确倒放风场。出生点视图只显示当前存活样本。",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [],
+      "demo_mode": "webgpu",
+      "paths": {
+        "meta": "categories/vfx-decals/mesh-embers/meta.yaml",
+        "spec": "categories/vfx-decals/mesh-embers/spec.md",
+        "core_files": [
+          "categories/vfx-decals/mesh-embers/core/embers.wgsl"
+        ]
+      }
+    },
+    {
+      "id": "vfx-decals/stateless-vortex",
+      "title": "Vertex ID 交叉长带与加权 OIT · 程序化龙卷风",
+      "title_en": "Vertex ID Crossed Ribbons & Weighted OIT · Procedural Tornado",
+      "category": "vfx-decals",
+      "tags": [
+        "procedural-pixels",
+        "Stateless Particles",
+        "Tornado",
+        "Vertex ID",
+        "Crossed Ribbons",
+        "Weighted OIT"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [],
+      "mobile_suitability": "conditional",
+      "extra_passes": 2,
+      "texture_taps": "长带 3 次噪声，完整场景额外读 1 次深度。合成读 2 至 3 个附件。",
+      "alu_level": "medium",
+      "bandwidth_level": "high",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "varying",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "一次实例绘制生成交叉螺旋带，透明合成无需对长带排序。",
+      "sacrifices": "加权颜色近似遮挡，高重叠会增大填充和混合开销。",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/vfx-decals/stateless-vortex/meta.yaml",
+        "spec": "categories/vfx-decals/stateless-vortex/spec.md",
+        "core_files": [
+          "categories/vfx-decals/stateless-vortex/core/vortex-resolve.frag.glsl",
+          "categories/vfx-decals/stateless-vortex/core/vortex.frag.glsl",
+          "categories/vfx-decals/stateless-vortex/core/vortex.vert.glsl"
         ]
       }
     },
@@ -5835,6 +6221,53 @@
           "categories/water/tidal-shallows/core/tide.frag.glsl",
           "categories/water/tidal-shallows/core/tide.vert.glsl",
           "categories/water/tidal-shallows/core/wake.frag.glsl"
+        ]
+      }
+    },
+    {
+      "id": "water/river-transport",
+      "title": "交错网格浅水输运 · 地形约束动态河流",
+      "title_en": "Staggered Shallow-Water Transport · Terrain River",
+      "category": "water",
+      "tags": [
+        "procedural-pixels",
+        "staggered grid",
+        "river",
+        "Flow Mapping",
+        "Heightfield Normals"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "render_to_texture"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 3,
+      "texture_taps": "水面片元读取两次细浪斜率。顶点阶段重建相邻四格水位与坡度。",
+      "alu_level": "high",
+      "bandwidth_level": "high",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "调节来水、河床摩擦和落差，拖动注水，检查干床上的推进、水量与流速。",
+      "sacrifices": "单层高度场无法模拟翻卷。限制输运深度以抑制振荡，深水流量偏低。",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/water/river-transport/meta.yaml",
+        "spec": "categories/water/river-transport/spec.md",
+        "core_files": [
+          "categories/water/river-transport/core/bank.frag.glsl",
+          "categories/water/river-transport/core/bank.vert.glsl",
+          "categories/water/river-transport/core/bed.ts",
+          "categories/water/river-transport/core/flow.frag.glsl",
+          "categories/water/river-transport/core/waves.ts"
         ]
       }
     }

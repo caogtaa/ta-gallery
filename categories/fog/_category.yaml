@@ -35,3 +35,6 @@ decision_guide:
   - scenario: 次世代局部异质烟雾、3D 流体/VDB 驱动体积与多散射云雾耦合
     recommended_id: fog/heterogeneous-volumetric-fog
     reason: 需 Compute/稀疏体素与时域重投影，属于重管线引擎特性，适合 PC/主机高端管线
+  - scenario: 同屏大量局部光晕
+    recommended_id: fog/tiled-spheres
+    reason: 在庭院里切换局部光雾与指数雾，观察灯笼、桥栏和枝叶如何截断雾层。对比逐球、全屏分块与实例分块。

@@ -4,6 +4,31 @@
     "description": "Compare distance, height, raymarched, froxel and heterogeneous fog. Guide a crystal through shallow mist to explore wind, wakes and density recovery."
   },
   "techniques": {
+    "fog/tiled-spheres": {
+      "summary": "Inspect depth-clipped light volumes in a garden and compare per-sphere, fullscreen and instanced tile rendering.",
+      "mobileTier": "Increase tile size or reduce lights",
+      "tbdrNotes": "Estimates exclude alignment, cache and compression.",
+      "textureTaps": "One depth sample per shaded pixel in tiled mode plus storage reads",
+      "memoryNotes": "Buckets grow to peak demand at 128 bytes per tile, capped at 16 MiB. WebGL2 uses a fullscreen loop.",
+      "gains": "Inspect depth-clipped light volumes in a garden and compare per-sphere, fullscreen and instanced tile rendering.",
+      "sacrifices": "Up to 31 spheres per tile. Additive approximation without volumetric shadows.",
+      "bestFor": "Dense local lights",
+      "avoidWhen": "Arbitrary density fields",
+      "externalRepos": [
+        {
+          "title": "Procedural Pixels · Volumetric fog without the raymarching cost",
+          "engine": "Unity",
+          "url": "https://www.proceduralpixels.com/blog/volumetric-fog-without-the-raymarching-cost",
+          "notes": "Jan Mróz · Procedural Pixels"
+        },
+        {
+          "title": "Procedural Pixels · I Made My Volumetric Fog 2x Faster",
+          "engine": "Unity",
+          "url": "https://www.proceduralpixels.com/blog/i-made-my-volumetric-fog-2x-faster",
+          "notes": "Jan Mróz · Procedural Pixels"
+        }
+      ]
+    },
     "fog/interactive-ground-fog": {
       "summary": "Guide a glowing crystal through a layer of mist. Tap to send out a wave and watch wind and vortices reshape the trail as it fills in.",
       "mobileTier": "Use the low tier for eight steps per ray. Test at the target screen resolution.",

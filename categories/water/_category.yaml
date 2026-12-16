@@ -52,3 +52,6 @@ decision_guide:
   - scenario: PC/主机深海大浪 / 3D 泼溅水花与可交互物理液体
     recommended_id: water/fft-ocean-sph-fluid
     reason: Compute Shader 3 级联 JONSWAP FFT 频谱海面与 PBD/SPH 粒子流体，面向现代 Compute / 次世代引擎管线
+  - scenario: 河道与浅滩
+    recommended_id: water/river-transport
+    reason: 调节来水、河床摩擦和落差，拖动注水，检查干床上的推进、水量与流速。
