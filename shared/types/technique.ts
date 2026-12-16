@@ -276,6 +276,12 @@ export interface TechniqueRuntime {
   /** Resolve false to preserve the existing gallery shot when local assets are unavailable. */
   readonly readyForCapture?: Promise<boolean>;
   readonly portraitOffsets?: { body: THREE.Vector3; face: THREE.Vector3 };
+  /** Optional shared orbit constraint, evaluated once per frame before drawing either side. */
+  readonly orbit?: {
+    reset(): void;
+    beginGesture(): void;
+    update(camera: THREE.PerspectiveCamera, target: THREE.Vector3, nowMs: number): void;
+  };
   loadLocalFiles?(files: File[]): void;
   readonly id: string;
   getControls(): TechniqueControlDef[];

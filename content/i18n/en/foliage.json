@@ -1,7 +1,7 @@
 {
   "category": {
     "title": "Foliage & Grass Sea Rendering",
-    "description": "Twelve foliage techniques covering cutout cards, instanced blades, painterly meadows, fluffy grass, interactive wind and trampling, pixel grass, WebGPU grass, canopy normal transfer, solid leaves with warm backlighting, masked birch canopies, distant impostors and GPU culling."
+    "description": "Thirteen foliage techniques covering cutout cards, instanced blades, painterly meadows, fluffy grass, interactive wind and trampling, two pixel grass variants, WebGPU grass, canopy normal transfer, solid leaves with warm backlighting, masked birch canopies, distant impostors and GPU culling."
   },
   "techniques": {
     "foliage/masked-leaf-tree": {
@@ -117,6 +117,25 @@
       "sacrifices": "Leaf cards still alpha-test and canopies still overdraw. If the transfer is 100% with no inner-core AO the tree can look like a plastic ball, so keep 15-20% of the original leaf normal perturbation plus a radial core AO.",
       "bestFor": "Stylized, anime, Ghibli or picture-book looks, and hero trees and shrubs in mid-ground semi-realistic forests.",
       "avoidWhen": "Distant forests beyond 40-80 m, which should switch seamlessly to the 2-triangle octahedral impostor."
+    },
+    "foliage/pixel-art-grass-astra": {
+      "summary": "6.3 Astra Remake reveals grass tips along cloud and pillar shadows. The camera holds a 30° pitch and glides between eight headings. Compare free rotation with the default isometric view on a 640 × 360 canvas at 16:9.",
+      "mobileTier": "Start with a 144 or 192 pixel canvas and a 512px shadow map. Turn off reflections or isolate the grass on slower devices.",
+      "tbdrNotes": "Resolve contours before upscaling. Low resolution saves bandwidth but does not remove vertex or cutout costs.",
+      "textureTaps": "Grass samples its atlas, the cloud field and optional shadow. Edge detection reads center color and up to five depth and normal pairs.",
+      "memoryNotes": "Two RGBA8 attachments and depth, an edge resolve, optional planar reflection and a sun shadow map.",
+      "gains": "Strong silhouettes at light boundaries and broad fields of quiet color. Each sprite keeps its pixel width as the camera orbits.",
+      "sacrifices": "Extra passes for stone edges and reflected ruins. Rotation can still change pixel coverage and which tuft is in front.",
+      "bestFor": "Isometric pixel landscapes and stylized games with moving light.",
+      "avoidWhen": "Close first-person views or realistic individual blades.",
+      "externalRepos": [
+        {"engine":"Devlog","title":"t3ssel8r · Creating a Pixel Art Scene in Realtime 3D","url":"https://imgur.com/gallery/creating-pixel-art-scene-realtime-3d-qwhbHQq","notes":"Terrain tones, cloud shadows and single-pixel contours."},
+        {"engine":"Video","title":"t3ssel8r · Pixel Art Grass Shader V2","url":"https://www.youtube.com/watch?v=thUXblUXKeU","notes":"The description details world-space position and normal transfer, instancing and alternate sprites."},
+        {"engine":"Unity","title":"Zvair · Recreating t3ssel8r-style vegetation","url":"https://www.bilibili.com/video/BV1iF411j748/","notes":"Community tutorial on pixel vegetation and sprite poses."},
+        {"engine":"Video","title":"t3ssel8r · Isometric Camera","url":"https://www.youtube.com/watch?v=ij555s4mAuI","notes":"30° pitch and smooth transitions between 45° yaw increments."},
+        {"engine":"Video","title":"t3ssel8r · Subpixel Camera for a 3D Pixel Art Game Engine","url":"https://www.youtube.com/watch?v=NutO1jzuVXU","notes":"A 640 × 360 canvas with pixel snapping and subpixel correction during presentation."},
+        {"engine":"Video","title":"Red Giraffe · Pixel Perfect · Rotation","url":"https://www.youtube.com/watch?v=Ua2EXkOmrpA&t=434s","notes":"The chapter at 07:14 covers pixel crawl during rotation and the visual tradeoffs of masking it."}
+      ]
     },
     "foliage/pixel-art-grass": {
       "summary": "Documents and reproduces indie TA t3ssel8r's signature real-time 3D pixel-art grass and pixel-stable rendering pipeline: low-resolution offscreen rendering, V2 static terrain normal & 4-band toon palette inheritance (eliminating GrabPass flicker), GPU-instanced 1:1 pixel-locked clump billboards, and a four-layer anti-jitter stack for both translation and camera rotation (orthographic texel-grid snapping, sub-pixel blit compensation, 15-degree discrete yaw option, and texel-space sharp-bilinear filtering).",

@@ -1,0 +1,89 @@
+id: foliage/pixel-art-grass-astra
+title: 实时 3D 像素风草地与旋转防抖管线 · 6.3 Astra Remake
+title_en: t3ssel8r Pixel Art Grass · 6.3 Astra Remake
+category: foliage
+order: 13
+tags: [pixel-art, t3ssel8r, astra, grass-shader-v2, isometric, instancing, texel-snapping, sharp-bilinear, cloud-shadows, normal-buffer]
+summary: 6.3 Astra Remake 让等距遗迹中的草簇和地形共享光影，草尖在云影和石柱投影的边缘显形。相机默认固定 30° 俯角，在八个方位间平滑转动，支持 640 × 360 逻辑画布和自由旋转对照。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: [instanced_drawing, depth_texture, multiple_render_targets, derivative_fwidth]
+  precision: {position: highp, shadow: highp, normal: highp}
+mobile:
+  suitability: conditional
+  tier_guidance: 建议从 144 或 192 像素画布、512 阴影图起步。可关闭倒影或切到仅核心效果。
+  tbdr_notes: 描边在低分辨率执行，放大只采一次颜色。降低画布高度可以减小带宽，无法消除顶点和裁剪开销。
+  early_z_impact: alpha_test_break
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 4
+  render_targets:
+    - {name: field_color, scale: quarter_res_padded, format: RGBA8, bytes_per_pixel: 4}
+    - {name: normal_and_kind, scale: quarter_res_padded, format: RGBA8, bytes_per_pixel: 4}
+    - {name: field_depth, scale: quarter_res_padded, format: D24, bytes_per_pixel: 4}
+    - {name: edge_resolve, scale: quarter_res_padded, format: RGBA8, bytes_per_pixel: 4}
+    - {name: reflected_ruins, scale: quarter_res_padded, format: RGBA8_D24, bytes_per_pixel: 8}
+    - {name: sun_map, scale: shadow, format: RGBA8_D24, bytes_per_pixel: 8}
+  texture_taps_per_pixel: 草簇采样图集、云影和可选投影。描边读中心颜色以及最多五组深度和法线。放大只采一次。
+  alu_level: medium
+  bandwidth_level: medium
+  memory_notes: 逻辑画布按视口宽高比计算，四边各留两像素。双颜色附件与深度、边缘合成、可选镜面倒影及光源深度。实例占 32 字节。
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/field.frag.glsl
+    work_registers: 32
+    uniform_registers: 88
+    stack_spilling: false
+    has_late_zs_update: true
+    shortest_path_cycles:
+      arithmetic: 0.02
+      load_store: 0
+      texture: 0.25
+      varying: 0.25
+      bound: varying/texture
+    longest_path_cycles:
+      arithmetic: 1.56
+      load_store: 0
+      texture: 0.75
+      varying: 0.88
+      bound: arith_fma
+tradeoffs:
+  gains: 保留成片纯色，在明暗边缘显露草尖。镜头旋转时每簇草的像素宽度保持一致。
+  sacrifices: 石材描边与镜像需要额外提交。连续旋转仍会改变边缘覆盖和前后遮挡关系。
+  best_for: 等距像素风探索、遗迹草原与光影变化明显的场景
+  avoid_when: 第一人称近距离观察，或需要每根草叶都具有真实三维体积
+  fallback_to: foliage/pixel-art-grass
+  upgrade_to: null
+porting_hazards: [foliage_pixel_grass_rotation_mixel_boiling, foliage_pixel_ortho_texel_snap_subpixel_blit, foliage_pixel_v2_terrain_normal_inheritance, foliage_pixel_sharp_bilinear_linear_filter]
+demo:
+  mode: webgl2
+  scene: foliage-meadow
+  entry: ./demo.ts
+  external_repos:
+    - engine: Devlog
+      title: t3ssel8r · Creating a Pixel Art Scene in Realtime 3D
+      url: https://imgur.com/gallery/creating-pixel-art-scene-realtime-3d-qwhbHQq
+      notes: 原作者对坡面色块、云影、深度与法线单像素描边的分解。
+    - engine: Video
+      title: t3ssel8r · Pixel Art Grass Shader V2
+      url: https://www.youtube.com/watch?v=thUXblUXKeU
+      notes: 简介说明草根位置、法线传递、GPU 实例化及少量异色精灵。
+    - engine: Unity
+      title: Zvair · 手把手教你还原 t3ssel8r 的风格化场景 · 草木篇
+      url: https://www.bilibili.com/video/BV1iF411j748/
+      notes: 社区教程，开篇演示了像素草序列帧制作。
+    - engine: Video
+      title: t3ssel8r · Isometric Camera
+      url: https://www.youtube.com/watch?v=ij555s4mAuI
+      notes: 固定 30° 俯角，水平每隔 45° 吸附，档位间平滑过渡。
+    - engine: Video
+      title: t3ssel8r · Subpixel Camera for a 3D Pixel Art Game Engine
+      url: https://www.youtube.com/watch?v=NutO1jzuVXU
+      notes: 640 × 360 逻辑画布、相机网格吸附与放大时的余量补偿。
+    - engine: Video
+      title: Red Giraffe · Pixel Perfect · Rotation
+      url: https://www.youtube.com/watch?v=Ua2EXkOmrpA&t=434s
+      notes: 07:14 起讨论旋转中的像素爬行与不同处理方法对画风的影响。

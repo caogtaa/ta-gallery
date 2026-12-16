@@ -18,6 +18,7 @@
     "foliage/alpha-card-grass": ["草地","草皮","交叉草片"],
     "foliage/interactive-trampling-wind": ["草地","互动草","踩踏"],
     "foliage/pixel-art-grass": ["草地","像素草"],
+    "foliage/pixel-art-grass-astra": ["6.3 Astra Remake","Astra","像素草","像素风草地","像素草重制版","t3ssel8r","等距遗迹","旋转防抖","云影","Grass Shader V2","pixel art grass","BV1iF411j748"],
     "foliage/solid-leaf-tree": ["树木","树叶","法线传递"],
     "foliage/masked-leaf-tree": ["树木","白桦树","树叶","叶片遮罩","Blender"],
     "foliage/stylized-tree-foliage": ["树木","树叶","法线传递"],

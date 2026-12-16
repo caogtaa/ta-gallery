@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-15T18:01:24.488Z",
+  "generated_at": "2026-12-16T00:56:46.278Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -95,6 +95,11 @@
           "scenario": "吉卜力/二次元/半写实英雄树冠（消除平片碎叶黑斑，营造蓬松体积云感）",
           "recommended_id": "foliage/stylized-tree-foliage",
           "reason": "球形法线迁移把杂乱卡片法线重塑为柔和体积光影，叠加三级层级风动与逆光次表面透光"
+        },
+        {
+          "scenario": "等距像素遗迹，需要在投影交界处看见草叶，同时保留大片纯色",
+          "recommended_id": "foliage/pixel-art-grass-astra",
+          "reason": "6.3 Astra Remake 让草根和地形共用同一套光影，石柱通过深度与法线检测单像素轮廓。"
         },
         {
           "scenario": "复古 3D 像素风草海与独立游戏（t3ssel8r 风格，需解决相机旋转像素抖动与 Mixel 沸腾）",
@@ -1505,6 +1510,70 @@
           "categories/foliage/masked-leaf-tree/core/birch.frag.glsl",
           "categories/foliage/masked-leaf-tree/core/crown.frag.glsl",
           "categories/foliage/masked-leaf-tree/core/crown.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "foliage/pixel-art-grass-astra",
+      "title": "实时 3D 像素风草地与旋转防抖管线 · 6.3 Astra Remake",
+      "title_en": "t3ssel8r Pixel Art Grass · 6.3 Astra Remake",
+      "category": "foliage",
+      "tags": [
+        "pixel-art",
+        "t3ssel8r",
+        "astra",
+        "grass-shader-v2",
+        "isometric",
+        "instancing",
+        "texel-snapping",
+        "sharp-bilinear",
+        "cloud-shadows",
+        "normal-buffer"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "instanced_drawing",
+        "depth_texture",
+        "multiple_render_targets",
+        "derivative_fwidth"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 4,
+      "texture_taps": "草簇采样图集、云影和可选投影。描边读中心颜色以及最多五组深度和法线。放大只采一次。",
+      "alu_level": "medium",
+      "bandwidth_level": "medium",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "保留成片纯色，在明暗边缘显露草尖。镜头旋转时每簇草的像素宽度保持一致。",
+      "sacrifices": "石材描边与镜像需要额外提交。连续旋转仍会改变边缘覆盖和前后遮挡关系。",
+      "fallback_to": "foliage/pixel-art-grass",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "foliage_pixel_grass_rotation_mixel_boiling",
+        "foliage_pixel_ortho_texel_snap_subpixel_blit",
+        "foliage_pixel_v2_terrain_normal_inheritance",
+        "foliage_pixel_sharp_bilinear_linear_filter"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/foliage/pixel-art-grass-astra/meta.yaml",
+        "spec": "categories/foliage/pixel-art-grass-astra/spec.md",
+        "core_files": [
+          "categories/foliage/pixel-art-grass-astra/core/blit.vert.glsl",
+          "categories/foliage/pixel-art-grass-astra/core/edges.frag.glsl",
+          "categories/foliage/pixel-art-grass-astra/core/field.frag.glsl",
+          "categories/foliage/pixel-art-grass-astra/core/field.vert.glsl",
+          "categories/foliage/pixel-art-grass-astra/core/stone.frag.glsl",
+          "categories/foliage/pixel-art-grass-astra/core/stone.vert.glsl",
+          "categories/foliage/pixel-art-grass-astra/core/upscale.frag.glsl",
+          "categories/foliage/pixel-art-grass-astra/core/water.frag.glsl",
+          "categories/foliage/pixel-art-grass-astra/core/water.vert.glsl"
         ]
       }
     },

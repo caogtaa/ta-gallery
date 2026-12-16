@@ -181,6 +181,10 @@ const DEMO_LOADERS: Record<string, () => Promise<TechniqueFactory>> = {
     const mod = await import('@categories/foliage/stylized-tree-foliage/demo');
     return mod.createStylizedTreeFoliageRuntime;
   },
+  'foliage/pixel-art-grass-astra': async () => {
+    const mod = await import('@categories/foliage/pixel-art-grass-astra/demo');
+    return mod.createAstraGrassRuntime;
+  },
   'foliage/pixel-art-grass': async () => {
     const mod = await import('@categories/foliage/pixel-art-grass/demo');
     return mod.createPixelArtGrassRuntime;

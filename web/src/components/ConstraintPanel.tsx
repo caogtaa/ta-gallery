@@ -159,7 +159,7 @@ export const ConstraintPanel: React.FC<ConstraintPanelProps> = ({
 
   return (
     <aside className={`flex h-full flex-col gap-4 overflow-y-auto border-l border-slate-800 bg-[#12100d] p-4 ${
-      onLoadPortrait || activeScene === 'fog-basin' || activeScene === 'open-ocean' || activeScene === 'ink-landscape' ? 'lg:max-h-[clamp(600px,100dvh-56px,900px)]' : ''
+      onLoadPortrait || activeScene === 'fog-basin' || activeScene === 'open-ocean' || activeScene === 'ink-landscape' || activeScene === 'pixel-ruins' ? 'lg:max-h-[clamp(600px,100dvh-56px,900px)]' : ''
     }`}>
       {onLoadPortrait && (
         <section className="space-y-2 rounded-xl border border-slate-800 bg-[#17150f] p-3 text-xs">

@@ -171,6 +171,7 @@ function pickPrimaryFragmentShader(coreDir: string): string | null {
       f.includes('trampling-grass') ||
       f.includes('tree-canopy') ||
       f.includes('pixel-grass') ||
+      f === 'field.frag.glsl' ||
       f.includes('octahedral-impostor') ||
       f.includes('mobile-water') ||
       f.includes('wind-waker-water') ||
@@ -279,6 +280,8 @@ function main() {
           const src = path.join(coreDir,file);
           const key = [catName,techName,file].join('/');
           const variants = key === 'npr/face-shadow-lab/portrait.frag.glsl' ? ['','AUXILIARY']
+            : techName === 'pixel-art-grass-astra' && file === 'stone.frag.glsl' ? ['', 'MIRROR']
+            : techName === 'pixel-art-grass-astra' && file.startsWith('field.') ? ['GRASS', 'GROUND']
             : key === 'vfx-decals/fluid-fire/simulation.frag.glsl'
             ? ['ADVECT','DERIVATIVES','JACOBI','PROJECT','GLOW']
             : ['ghibli-grass','round-tuft-grass'].includes(techName) && file.startsWith('meadow.')
@@ -300,7 +303,8 @@ function main() {
         path.join(coreDir, fragFile),
         `core/${fragFile}`,
         targetGpu,
-        version
+        version,
+        techName === 'pixel-art-grass-astra' && fragFile === 'field.frag.glsl' ? 'GRASS' : undefined
       );
       if (!metrics) continue;
 

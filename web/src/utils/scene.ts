@@ -15,6 +15,8 @@ const SCENE_PRESETS: Record<string, SceneCameraPreset> = {
 };
 
 export function scenePresetFor(scene: string, ...techniques: string[]): SceneCameraPreset {
+  if (scene === 'foliage-meadow' && techniques.includes('foliage/pixel-art-grass-astra') &&
+    techniques.every(id => !id || id === 'foliage/pixel-art-grass' || id === 'foliage/pixel-art-grass-astra')) return 'pixel-ruins';
   const treeViews = ['foliage/solid-leaf-tree', 'foliage/masked-leaf-tree'];
   if (scene === 'foliage-meadow' && techniques.some(id => treeViews.includes(id)) &&
     techniques.every(id => !id || treeViews.includes(id) || id === 'foliage/stylized-tree-foliage')) return 'foliage-tree';

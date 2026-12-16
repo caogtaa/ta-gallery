@@ -15,6 +15,7 @@ export type SceneCameraPreset =
   | 'post-stage'
   | 'terrain-ridge'
   | 'foliage-meadow'
+  | 'pixel-ruins'
   | 'foliage-tree'
   | 'nav-arena'
   | 'tidal-shallows'
@@ -56,6 +57,10 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
   'terrain-ridge': {
     pos: [-6.4, 10.6, 22.8],
     target: [0.8, 3.2, -3.5],
+  },
+  'pixel-ruins': {
+    pos: [Math.sqrt(150), 12, Math.sqrt(150) - 4.5],
+    target: [0, 2, -4.5],
   },
   'foliage-tree': {
     pos: [3.85, 4.1, 7.56],
@@ -115,6 +120,7 @@ export class CompareEngine {
   private readonly followCamera = new THREE.PerspectiveCamera();
   private framedPortrait = false;
   private readonly controls: OrbitControls;
+  private activeOrbit: TechniqueRuntime['orbit'];
   private readonly container: HTMLElement;
   private readonly callbacks: CompareEngineCallbacks;
 
@@ -167,6 +173,7 @@ export class CompareEngine {
     this.camera.position.set(6.8, 6.2, 9.6);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.addEventListener('start', () => this.activeOrbit?.beginGesture());
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.06;
     this.controls.target.set(0.0, 0.95, -0.35);
@@ -199,12 +206,21 @@ export class CompareEngine {
   private applyControlsLimits() {
     this.camera.near = this.cameraPreset === 'npr-portrait' ? 0.02 : 0.25;
     this.camera.updateProjectionMatrix();
+    // Keep the orthographic frame inside the finite hillside when orbiting the ruins.
+    const pixelRuins = this.cameraPreset === 'pixel-ruins';
+    this.controls.maxDistance = pixelRuins ? 27 : 55;
+    this.controls.maxTargetRadius = pixelRuins ? 5 : Infinity;
+    if (pixelRuins) this.controls.cursor.set(...CAMERA_PRESETS['pixel-ruins'].target);
+    else this.controls.cursor.set(0, 0, 0);
     if (this.cameraPreset === 'npr-portrait') {
       this.controls.minDistance = 0.32;
       this.controls.maxPolarAngle = Math.PI * 0.5;
     } else if (this.cameraPreset === 'foliage-tree') {
       this.controls.minDistance = 1;
       this.controls.maxPolarAngle = Math.PI * 0.58;
+    } else if (pixelRuins) {
+      this.controls.minDistance = 3;
+      this.controls.maxPolarAngle = THREE.MathUtils.degToRad(66);
     } else if (this.cameraPreset === 'water-cove' || this.cameraPreset === 'open-ocean') {
       // Allow all water scenes to orbit/dive smoothly below Y = 0 and look up toward Snell's Window
       this.controls.maxPolarAngle = Math.PI * 0.92;
@@ -233,6 +249,7 @@ export class CompareEngine {
   }
 
   public resetCamera() {
+    this.activeOrbit?.reset();
     const cfg = CAMERA_PRESETS[this.cameraPreset];
     this.applyControlsLimits();
     this.camera.position.set(...cfg.pos);
@@ -284,7 +301,15 @@ export class CompareEngine {
       if (this.disposed) return;
       this.rafId = requestAnimationFrame(tick);
 
+      const orbit = this.leftRuntime?.orbit ?? (this.layoutMode !== 'single' ? this.rightRuntime?.orbit : undefined);
+      if (orbit !== this.activeOrbit) {
+        this.activeOrbit = orbit;
+        orbit?.reset();
+        // The constrained orbit owns its easing. Avoid a second damping tail.
+        this.controls.enableDamping = !orbit;
+      }
       this.controls.update();
+      orbit?.update(this.camera, this.controls.target, now);
       this.camera.updateMatrixWorld();
 
       if (this.constraints.animate) {
