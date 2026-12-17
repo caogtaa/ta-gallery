@@ -4,6 +4,44 @@
     "description": "Core real-time combat and cinematic VFX building blocks: hardware-depth soft particles with overdraw fill-rate heatmaps, stepped and motion-interpolated explosion flipbooks, noise dissolve with charred ash and HDR burn rims, screen-space heat haze and chromatic shockwave refraction with foreground depth guards, back-face depth-reconstructed projected decals with angle-stretch fading, and a compute-driven million-particle GPU simulation reference for Unity VFX Graph and UE5 Niagara."
   },
   "techniques": {
+    "vfx-decals/elastic-reef": {
+      "summary": "Press a coral tube and release to compare bulging and spring recovery.",
+      "mobileTier": "13 CPU-updated meshes",
+      "tbdrNotes": "Excludes driver padding and presentation.",
+      "textureTaps": "No texture reads in the core shader",
+      "memoryNotes": "13 CPU-updated meshes",
+      "gains": "Press a coral tube and release to compare bulging and spring recovery.",
+      "sacrifices": "Local displacement approximates volume preservation.",
+      "bestFor": "Contact Field & Damped Springs · Soft Coral",
+      "avoidWhen": "Local displacement approximates volume preservation.",
+      "externalRepos": [
+        {
+          "title": "AKUMA-Zhang · The Isle & Leviathan",
+          "engine": "Video",
+          "url": "https://www.bilibili.com/video/BV1Uv4SejEod/?t=23",
+          "notes": "Visual reference for an independent implementation"
+        }
+      ]
+    },
+    "vfx-decals/surface-response": {
+      "summary": "Drag across material boundaries to compare dust, leaves, spray and chips.",
+      "mobileTier": "1 MiB map, 768 particles and 24 stamps",
+      "tbdrNotes": "Excludes driver padding and presentation.",
+      "textureTaps": "One nearest habitat lookup",
+      "memoryNotes": "1 MiB map, 768 particles and 24 stamps",
+      "gains": "Drag across material boundaries to compare dust, leaves, spray and chips.",
+      "sacrifices": "Bounded visual history without audio or two-way physics.",
+      "bestFor": "Surface IDs & Contact Events · Footfalls",
+      "avoidWhen": "Bounded visual history without audio or two-way physics.",
+      "externalRepos": [
+        {
+          "title": "AKUMA-Zhang · The Isle & Leviathan",
+          "engine": "Video",
+          "url": "https://www.bilibili.com/video/BV1Uv4SejEod/?t=35",
+          "notes": "Visual reference for an independent implementation"
+        }
+      ]
+    },
     "vfx-decals/mesh-embers": {
       "summary": "Watch a knot dissolve or reform. Inspect the emission band, birth positions and live particles.",
       "mobileTier": "Reduce particle capacity and size",

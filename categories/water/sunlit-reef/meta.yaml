@@ -1,0 +1,43 @@
+id: water/sunlit-reef
+title: 光照透射与深度色阶 · 风格化珊瑚海
+title_en: Light-driven Transmittance · Painted Reef
+category: water
+order: 13
+tags: [岛与利维坦, AKUMA-Zhang, Beer-Lambert, 风格化海洋, 泡沫, 水体透射]
+summary: 切换正午、黄昏、夜色和阴天，在浅滩拖出波纹，对比透射、岸线与碎光。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: []
+  precision:
+    position: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 全屏解析着色，重点关注片元噪声计算
+  tbdr_notes: 不含展示拷贝和驱动对齐开销。
+  early_z_impact: none
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: 核心效果无采样纹理
+  alu_level: high
+  bandwidth_level: medium
+  memory_notes: 全屏解析着色，重点关注片元噪声计算
+tradeoffs:
+  gains: 切换正午、黄昏、夜色和阴天，在浅滩拖出波纹，对比透射、岸线与碎光。
+  sacrifices: 解析水底高度决定光程，无场景深度拷贝，无法折射任意模型。
+  best_for: 风格化珊瑚海
+  avoid_when: 解析水底高度决定光程，无场景深度拷贝，无法折射任意模型。
+  fallback_to: null
+  upgrade_to: null
+porting_hazards: []
+demo:
+  mode: webgl2
+  scene: water-cove
+  entry: ./demo.ts
+  external_repos:
+    - title: AKUMA-Zhang · 岛与利维坦
+      engine: Video
+      url: https://www.bilibili.com/video/BV1HR4y1N7sZ/?t=34
+      notes: 视觉参考，算法独立实现

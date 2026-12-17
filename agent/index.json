@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-17T05:38:20.077Z",
+  "generated_at": "2026-12-17T12:49:26.750Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -1826,6 +1826,93 @@
         "spec": "categories/foliage/revival/spec.md",
         "core_files": [
           "categories/foliage/revival/core/growth.wgsl"
+        ]
+      }
+    },
+    {
+      "id": "foliage/kelp",
+      "title": "WebGPU Verlet 与水面约束 · 程序化海藻",
+      "title_en": "WebGPU Verlet Constraints · Kelp Forest",
+      "category": "foliage",
+      "tags": [
+        "岛与利维坦",
+        "AKUMA-Zhang",
+        "Verlet",
+        "Compute Shader",
+        "水草",
+        "海平面约束"
+      ],
+      "min_api": "WebGPU_Vulkan_Metal",
+      "webgl_support": "webgpu",
+      "required_features": [
+        "compute_shader"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 1,
+      "texture_taps": "核心效果无采样纹理",
+      "alu_level": "high",
+      "bandwidth_level": "medium",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "拖动水流拨开海藻，降低水面，观察茎秆沿水面弯折。",
+      "sacrifices": "逐链求解，不处理海藻之间的碰撞。",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [],
+      "demo_mode": "webgpu",
+      "paths": {
+        "meta": "categories/foliage/kelp/meta.yaml",
+        "spec": "categories/foliage/kelp/spec.md",
+        "core_files": [
+          "categories/foliage/kelp/core/kelp.wgsl"
+        ]
+      }
+    },
+    {
+      "id": "foliage/luminous-fur",
+      "title": "GPU 实例化与方向场 · 发光交互长绒",
+      "title_en": "GPU Instancing & Bend Field · Luminous Fur",
+      "category": "foliage",
+      "tags": [
+        "岛与利维坦",
+        "AKUMA-Zhang",
+        "毛发",
+        "各向异性",
+        "Instancing",
+        "交互长绒"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [],
+      "mobile_suitability": "conditional",
+      "extra_passes": 0,
+      "texture_taps": "核心效果无采样纹理",
+      "alu_level": "high",
+      "bandwidth_level": "medium",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "拖动梳开长绒，分别关闭根部发光与接触发光，辨认两种光源。",
+      "sacrifices": "每根是分段双面带，侧视会变薄。",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/foliage/luminous-fur/meta.yaml",
+        "spec": "categories/foliage/luminous-fur/spec.md",
+        "core_files": [
+          "categories/foliage/luminous-fur/core/fiber.frag.glsl",
+          "categories/foliage/luminous-fur/core/fiber.vert.glsl"
         ]
       }
     },
@@ -5577,6 +5664,90 @@
       }
     },
     {
+      "id": "vfx-decals/elastic-reef",
+      "title": "局部接触场与弹簧阻尼 · 软体珊瑚",
+      "title_en": "Contact Field & Damped Springs · Soft Coral",
+      "category": "vfx-decals",
+      "tags": [
+        "岛与利维坦",
+        "AKUMA-Zhang",
+        "软体",
+        "弹性",
+        "接触形变",
+        "弹簧阻尼"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [],
+      "mobile_suitability": "conditional",
+      "extra_passes": 0,
+      "texture_taps": "核心效果无采样纹理",
+      "alu_level": "medium",
+      "bandwidth_level": "medium",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "按住珊瑚表面压出凹陷，松手观察侧向鼓起和回弹。",
+      "sacrifices": "局部形变近似，不保证体积守恒。",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/vfx-decals/elastic-reef/meta.yaml",
+        "spec": "categories/vfx-decals/elastic-reef/spec.md",
+        "core_files": [
+          "categories/vfx-decals/elastic-reef/core/spring.ts"
+        ]
+      }
+    },
+    {
+      "id": "vfx-decals/surface-response",
+      "title": "Surface ID 与接触事件 · 多地表反馈",
+      "title_en": "Surface IDs & Contact Events · Footfalls",
+      "category": "vfx-decals",
+      "tags": [
+        "岛与利维坦",
+        "AKUMA-Zhang",
+        "材质分类",
+        "Surface ID",
+        "脚印",
+        "粒子"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [],
+      "mobile_suitability": "conditional",
+      "extra_passes": 0,
+      "texture_taps": "地表一次最近邻采样",
+      "alu_level": "high",
+      "bandwidth_level": "medium",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "拖过不同地表，观察落点如何触发尘粒、碎叶、水花和石屑。",
+      "sacrifices": "视觉反馈使用有限历史，不含音频或双向碰撞。",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/vfx-decals/surface-response/meta.yaml",
+        "spec": "categories/vfx-decals/surface-response/spec.md",
+        "core_files": [
+          "categories/vfx-decals/surface-response/core/ground.frag.glsl"
+        ]
+      }
+    },
+    {
       "id": "water/mobile-fresnel-water",
       "title": "移动端轻量双法线水体 (Mobile Fresnel & Flow-Map Water)",
       "title_en": "Zero-RT Forward Dual-Normal / Flow-Map Fresnel Water",
@@ -6197,6 +6368,90 @@
           "categories/water/river-transport/core/bed.ts",
           "categories/water/river-transport/core/flow.frag.glsl",
           "categories/water/river-transport/core/waves.ts"
+        ]
+      }
+    },
+    {
+      "id": "water/sunlit-reef",
+      "title": "光照透射与深度色阶 · 风格化珊瑚海",
+      "title_en": "Light-driven Transmittance · Painted Reef",
+      "category": "water",
+      "tags": [
+        "岛与利维坦",
+        "AKUMA-Zhang",
+        "Beer-Lambert",
+        "风格化海洋",
+        "泡沫",
+        "水体透射"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [],
+      "mobile_suitability": "conditional",
+      "extra_passes": 0,
+      "texture_taps": "核心效果无采样纹理",
+      "alu_level": "high",
+      "bandwidth_level": "medium",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "切换正午、黄昏、夜色和阴天，在浅滩拖出波纹，对比透射、岸线与碎光。",
+      "sacrifices": "解析水底高度决定光程，无场景深度拷贝，无法折射任意模型。",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/water/sunlit-reef/meta.yaml",
+        "spec": "categories/water/sunlit-reef/spec.md",
+        "core_files": [
+          "categories/water/sunlit-reef/core/reef.frag.glsl"
+        ]
+      }
+    },
+    {
+      "id": "water/water-entry",
+      "title": "水面穿越检测与粒子联动 · 入水出水反馈",
+      "title_en": "Waterline Crossings · Splashes & Bubbles",
+      "category": "water",
+      "tags": [
+        "岛与利维坦",
+        "AKUMA-Zhang",
+        "事件驱动",
+        "水花",
+        "穿越检测",
+        "气泡"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [],
+      "mobile_suitability": "conditional",
+      "extra_passes": 0,
+      "texture_taps": "核心效果无采样纹理",
+      "alu_level": "medium",
+      "bandwidth_level": "medium",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "按住浮标下潜，拖动后释放，观察水花、气泡、余滴与环形波。",
+      "sacrifices": "共用起伏平面，粒子不反向驱动流体求解。",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/water/water-entry/meta.yaml",
+        "spec": "categories/water/water-entry/spec.md",
+        "core_files": [
+          "categories/water/water-entry/core/wake.frag.glsl"
         ]
       }
     }

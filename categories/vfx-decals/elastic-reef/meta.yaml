@@ -1,0 +1,43 @@
+id: vfx-decals/elastic-reef
+title: 局部接触场与弹簧阻尼 · 软体珊瑚
+title_en: Contact Field & Damped Springs · Soft Coral
+category: vfx-decals
+order: 13
+tags: [岛与利维坦, AKUMA-Zhang, 软体, 弹性, 接触形变, 弹簧阻尼]
+summary: 按住珊瑚表面压出凹陷，松手观察侧向鼓起和回弹。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: []
+  precision:
+    position: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 13 个动态网格，关注 CPU 法线重建与上传
+  tbdr_notes: 不含展示拷贝和驱动对齐开销。
+  early_z_impact: none
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: 核心效果无采样纹理
+  alu_level: medium
+  bandwidth_level: medium
+  memory_notes: 13 个动态网格，关注 CPU 法线重建与上传
+tradeoffs:
+  gains: 按住珊瑚表面压出凹陷，松手观察侧向鼓起和回弹。
+  sacrifices: 局部形变近似，不保证体积守恒。
+  best_for: 软体珊瑚
+  avoid_when: 局部形变近似，不保证体积守恒。
+  fallback_to: null
+  upgrade_to: null
+porting_hazards: []
+demo:
+  mode: webgl2
+  scene: vfx-arena
+  entry: ./demo.ts
+  external_repos:
+    - title: AKUMA-Zhang · 岛与利维坦
+      engine: Video
+      url: https://www.bilibili.com/video/BV1Uv4SejEod/?t=23
+      notes: 视觉参考，算法独立实现

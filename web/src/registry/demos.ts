@@ -1,6 +1,16 @@
 import type { TechniqueFactory } from '@shared/types/technique';
 
 const DEMO_LOADERS: Record<string, () => Promise<TechniqueFactory>> = {
+  'water/sunlit-reef': async () => (await import('@categories/water/sunlit-reef/demo')).createRuntime,
+  'foliage/kelp': async () => {
+    const mod = await import('@categories/foliage/kelp/demo');
+    const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
+    return () => mod.createRuntime(adapter);
+  },
+  'vfx-decals/elastic-reef': async () => (await import('@categories/vfx-decals/elastic-reef/demo')).createRuntime,
+  'foliage/luminous-fur': async () => (await import('@categories/foliage/luminous-fur/demo')).createRuntime,
+  'water/water-entry': async () => (await import('@categories/water/water-entry/demo')).createRuntime,
+  'vfx-decals/surface-response': async () => (await import('@categories/vfx-decals/surface-response/demo')).createRuntime,
   'fog/tiled-spheres': async () => {
     const mod = await import('@categories/fog/tiled-spheres/demo');
     const adapter = await navigator.gpu?.requestAdapter().catch(() => null);

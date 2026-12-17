@@ -1,0 +1,43 @@
+id: foliage/luminous-fur
+title: GPU 实例化与方向场 · 发光交互长绒
+title_en: GPU Instancing & Bend Field · Luminous Fur
+category: foliage
+order: 19
+tags: [岛与利维坦, AKUMA-Zhang, 毛发, 各向异性, Instancing, 交互长绒]
+summary: 拖动梳开长绒，分别关闭根部发光与接触发光，辨认两种光源。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: []
+  precision:
+    position: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 48 万三角形，关注侧视过绘和顶点循环
+  tbdr_notes: 不含展示拷贝和驱动对齐开销。
+  early_z_impact: none
+  overdraw_risk: high
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: 核心效果无采样纹理
+  alu_level: high
+  bandwidth_level: medium
+  memory_notes: 48 万三角形，关注侧视过绘和顶点循环
+tradeoffs:
+  gains: 拖动梳开长绒，分别关闭根部发光与接触发光，辨认两种光源。
+  sacrifices: 每根是分段双面带，侧视会变薄。
+  best_for: 发光交互长绒
+  avoid_when: 每根是分段双面带，侧视会变薄。
+  fallback_to: null
+  upgrade_to: null
+porting_hazards: []
+demo:
+  mode: webgl2
+  scene: foliage-meadow
+  entry: ./demo.ts
+  external_repos:
+    - title: AKUMA-Zhang · 岛与利维坦
+      engine: Video
+      url: https://www.bilibili.com/video/BV1Uv4SejEod/?t=45
+      notes: 视觉参考，算法独立实现

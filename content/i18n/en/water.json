@@ -4,6 +4,44 @@
     "description": "From mobile zero-RT dual-normal, Valve flow-map, and tiled directional flow water, iconic Wind Waker cel-shaded toon ocean, through depth-buffer Beer-Lambert absorption, refraction, and underwater caustics, Gerstner physical waves with oblique planar reflection, infinite projected-grid oceans with Bruneton slope-variance BRDF and wave-overlay hull clipping, seamless above/below waterline meniscus transitions with Snell's Window, to GPU real-time 2D shallow-water PDE ripples, tidal shallows with wetting and drying, Eulerian Navier-Stokes vortices, and cascaded FFT oceans in WebGPU."
   },
   "techniques": {
+    "water/sunlit-reef": {
+      "summary": "Compare transmission, foam and glints across four lighting conditions. Drag to make waves.",
+      "mobileTier": "Procedural fragment noise",
+      "tbdrNotes": "Excludes driver padding and presentation.",
+      "textureTaps": "No texture reads in the core shader",
+      "memoryNotes": "Procedural fragment noise",
+      "gains": "Compare transmission, foam and glints across four lighting conditions. Drag to make waves.",
+      "sacrifices": "Analytic seabed depth cannot refract arbitrary meshes.",
+      "bestFor": "Light-driven Transmittance · Painted Reef",
+      "avoidWhen": "Analytic seabed depth cannot refract arbitrary meshes.",
+      "externalRepos": [
+        {
+          "title": "AKUMA-Zhang · The Isle & Leviathan",
+          "engine": "Video",
+          "url": "https://www.bilibili.com/video/BV1HR4y1N7sZ/?t=34",
+          "notes": "Visual reference for an independent implementation"
+        }
+      ]
+    },
+    "water/water-entry": {
+      "summary": "Submerge, drag and release the float to trigger splashes, bubbles and drips.",
+      "mobileTier": "768 particle slots and 10 rings",
+      "tbdrNotes": "Excludes driver padding and presentation.",
+      "textureTaps": "No texture reads in the core shader",
+      "memoryNotes": "768 particle slots and 10 rings",
+      "gains": "Submerge, drag and release the float to trigger splashes, bubbles and drips.",
+      "sacrifices": "The moving plane receives visual rings without fluid feedback.",
+      "bestFor": "Waterline Crossings · Splashes & Bubbles",
+      "avoidWhen": "The moving plane receives visual rings without fluid feedback.",
+      "externalRepos": [
+        {
+          "title": "AKUMA-Zhang · The Isle & Leviathan",
+          "engine": "Video",
+          "url": "https://www.bilibili.com/video/BV1HR4y1N7sZ/?t=106",
+          "notes": "Visual reference for an independent implementation"
+        }
+      ]
+    },
     "water/river-transport": {
       "summary": "Adjust the inlet, friction and drop, then drag to inject water and inspect the advancing front.",
       "mobileTier": "Bound the substeps",

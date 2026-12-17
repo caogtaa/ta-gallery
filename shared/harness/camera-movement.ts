@@ -62,6 +62,16 @@ export function bindCameraMovement(canvas: HTMLCanvasElement, controls: OrbitCon
   const delta = new Vector3();
   const events = new AbortController();
   const options = { signal: events.signal, capture: true };
+  // Cancel native middle-click autoscroll on press. Stay in the bubble phase
+  // so OrbitControls can still capture the pointer and pan on this canvas.
+  function containPan(e: MouseEvent) {
+    if (e.button !== 1 && !(e.buttons & 4)) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }
+  for (const type of ['pointerdown', 'pointermove', 'pointerup', 'mousedown', 'mousemove', 'mouseup', 'auxclick'] as const) {
+    canvas.addEventListener(type, containPan, { signal: events.signal, passive: false });
+  }
   let pointer: number | undefined;
   function reset() {
     pointer = undefined;

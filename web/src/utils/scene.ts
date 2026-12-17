@@ -18,6 +18,8 @@ const SCENE_PRESETS: Record<string, SceneCameraPreset> = {
 export const usesAoi = (id: string) => ['npr/face-shadow-lab','rain/character-rain','npr/toon-sss'].includes(id);
 
 export function scenePresetFor(scene: string, ...techniques: string[]): SceneCameraPreset {
+  const closeViews = ['water/sunlit-reef', 'foliage/kelp', 'vfx-decals/elastic-reef', 'foliage/luminous-fur', 'water/water-entry', 'vfx-decals/surface-response'];
+  if (techniques.some(id => closeViews.includes(id)) && techniques.every(id => !id || closeViews.includes(id))) return 'foliage-revival';
   if (scene === 'foliage-meadow' && techniques.includes('foliage/pixel-art-grass-astra') &&
     techniques.every(id => !id || id === 'foliage/pixel-art-grass' || id === 'foliage/pixel-art-grass-astra')) return 'pixel-ruins';
   if (techniques.includes('foliage/revival') && techniques.every(id => !id || id === 'foliage/revival')) return 'foliage-revival';

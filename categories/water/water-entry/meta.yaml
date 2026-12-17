@@ -1,0 +1,43 @@
+id: water/water-entry
+title: 水面穿越检测与粒子联动 · 入水出水反馈
+title_en: Waterline Crossings · Splashes & Bubbles
+category: water
+order: 14
+tags: [岛与利维坦, AKUMA-Zhang, 事件驱动, 水花, 穿越检测, 气泡]
+summary: 按住浮标下潜，拖动后释放，观察水花、气泡、余滴与环形波。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: []
+  precision:
+    position: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 768 个粒子槽与 10 个波环
+  tbdr_notes: 不含展示拷贝和驱动对齐开销。
+  early_z_impact: none
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: 核心效果无采样纹理
+  alu_level: medium
+  bandwidth_level: medium
+  memory_notes: 768 个粒子槽与 10 个波环
+tradeoffs:
+  gains: 按住浮标下潜，拖动后释放，观察水花、气泡、余滴与环形波。
+  sacrifices: 共用起伏平面，粒子不反向驱动流体求解。
+  best_for: 入水出水反馈
+  avoid_when: 共用起伏平面，粒子不反向驱动流体求解。
+  fallback_to: null
+  upgrade_to: null
+porting_hazards: []
+demo:
+  mode: webgl2
+  scene: water-cove
+  entry: ./demo.ts
+  external_repos:
+    - title: AKUMA-Zhang · 岛与利维坦
+      engine: Video
+      url: https://www.bilibili.com/video/BV1HR4y1N7sZ/?t=106
+      notes: 视觉参考，算法独立实现

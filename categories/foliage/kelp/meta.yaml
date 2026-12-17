@@ -1,0 +1,45 @@
+id: foliage/kelp
+title: WebGPU Verlet 与水面约束 · 程序化海藻
+title_en: WebGPU Verlet Constraints · Kelp Forest
+category: foliage
+order: 18
+tags: [岛与利维坦, AKUMA-Zhang, Verlet, Compute Shader, 水草, 海平面约束]
+summary: 拖动水流拨开海藻，降低水面，观察茎秆沿水面弯折。
+backend:
+  min_api: WebGPU_Vulkan_Metal
+  webgl_support: webgpu
+  required_features: [compute_shader]
+  precision:
+    position: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 节点缓冲 136 KiB，另有展示画布和深度
+  tbdr_notes: 不含展示拷贝和驱动对齐开销。
+  early_z_impact: none
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 1
+  render_targets:
+    - { name: Canvas, scale: "1", format: BGRA8, bytes_per_pixel: 4 }
+    - { name: Depth, scale: "1", format: Depth24Plus, bytes_per_pixel: 4 }
+  texture_taps_per_pixel: 核心效果无采样纹理
+  alu_level: high
+  bandwidth_level: medium
+  memory_notes: 节点缓冲 136 KiB，另有展示画布和深度
+tradeoffs:
+  gains: 拖动水流拨开海藻，降低水面，观察茎秆沿水面弯折。
+  sacrifices: 逐链求解，不处理海藻之间的碰撞。
+  best_for: 程序化海藻
+  avoid_when: 逐链求解，不处理海藻之间的碰撞。
+  fallback_to: null
+  upgrade_to: null
+porting_hazards: []
+demo:
+  mode: webgpu
+  scene: foliage-meadow
+  entry: ./demo.ts
+  external_repos:
+    - title: AKUMA-Zhang · 岛与利维坦
+      engine: Video
+      url: https://www.bilibili.com/video/BV1pt4y1u7S7/?t=447
+      notes: 视觉参考，算法独立实现

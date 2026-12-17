@@ -4,6 +4,44 @@
     "description": "Foliage techniques covering cutout cards, instanced blades, painterly meadows, fluffy grass, interactive wind and trampling, two pixel grass variants, WebGPU grass, canopy normal transfer, solid leaves with warm backlighting, masked birch canopies, distant impostors, persistent trails and GPU painting."
   },
   "techniques": {
+    "foliage/kelp": {
+      "summary": "Part the kelp and lower the waterline to inspect constrained growth.",
+      "mobileTier": "136 KiB strand state plus display color and depth",
+      "tbdrNotes": "Excludes driver padding and presentation.",
+      "textureTaps": "No texture reads in the core shader",
+      "memoryNotes": "136 KiB strand state plus display color and depth",
+      "gains": "Part the kelp and lower the waterline to inspect constrained growth.",
+      "sacrifices": "Strands do not collide with each other.",
+      "bestFor": "WebGPU Verlet Constraints · Kelp Forest",
+      "avoidWhen": "Strands do not collide with each other.",
+      "externalRepos": [
+        {
+          "title": "AKUMA-Zhang · The Isle & Leviathan",
+          "engine": "Video",
+          "url": "https://www.bilibili.com/video/BV1pt4y1u7S7/?t=447",
+          "notes": "Visual reference for an independent implementation"
+        }
+      ]
+    },
+    "foliage/luminous-fur": {
+      "summary": "Comb the fibers and isolate exposed roots from contact emission.",
+      "mobileTier": "480k triangles and 16 contact samples",
+      "tbdrNotes": "Excludes driver padding and presentation.",
+      "textureTaps": "No texture reads in the core shader",
+      "memoryNotes": "480k triangles and 16 contact samples",
+      "gains": "Comb the fibers and isolate exposed roots from contact emission.",
+      "sacrifices": "Two-sided ribbons thin at grazing angles.",
+      "bestFor": "GPU Instancing & Bend Field · Luminous Fur",
+      "avoidWhen": "Two-sided ribbons thin at grazing angles.",
+      "externalRepos": [
+        {
+          "title": "AKUMA-Zhang · The Isle & Leviathan",
+          "engine": "Video",
+          "url": "https://www.bilibili.com/video/BV1Uv4SejEod/?t=45",
+          "notes": "Visual reference for an independent implementation"
+        }
+      ]
+    },
     "foliage/sliding-trails": {
       "summary": "Drag a rolling ball over grass. Compare history copies with a wrapped texture and inspect boundary behavior.",
       "mobileTier": "Check strip draw count",

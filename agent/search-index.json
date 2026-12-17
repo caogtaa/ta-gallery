@@ -607,6 +607,36 @@
   },
   {
     "kind": "technique",
+    "id": "foliage/kelp",
+    "parent": "foliage",
+    "title": "WebGPU Verlet 与水面约束 · 程序化海藻",
+    "title_en": "WebGPU Verlet Constraints · Kelp Forest",
+    "keywords": [
+      "岛与利维坦",
+      "AKUMA-Zhang",
+      "Verlet",
+      "Compute Shader",
+      "水草",
+      "海平面约束"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "foliage/luminous-fur",
+    "parent": "foliage",
+    "title": "GPU 实例化与方向场 · 发光交互长绒",
+    "title_en": "GPU Instancing & Bend Field · Luminous Fur",
+    "keywords": [
+      "岛与利维坦",
+      "AKUMA-Zhang",
+      "毛发",
+      "各向异性",
+      "Instancing",
+      "交互长绒"
+    ]
+  },
+  {
+    "kind": "technique",
     "id": "gi-reflections/box-projected-cubemap",
     "parent": "gi-reflections",
     "title": "盒投影视差校正 CubeMap (Box-Projected Cubemap)",
@@ -1922,6 +1952,36 @@
   },
   {
     "kind": "technique",
+    "id": "vfx-decals/elastic-reef",
+    "parent": "vfx-decals",
+    "title": "局部接触场与弹簧阻尼 · 软体珊瑚",
+    "title_en": "Contact Field & Damped Springs · Soft Coral",
+    "keywords": [
+      "岛与利维坦",
+      "AKUMA-Zhang",
+      "软体",
+      "弹性",
+      "接触形变",
+      "弹簧阻尼"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "vfx-decals/surface-response",
+    "parent": "vfx-decals",
+    "title": "Surface ID 与接触事件 · 多地表反馈",
+    "title_en": "Surface IDs & Contact Events · Footfalls",
+    "keywords": [
+      "岛与利维坦",
+      "AKUMA-Zhang",
+      "材质分类",
+      "Surface ID",
+      "脚印",
+      "粒子"
+    ]
+  },
+  {
+    "kind": "technique",
     "id": "water/mobile-fresnel-water",
     "parent": "water",
     "title": "移动端轻量双法线水体 (Mobile Fresnel & Flow-Map Water)",
@@ -2144,6 +2204,36 @@
       "Manning",
       "procedural-pixels",
       "Heightfield Normals"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "water/sunlit-reef",
+    "parent": "water",
+    "title": "光照透射与深度色阶 · 风格化珊瑚海",
+    "title_en": "Light-driven Transmittance · Painted Reef",
+    "keywords": [
+      "岛与利维坦",
+      "AKUMA-Zhang",
+      "Beer-Lambert",
+      "风格化海洋",
+      "泡沫",
+      "水体透射"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "water/water-entry",
+    "parent": "water",
+    "title": "水面穿越检测与粒子联动 · 入水出水反馈",
+    "title_en": "Waterline Crossings · Splashes & Bubbles",
+    "keywords": [
+      "岛与利维坦",
+      "AKUMA-Zhang",
+      "事件驱动",
+      "水花",
+      "穿越检测",
+      "气泡"
     ]
   },
   {

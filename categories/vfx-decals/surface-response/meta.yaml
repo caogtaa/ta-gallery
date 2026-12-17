@@ -1,0 +1,43 @@
+id: vfx-decals/surface-response
+title: Surface ID 与接触事件 · 多地表反馈
+title_en: Surface IDs & Contact Events · Footfalls
+category: vfx-decals
+order: 14
+tags: [岛与利维坦, AKUMA-Zhang, 材质分类, Surface ID, 脚印, 粒子]
+summary: 拖过不同地表，观察落点如何触发尘粒、碎叶、水花和石屑。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: []
+  precision:
+    position: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 地表纹理 1 MiB，768 个粒子槽与 24 个印记
+  tbdr_notes: 不含展示拷贝和驱动对齐开销。
+  early_z_impact: none
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: 地表一次最近邻采样
+  alu_level: high
+  bandwidth_level: medium
+  memory_notes: 地表纹理 1 MiB，768 个粒子槽与 24 个印记
+tradeoffs:
+  gains: 拖过不同地表，观察落点如何触发尘粒、碎叶、水花和石屑。
+  sacrifices: 视觉反馈使用有限历史，不含音频或双向碰撞。
+  best_for: 多地表反馈
+  avoid_when: 视觉反馈使用有限历史，不含音频或双向碰撞。
+  fallback_to: null
+  upgrade_to: null
+porting_hazards: []
+demo:
+  mode: webgl2
+  scene: vfx-arena
+  entry: ./demo.ts
+  external_repos:
+    - title: AKUMA-Zhang · 岛与利维坦
+      engine: Video
+      url: https://www.bilibili.com/video/BV1Uv4SejEod/?t=35
+      notes: 视觉参考，算法独立实现
