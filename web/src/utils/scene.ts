@@ -1,6 +1,7 @@
 import type { SceneCameraPreset } from '@shared/harness/compare-engine';
 
 const SCENE_PRESETS: Record<string, SceneCameraPreset> = {
+  'splat-workshop': 'splat-workshop',
   'shadow-gym': 'shadow-gym',
   'fog-valley': 'fog-valley',
   'npr-stage': 'npr-stage',

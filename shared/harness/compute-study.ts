@@ -36,6 +36,8 @@ interface Draw {
   indexBuffer?: number;
 }
 interface Plan {
+  resetTimer?: boolean;
+  onComplete?: () => void;
   storage?: { slot: number; bytes: number };
   params: number[];
   compute: Dispatch[];
@@ -46,6 +48,7 @@ interface Plan {
   background?: [number, number, number, number];
 }
 interface Config {
+  readyForCapture?: Promise<boolean>;
   id: string;
   code: string;
   controls: TechniqueControlDef[];
@@ -124,7 +127,7 @@ export function computeStudy(cfg: Config, adapter?: GPUAdapter | null): Techniqu
     ...api,
     getControls: () =>
       !fallback ? api.getControls() : api.getControls().filter((item) => !cfg.unsupported?.includes(item.key)),
-    readyForCapture: ready.then(() => true),
+    readyForCapture: cfg.readyForCapture ?? ready.then(() => true),
     get externalGpu() {
       return !!native;
     },
@@ -329,6 +332,7 @@ function setup(device: GPUDevice, cfg: Config) {
       }
     }
     const plan = cfg.plan(p, t, dt, w, h, c, counts, core);
+    if (plan.resetTimer) timer.reset();
     // Grow a variable-sized tile list on demand, retaining it across smaller viewports.
     const storage = plan.storage;
     if (storage && storage.bytes > buffers[storage.slot].size) {
@@ -446,6 +450,7 @@ function setup(device: GPUDevice, cfg: Config) {
     const read = cfg.read && performance.now() >= next && sample.mapState === 'unmapped';
     if (read) encoder.copyBufferToBuffer(buffers[cfg.read!], 0, sample, 0, 16);
     timer.submit(encoder);
+    if (plan.onComplete) void device.queue.onSubmittedWorkDone().then(plan.onComplete).catch(() => {});
     if (read) {
       next = performance.now() + 300;
       void sample

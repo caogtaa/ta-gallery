@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-17T12:49:26.750Z",
+  "generated_at": "2026-12-17T14:13:19.104Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -615,6 +615,18 @@
           "scenario": "河道与浅滩",
           "recommended_id": "water/river-transport",
           "reason": "调节来水、河床摩擦和落差，拖动注水，检查干床上的推进、水量与流速。"
+        }
+      ]
+    },
+    {
+      "id": "3dgs",
+      "title": "3DGS 高斯泼溅",
+      "title_en": "3D Gaussian Splatting",
+      "decision_guide": [
+        {
+          "scenario": "小型像素风工业场景",
+          "recommended_id": "3dgs/sdf-splat",
+          "reason": "仅保存 SDF 参数，浏览器现场烘焙高斯点。"
         }
       ]
     }
@@ -6452,6 +6464,56 @@
         "spec": "categories/water/water-entry/spec.md",
         "core_files": [
           "categories/water/water-entry/core/wake.frag.glsl"
+        ]
+      }
+    },
+    {
+      "id": "3dgs/sdf-splat",
+      "title": "WebGPU SDF 烘焙与 EWA 高斯泼溅 · 像素泵房",
+      "title_en": "WebGPU SDF Baking and EWA Gaussian Splats · Pixel Pump House",
+      "category": "3dgs",
+      "tags": [
+        "3DGS",
+        "Gaussian Splatting",
+        "无垢之渊",
+        "The Immaculate Sump",
+        "高斯泼溅",
+        "SDF",
+        "WebGPU",
+        "EWA",
+        "Compute Shader",
+        "OKLab",
+        "像素风"
+      ],
+      "min_api": "WebGPU_Vulkan_Metal",
+      "webgl_support": "webgpu",
+      "required_features": [
+        "compute_shader"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 3,
+      "texture_taps": "核心算法使用 storage buffer",
+      "alu_level": "high",
+      "bandwidth_level": "high",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "运行时生成，可单独观察点中心和椭圆重建。",
+      "sacrifices": "初次加载等待烘焙，近距离存在采样孔洞。",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [],
+      "demo_mode": "webgpu",
+      "paths": {
+        "meta": "categories/3dgs/sdf-splat/meta.yaml",
+        "spec": "categories/3dgs/sdf-splat/spec.md",
+        "core_files": [
+          "categories/3dgs/sdf-splat/core/scene.ts",
+          "categories/3dgs/sdf-splat/core/splat.wgsl"
         ]
       }
     }

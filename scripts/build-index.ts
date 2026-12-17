@@ -103,6 +103,10 @@ function buildSearchIndex(categories: CategoryMeta[], techniques: CatalogTechniq
   return entries;
 }
 
+function compareCategories(a: string, b: string) {
+  return Number(a === '3dgs') - Number(b === '3dgs') || a.localeCompare(b);
+}
+
 function main() {
   const reports: Record<string, { hash: string; reports: MaliocMetrics[] }> =
     JSON.parse(fs.readFileSync(path.join(ROOT, 'content/shader-metrics.json'), 'utf8'));
@@ -113,7 +117,7 @@ function main() {
     .readdirSync(CATEGORIES_DIR, { withFileTypes: true })
     .filter((d) => d.isDirectory())
     .map((d) => d.name)
-    .sort();
+    .sort(compareCategories);
 
   for (const catName of categoryDirs) {
     const catDir = path.join(CATEGORIES_DIR, catName);
@@ -181,7 +185,7 @@ function main() {
   }
 
   techniques.sort((a, b) => {
-    if (a.category !== b.category) return a.category.localeCompare(b.category);
+    if (a.category !== b.category) return compareCategories(a.category, b.category);
     return (a.order ?? 999) - (b.order ?? 999) || a.id.localeCompare(b.id);
   });
 

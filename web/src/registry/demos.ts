@@ -1,6 +1,11 @@
 import type { TechniqueFactory } from '@shared/types/technique';
 
 const DEMO_LOADERS: Record<string, () => Promise<TechniqueFactory>> = {
+  '3dgs/sdf-splat': async () => {
+    const mod = await import('@categories/3dgs/sdf-splat/demo');
+    const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
+    return () => mod.createRuntime(adapter);
+  },
   'water/sunlit-reef': async () => (await import('@categories/water/sunlit-reef/demo')).createRuntime,
   'foliage/kelp': async () => {
     const mod = await import('@categories/foliage/kelp/demo');

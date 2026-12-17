@@ -1,0 +1,33 @@
+{
+  "category": {
+    "title": "3D Gaussian Splatting",
+    "description": "Explore Gaussian baking, projection and stylized reconstruction."
+  },
+  "techniques": {
+    "3dgs/sdf-splat": {
+      "summary": "Bake a pump house into Gaussians and inspect depth weighting, elliptical kernels and a 32-color resolve.",
+      "mobileTier": "Start at 100k on WebGPU.",
+      "tbdrNotes": "Atomic storage writes may leave tile memory.",
+      "textureTaps": "Storage buffers only",
+      "memoryNotes": "32 MB pool and 5.53 MB reconstruction buffers plus presentation.",
+      "gains": "Generate splats locally and compare centers with reconstructed surfaces.",
+      "sacrifices": "Initial bake and close-up holes.",
+      "bestFor": "Static pixel art dioramas",
+      "avoidWhen": "Sorted transparency or dynamic geometry is essential.",
+      "externalRepos": [
+        {
+          "title": "The Immaculate Sump",
+          "engine": "Godot",
+          "url": "https://github.com/Raiden-MeixElysia/the-immaculate-sump",
+          "notes": "Baking and reconstruction"
+        },
+        {
+          "title": "The Immaculate Sump",
+          "engine": "Video",
+          "url": "https://www.bilibili.com/video/BV1AHUPzsEmu/?t=184",
+          "notes": "Visual reference"
+        }
+      ]
+    }
+  }
+}

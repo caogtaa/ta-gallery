@@ -147,6 +147,15 @@
     ]
   },
   {
+    "kind": "category",
+    "id": "3dgs",
+    "title": "3DGS 高斯泼溅",
+    "title_en": "3D Gaussian Splatting",
+    "keywords": [
+      "3dgs"
+    ]
+  },
+  {
     "kind": "technique",
     "id": "fog/distance-exp-fog",
     "parent": "fog",
@@ -2234,6 +2243,26 @@
       "水花",
       "穿越检测",
       "气泡"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "3dgs/sdf-splat",
+    "parent": "3dgs",
+    "title": "WebGPU SDF 烘焙与 EWA 高斯泼溅 · 像素泵房",
+    "title_en": "WebGPU SDF Baking and EWA Gaussian Splats · Pixel Pump House",
+    "keywords": [
+      "3DGS",
+      "Gaussian Splatting",
+      "无垢之渊",
+      "The Immaculate Sump",
+      "高斯泼溅",
+      "SDF",
+      "WebGPU",
+      "EWA",
+      "Compute Shader",
+      "OKLab",
+      "像素风"
     ]
   },
   {

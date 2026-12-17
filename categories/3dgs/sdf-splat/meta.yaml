@@ -1,0 +1,62 @@
+id: 3dgs/sdf-splat
+title: WebGPU SDF 烘焙与 EWA 高斯泼溅 · 像素泵房
+title_en: WebGPU SDF Baking and EWA Gaussian Splats · Pixel Pump House
+category: 3dgs
+order: 1
+tags:
+  [
+    3DGS,
+    Gaussian Splatting,
+    无垢之渊,
+    The Immaculate Sump,
+    高斯泼溅,
+    SDF,
+    WebGPU,
+    EWA,
+    Compute Shader,
+    OKLab,
+    像素风,
+  ]
+summary: 将泵房的距离场几何分批烘焙为高斯点，观察深度加权、椭圆投影和 32 色像素重建。
+backend:
+  min_api: WebGPU_Vulkan_Metal
+  webgl_support: webgpu
+  required_features: [compute_shader]
+  precision:
+    position: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 建议从十万点开始，需支持 WebGPU
+  tbdr_notes: Storage 原子累加消耗带宽，不能假定写入留在片上。
+  early_z_impact: none
+  overdraw_risk: high
+cost_profile:
+  extra_passes: 3
+  render_targets:
+    - { name: Canvas, scale: '1', format: BGRA8, bytes_per_pixel: 4 }
+    - { name: Depth, scale: '1', format: Depth24Plus, bytes_per_pixel: 4 }
+  texture_taps_per_pixel: 核心算法使用 storage buffer
+  alu_level: high
+  bandwidth_level: high
+  memory_notes: 预留百万点 32 MB，深度、累积与合成缓冲合计 5.53 MB，另计展示画布。
+tradeoffs:
+  gains: 运行时生成，可单独观察点中心和椭圆重建。
+  sacrifices: 初次加载等待烘焙，近距离存在采样孔洞。
+  best_for: 静态像素风立体场景
+  avoid_when: 需要精确半透明排序或大规模动态几何
+  fallback_to: null
+  upgrade_to: null
+porting_hazards: []
+demo:
+  mode: webgpu
+  scene: splat-workshop
+  entry: ./demo.ts
+  external_repos:
+    - title: The Immaculate Sump
+      engine: Godot
+      url: https://github.com/Raiden-MeixElysia/the-immaculate-sump
+      notes: 烘焙和重建管线参考
+    - title: 无垢之渊
+      engine: Video
+      url: https://www.bilibili.com/video/BV1AHUPzsEmu/?t=184
+      notes: 场景风格参考

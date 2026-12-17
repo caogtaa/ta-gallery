@@ -1,0 +1,16 @@
+id: 3dgs
+title: 3DGS 高斯泼溅
+title_en: 3D Gaussian Splatting
+description: 从程序化几何到高斯表示，探索烘焙、屏幕空间重建与风格化合成。
+default_scene: splat-workshop
+comparison_axes:
+  - key: density
+    label: 采样密度
+    description: 点数、投影核大小和表面覆盖的关系
+  - key: reconstruction
+    label: 重建方式
+    description: 深度筛选、加权累积和像素量化的取舍
+decision_guide:
+  - scenario: 小型像素风工业场景
+    recommended_id: 3dgs/sdf-splat
+    reason: 仅保存 SDF 参数，浏览器现场烘焙高斯点。
