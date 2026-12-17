@@ -68,7 +68,7 @@ tradeoffs:
   best_for: "局部交互水池、风格化水墨/魔法液体特效、离线烘焙高质量 Flow Map 资产、PC/主机实时 2D 流体表现"
   avoid_when: "全屏大范围开放世界移动端水面（请离线烘焙 Flow Map 配合移动端水体，或实时交互仅用 1-Pass 浅水波 PDE）"
   fallback_to: water/shallow-water-ripples
-  upgrade_to: water/fft-ocean-sph-fluid
+  upgrade_to: null
 
 porting_hazards:
   - water_ns_jacobi_pass_count_tbdr_budget

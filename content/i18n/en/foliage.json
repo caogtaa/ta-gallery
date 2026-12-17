@@ -1,7 +1,7 @@
 {
   "category": {
     "title": "Foliage & Grass Sea Rendering",
-    "description": "Thirteen foliage techniques covering cutout cards, instanced blades, painterly meadows, fluffy grass, interactive wind and trampling, two pixel grass variants, WebGPU grass, canopy normal transfer, solid leaves with warm backlighting, masked birch canopies, distant impostors and GPU culling."
+    "description": "Foliage techniques covering cutout cards, instanced blades, painterly meadows, fluffy grass, interactive wind and trampling, two pixel grass variants, WebGPU grass, canopy normal transfer, solid leaves with warm backlighting, masked birch canopies, distant impostors, persistent trails and GPU painting."
   },
   "techniques": {
     "foliage/sliding-trails": {
@@ -235,32 +235,6 @@
       "sacrifices": "Close inspection reveals pixelation and a slight three-frame ghost; it is strictly a mid-to-far technique. Offline authoring needs an octahedral bake pipeline. Strong canopy sway in a static atlas can only approximate motion, never per-leaf flutter. Fragments still discard to cut the silhouette.",
       "bestFor": "Open-world distant forests, mountain horizons, and massive tree counts seen from flight or high vantage points.",
       "avoidWhen": "Hero trees closer than 15 m, which should use the real 3D mesh from stylized tree foliage."
-    },
-    "foliage/gpu-driven-nanite-foliage": {
-      "summary": "Compute shaders perform six-plane frustum culling, previous-frame Hi-Z occlusion, and distance-based stochastic density thinning (with area-preserving widening) for millions of plants, then draw through DrawMeshInstancedIndirect with no CPU involvement. Opaque micro-polygon leaves remove alpha-test entirely.",
-      "mobileTier": "Flagship mobile (Vulkan, Metal, Unity 6 GPU Resident Drawer) already ships compute frustum culling, distance thinning, and indirect draws for 100k-500k blades. UE5 Nanite-class software rasterization and fully occluded Hi-Z leaf clusters remain PC/console next-gen territory.",
-      "tbdrNotes": "GPU culling rejects 75-90% of instances outside the frustum or behind hills before the vertex shader, greatly reducing TBDR tiler vertex pressure. On mobile, never stall the main thread reading back depth to build the Hi-Z pyramid on GLES 3.1/Vulkan; use last frame's completed pyramid and pad bounding spheres conservatively to avoid popping on fast turns.",
-      "textureTaps": "0 (compute culling costs 1-4 Hi-Z pyramid queries per instance; the main pass adds no fragment cost).",
-      "memoryNotes": "Raw buffers for a million grass instances take only 16-32 MB (16-32 compressed bytes each). The visible list is compacted per frame by compute atomics into LOD0/LOD1 visible buffers and indirect args.",
-      "gains": "Removes the CPU frustum traversal and upload bottleneck for millions of plants. Hi-Z occlusion skips everything hidden behind hills or buildings. Distance thinning with area-preserving widening cuts 75% of distant micro-triangles and their shimmer, and Nanite leaves eliminate transparent-card overdraw entirely.",
-      "sacrifices": "High pipeline complexity: maintain the Hi-Z pyramid, reset indirect args and UAV barriers every frame, and handle disocclusion pops on fast camera turns. Enabling Nanite world-position-offset wind across a whole tree greatly raises software-raster and shadow-page invalidation cost, so WPO disable distances are mandatory.",
-      "bestFor": "Huge open worlds with millions of grass blades and entire mountain forests that need automatic multi-LOD dispatch.",
-      "avoidWhen": "Small fixed levels where tens of thousands of blades are simpler and more robust with one instanced draw plus coarse tile culling.",
-      "previewNote": "Million-instance GPU-driven culling and Nanite micro-polygon canopies depend on compute-shader atomic visible-list compaction, previous-frame Hi-Z occlusion, Graphics.RenderMeshIndirect / ExecuteIndirect, and engine-level Nanite software rasterization with shadow-page invalidation. None of that can truly run in a lightweight WebGL2 sandbox, so this entry provides the complete architecture spec, a portable core/gpu-foliage-cull.compute.hlsl.txt for Unity 6 URP RenderGraph, and links to the official engine docs.",
-      "externalRepos": [
-        {
-          "title": "UE5 Nanite Foliage & World Position Offset (WPO) Distance Reference",
-          "notes": "How opaque micro-polygon leaves remove alpha-test overdraw, how WPO disable distances work, and how to manage virtual shadow map page invalidation."
-        },
-        {
-          "title": "Unity GPU Resident Drawer & RenderMeshIndirect Compute Culling",
-          "notes": "Building a zero-CPU grass and forest culling pipeline with Unity 6 RenderGraph AddComputePass plus GraphicsBuffer.IndirectDrawIndexedArgs."
-        },
-        {
-          "title": "Procedural Grass in Ghost of Tsushima & Horizon Forbidden West GPU Foliage Talks",
-          "notes": "The industry bible for compute-generated open-world grass, frustum/Hi-Z culling, LOD0/LOD1 dispatch, and area-preserving distance thinning."
-        }
-      ]
     }
   }
 }

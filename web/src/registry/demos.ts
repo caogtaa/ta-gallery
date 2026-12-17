@@ -7,6 +7,16 @@ const DEMO_LOADERS: Record<string, () => Promise<TechniqueFactory>> = {
     const garden = await mod.loadGarden();
     return () => mod.createRuntime(adapter,garden);
   },
+  'npr/stylized-multibuffer-pipeline': async () => {
+    const mod = await import('@categories/npr/stylized-multibuffer-pipeline/demo');
+    const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
+    return () => mod.createRuntime(adapter);
+  },
+  'vfx-decals/gpu-compute-particles': async () => {
+    const mod = await import('@categories/vfx-decals/gpu-compute-particles/demo');
+    const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
+    return () => mod.createRuntime(adapter);
+  },
   'vfx-decals/mesh-embers': async () => {
     const mod = await import('@categories/vfx-decals/mesh-embers/demo');
     const adapter = await navigator.gpu?.requestAdapter().catch(() => null);

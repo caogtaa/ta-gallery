@@ -1,14 +1,14 @@
 id: npr/stylized-multibuffer-pipeline
-title: 次世代多缓冲与光流笔触管线 (Stylized Multi-Buffer & Optical Flow)
+title: WebGPU MRT 与时域重投影 · 次世代多缓冲与光流笔触
 title_en: Next-Gen Multi-GBuffer & Temporally Coherent Brush-Stroke Pipeline
 category: npr
 order: 9
-tags: [stylized-deferred, material-id, optical-flow, temporal-coherence, brush-splatting, next-gen, engine-only]
-summary: 基于多 G-Buffer Material ID 差异化风格化路由、运动矢量/光流时域笔触重投影与 GPU 3D 笔触粒子泼洒，彻底解决油画/水彩风的帧间闪烁与人脸细节糊平问题。
+tags: [stylized-deferred, material-id, optical-flow, temporal-coherence, WebGPU, Kuwahara, Lucas-Kanade, 光流笔触, 蒙皮运动矢量]
+summary: 在行走角色与庭院上观察材质分流、蒙皮运动矢量、局部光流校正与历史拒绝，让笔触跟随表面并保留头部细节。
 
 backend:
   min_api: WebGPU_Vulkan_Metal
-  webgl_support: none
+  webgl_support: webgpu
   required_features:
     - compute_shader
     - multiple_render_targets_gbuffer
@@ -21,37 +21,32 @@ backend:
 
 mobile:
   suitability: avoid
-  tier_guidance: "不适用于常规移动端（重度依赖多张全屏 G-Buffer、精确每骨骼顶点运动矢量、历史帧光流重投影与 Compute 笔触粒子缓冲）；面向 PC / 主机高端风格化 3A 项目"
-  tbdr_notes: "多通道 G-Buffer（Albedo/Normal/Depth/MaterialID/MotionVector）叠加多轮 Compute 时域重投影与笔触光栅，帧缓冲外部带宽远超移动 TBDR 上限"
+  tier_guidance: 优先桌面端。低档内部尺寸按像素比缩至 65%，高档上限为 1600 × 1000。
+  tbdr_notes: 三张 MRT 需要写回，局部光流与时域校正会重复读取邻域。
   early_z_impact: none
   overdraw_risk: high
 
 cost_profile:
-  extra_passes: 6
+  extra_passes: 4
   render_targets:
-    - name: stylized_gbuffer_pack
-      scale: full
-      format: MRT_4x_RGBA8_R16F_D32F
-      bytes_per_pixel: 20
-    - name: motion_vector_rt
-      scale: full
-      format: RG16F
-      bytes_per_pixel: 4
-    - name: temporal_stylized_history
-      scale: full
-      format: RGBA16F
-      bytes_per_pixel: 8
-  texture_taps_per_pixel: "32~80 (多缓冲引导变半径滤波 + 双边时域重投影 + 笔触贴图阵列)"
+    - {name: ColorID_pair, scale: full, format: RGBA8x2, bytes_per_pixel: 8}
+    - {name: NormalZ_pair, scale: full, format: RGBA16Fx2, bytes_per_pixel: 16}
+    - {name: MotionZPigment, scale: full, format: RGBA16F, bytes_per_pixel: 8}
+    - {name: CurrentBrush, scale: full, format: RGBA16F, bytes_per_pixel: 8}
+    - {name: History_pair, scale: full, format: RGBA16Fx2, bytes_per_pixel: 16}
+    - {name: SceneDepth, scale: full, format: Depth24Plus, bytes_per_pixel: 4}
+    - {name: Canvas, scale: full, format: BGRA8, bytes_per_pixel: 4}
+  texture_taps_per_pixel: 四扇区各 8 个邻域样本，另有 3×3 光流校正与色域裁剪
   alu_level: very_high
   bandwidth_level: very_high
-  memory_notes: "需要完整每像素蒙皮运动矢量通道（Velocity Pass）及双帧历史 RT，显存占用约 60~150 MB"
+  memory_notes: 内部像素约 64 B，含双帧历史、场景深度与输出，不含角色贴图、顶点和笔触索引。
 
 static_analysis:
   malioc: null
 
 tradeoffs:
-  gains: "彻底消除纯屏幕油画/水彩在相机和角色运动时的帧间闪烁与纱窗效应；通过 MaterialID 精准保护角色五官清晰度同时对远景/树木施以大笔触厚涂；可实现《双城之战》/3D 绘画般的艺术上限"
-  sacrifices: "极高的自定义渲染管线改造成本（需修改引擎 G-Buffer 布局、接入蒙皮 Motion Vector、调试解遮挡空洞修复与笔触生命周期管理）"
+  gains: 材质 ID 分流保护头部并放大树冠笔触，双帧蒙皮运动向量帮助笔触跟随角色。
+  sacrifices: 局部光流只能微调几何运动结果，快速解遮挡会拒绝历史，树冠卡片增加像素覆盖。
   best_for: "PC / 主机高端艺术导向 3A 或电影级实时短片（UE5 Custom Stylized Deferred / Unity HDRP Custom Pass）"
   avoid_when: "移动端/WebGL 项目、或中小团队缺乏图形管线定制人力的常规风格化项目"
   fallback_to: npr/kuwahara-painterly
@@ -61,14 +56,12 @@ porting_hazards:
   - skinned_mesh_motion_vectors_required
   - disocclusion_hole_rejection_clamping
   - material_id_gbuffer_routing
-  - compute_brush_splat_sorting_order
   - reversed_z_depth_linearization
 
 demo:
-  mode: external-only
+  mode: webgpu
   scene: npr-stage
-  entry: null
-  preview_note: "次世代多缓冲风格化与光流笔触管线强依赖自定义 MRT G-Buffer（MaterialID + 蒙皮每顶点 Motion Vector）、历史帧解遮挡重投影与 Compute 笔触粒子系统，属于引擎级定制渲染架构。主库保留完整设计规约、时域笔触重投影 HLSL 核心与外部引擎参考入口。"
+  entry: ./demo.ts
   external_repos:
     - engine: Unreal Engine 5
       title: UE5 Custom Stylized Post-Process & G-Buffer Velocity Reference

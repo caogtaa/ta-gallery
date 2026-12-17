@@ -387,24 +387,6 @@
   },
   {
     "kind": "technique",
-    "id": "foliage/gpu-driven-nanite-foliage",
-    "parent": "foliage",
-    "title": "GPU 驱动实例化裁剪与微多边形植被 (GPU-Driven & Nanite Foliage)",
-    "title_en": "Compute Frustum/Hi-Z Culling, Indirect Grass & Nanite Micro-Geometry Foliage",
-    "keywords": [
-      "foliage",
-      "gpu-driven",
-      "compute-culling",
-      "hi-z",
-      "indirect-draw",
-      "nanite",
-      "density-thinning",
-      "open-world",
-      "engine-only"
-    ]
-  },
-  {
-    "kind": "technique",
     "id": "foliage/procedural-grass",
     "parent": "foliage",
     "title": "程序化草海 · 聚簇、风场与分块 LOD",
@@ -986,16 +968,18 @@
     "kind": "technique",
     "id": "npr/stylized-multibuffer-pipeline",
     "parent": "npr",
-    "title": "次世代多缓冲与光流笔触管线 (Stylized Multi-Buffer & Optical Flow)",
+    "title": "WebGPU MRT 与时域重投影 · 次世代多缓冲与光流笔触",
     "title_en": "Next-Gen Multi-GBuffer & Temporally Coherent Brush-Stroke Pipeline",
     "keywords": [
       "stylized-deferred",
       "material-id",
       "optical-flow",
       "temporal-coherence",
-      "brush-splatting",
-      "next-gen",
-      "engine-only"
+      "WebGPU",
+      "Kuwahara",
+      "Lucas-Kanade",
+      "光流笔触",
+      "蒙皮运动矢量"
     ]
   },
   {
@@ -1780,7 +1764,7 @@
     "kind": "technique",
     "id": "vfx-decals/gpu-compute-particles",
     "parent": "vfx-decals",
-    "title": "GPU Compute 百万级粒子与深度碰撞 (GPU Compute Particles)",
+    "title": "WebGPU Compute 与间接绘制 · 百万粒子深度碰撞",
     "title_en": "Compute-Driven Million-Particle Simulation, Curl Noise & Depth Collision",
     "keywords": [
       "vfx",
@@ -1791,7 +1775,9 @@
       "curl-noise",
       "depth-collision",
       "indirect-draw",
-      "external-only"
+      "webgpu",
+      "GPU sorting",
+      "百万粒子"
     ]
   },
   {
@@ -2060,24 +2046,6 @@
       "jacobi",
       "ping-pong",
       "gles3"
-    ]
-  },
-  {
-    "kind": "technique",
-    "id": "water/fft-ocean-sph-fluid",
-    "parent": "water",
-    "title": "计算着色器 FFT 海面与 SPH/FLIP 粒子流体 (FFT Ocean & SPH Fluid)",
-    "title_en": "Cascaded Compute FFT Spectral Ocean (JONSWAP) & 3D PBD/SPH Particle Fluids",
-    "keywords": [
-      "water",
-      "ocean",
-      "fft",
-      "jonswap",
-      "compute-shader",
-      "sph",
-      "pbd",
-      "flip",
-      "external-only"
     ]
   },
   {

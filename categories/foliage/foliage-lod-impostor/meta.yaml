@@ -76,7 +76,7 @@ tradeoffs:
   best_for: "开放世界远景森林、大面积山林地平线、飞行/高空俯瞰视角下的海量树木"
   avoid_when: "距离相机 15 米以内的近景英雄树（应使用 `foliage/stylized-tree-foliage` 实体 3D 网格）"
   fallback_to: foliage/stylized-tree-foliage
-  upgrade_to: foliage/gpu-driven-nanite-foliage
+  upgrade_to: null
 
 porting_hazards:
   - foliage_impostor_hemi_octahedron_mapping

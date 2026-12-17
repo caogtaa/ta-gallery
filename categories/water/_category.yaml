@@ -1,7 +1,7 @@
 id: water
 title: 水体与流体模拟
 title_en: Water & Fluid Simulation
-description: "覆盖移动端零离屏 RT 双法线/流向图/Tiled Directional Flow 水体、塞尔达风之杖风格化卡通海面、基于深度缓冲的 Beer-Lambert 吸收/折射/水下焦散、Gerstner 物理海浪与斜近平面镜反射、无限海面 Projected Grid + Bruneton 斜率方差抗闪烁 BRDF + Wave Overlay 干仓裁剪、水上/水下弯月面过渡与斯涅尔之窗，以及 GPU 实时 2D 浅水波 PDE 涟漪、浅水方程交互礁滩与动态焦散、欧拉 Navier-Stokes 漩涡流体与旗舰级 Compute FFT 海面 / SPH 粒子流体。"
+description: "覆盖移动端零离屏 RT 双法线/流向图/Tiled Directional Flow 水体、塞尔达风之杖风格化卡通海面、基于深度缓冲的 Beer-Lambert 吸收/折射/水下焦散、Gerstner 物理海浪与斜近平面镜反射、无限海面 Projected Grid + Bruneton 斜率方差抗闪烁 BRDF + Wave Overlay 干仓裁剪、水上/水下弯月面过渡与斯涅尔之窗，以及 GPU 实时 2D 浅水波 PDE 涟漪、浅水方程交互礁滩与动态焦散、欧拉 Navier-Stokes 漩涡流体与WebGPU 多级联 FFT 海面。"
 default_scene: water-cove
 
 comparison_axes:
@@ -49,9 +49,6 @@ decision_guide:
   - scenario: 艺术级染料漩涡 / 卡门涡街尾流 / 局部魔法池与流体特效
     recommended_id: water/eulerian-navier-stokes
     reason: 完整 Stam 不可压缩 Navier-Stokes 求解器与涡度增强，呈现无法用 UV 卷动伪造的绕柱漩涡流场（重多 Pass）
-  - scenario: PC/主机深海大浪 / 3D 泼溅水花与可交互物理液体
-    recommended_id: water/fft-ocean-sph-fluid
-    reason: Compute Shader 3 级联 JONSWAP FFT 频谱海面与 PBD/SPH 粒子流体，面向现代 Compute / 次世代引擎管线
   - scenario: 河道与浅滩
     recommended_id: water/river-transport
     reason: 调节来水、河床摩擦和落差，拖动注水，检查干床上的推进、水量与流速。

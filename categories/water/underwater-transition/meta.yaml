@@ -68,7 +68,7 @@ tradeoffs:
   best_for: "支持自由潜水的开放世界海域/湖泊、水下遗迹探索、海面半浸防水镜头表现（Subnautica / 枫丹 / Ceto / HDRP Water）"
   avoid_when: "角色不可下水、相机永远被限制在水面上方的场景（直接使用深度折射焦散水体即可省掉整套水下后处理带宽）"
   fallback_to: water/depth-refraction-caustics
-  upgrade_to: water/fft-ocean-sph-fluid
+  upgrade_to: water/cascaded-fft-ocean
 
 porting_hazards:
   - water_underwater_near_plane_meniscus_sync

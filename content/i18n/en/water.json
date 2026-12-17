@@ -1,7 +1,7 @@
 {
   "category": {
     "title": "Water & Fluid Simulation",
-    "description": "From mobile zero-RT dual-normal, Valve flow-map, and tiled directional flow water, iconic Wind Waker cel-shaded toon ocean, through depth-buffer Beer-Lambert absorption, refraction, and underwater caustics, Gerstner physical waves with oblique planar reflection, infinite projected-grid oceans with Bruneton slope-variance BRDF and wave-overlay hull clipping, seamless above/below waterline meniscus transitions with Snell's Window, to GPU real-time 2D shallow-water PDE ripples, tidal shallows with wetting and drying, Eulerian Navier-Stokes vortices, and flagship compute FFT oceans with SPH particle fluids."
+    "description": "From mobile zero-RT dual-normal, Valve flow-map, and tiled directional flow water, iconic Wind Waker cel-shaded toon ocean, through depth-buffer Beer-Lambert absorption, refraction, and underwater caustics, Gerstner physical waves with oblique planar reflection, infinite projected-grid oceans with Bruneton slope-variance BRDF and wave-overlay hull clipping, seamless above/below waterline meniscus transitions with Snell's Window, to GPU real-time 2D shallow-water PDE ripples, tidal shallows with wetting and drying, Eulerian Navier-Stokes vortices, and cascaded FFT oceans in WebGPU."
   },
   "techniques": {
     "water/river-transport": {
@@ -192,56 +192,6 @@
       "sacrifices": "The Jacobi pressure Poisson solver needs many serial ping-pong passes (12-28 per frame), so render-pass switching and bandwidth far exceed the shallow-water PDE. Semi-Lagrangian advection has numerical dissipation that needs vorticity confinement to compensate. A pure 2D grid cannot show 3D breaking spray.",
       "bestFor": "Local interactive pools, stylized ink or magic liquid effects, offline baking of high-quality flow-map assets, and real-time 2D fluid presentation on PC and console.",
       "avoidWhen": "Full-screen large-scale open-world mobile water (bake flow maps offline for mobile water, or use the one-pass shallow-water PDE for real-time interaction)."
-    },
-    "water/fft-ocean-sph-fluid": {
-      "summary": "The flagship architecture for next-gen naval combat and 3D splashing liquids: compute shaders evaluate a three-cascade JONSWAP/Phillips ocean spectrum with a Stockham radix-2 IFFT for a tile-free open ocean and Jacobian breaking-wave foam, plus 3D particle fluids (SPH/PBD with narrow-band bilateral depth screen-space surface reconstruction).",
-      "mobileTier": "High-end mobile (Vulkan/Metal compute) already runs two to three cascaded 128-squared-256-squared FFT oceans stably (about 0.4-0.8 ms). But 3D hundred-thousand-particle SPH/FLIP fluids remain PC/console flagship or specific demo-level territory; mobile should degrade to Gerstner waves plus the 256-squared shallow-water PDE.",
-      "tbdrNotes": "The Stockham IFFT can complete full-row and full-column butterfly passes inside a single compute dispatch using groupshared LDS on-chip memory, entirely eliminating traditional graphics-pipeline ping-pong FBO switches and main-memory bandwidth.",
-      "textureTaps": "6 (three-cascade displacement/normal sampling + refraction/reflection).",
-      "memoryNotes": "Three cascaded 256-squared RGBA16F displacement and normal atlases take about 3 MB of VRAM. With LDS shared-memory IFFT, bandwidth is far below a same-resolution multi-pass Eulerian fluid.",
-      "gains": "Summing tens of thousands of physical ocean wave spectra eliminates the visible periodicity of Gerstner waves. It analytically resolves slope and Jacobian breaking foam. 3D SPH/FLIP enables pouring water, splashing spray, and two-way rigid-body coupling.",
-      "sacrifices": "Depends heavily on compute shaders, RWTexture2D, and groupshared LDS (WebGL2 cannot run it directly; WebGPU or a native engine is required). The FFT spectral ocean needs AsyncGPUReadback or downsampled CPU sampling to synchronize boat buoyancy.",
-      "bestFor": "PC and console sailing and open ocean (Sea of Thieves, Assassin's Creed, Horizon), Unity HDRP Water, and UE5 Water + Niagara Fluids.",
-      "avoidWhen": "WebGL2 or GLES 3.0 projects, or small and mid-size water bodies (fall back to Gerstner planar-reflection waves or depth-refraction water).",
-      "previewNote": "A true Stockham LDS IFFT ocean spectrum solver and hundred-thousand-particle SPH/FLIP 3D fluids depend on compute shaders and groupshared memory (WebGL2 has no compute support). You can inspect the complete Unity compute shader reference below (JONSWAP spectrum evolution and Jacobian breaking-wave synthesis), or switch back to the live Gerstner waves or Eulerian fluid.",
-      "externalRepos": [
-        {
-          "title": "Unity HDRP Water System & BoatAttack (URP)",
-          "engine": "Unity",
-          "url": "https://docs.unity3d.com/Packages/com.unity.render-pipelines.high-definition@17.0/manual/WaterSystem.html",
-          "notes": "Unity's official three-cascade FFT ocean spectrum, wave foam, and underwater volumetric fog implementation; BoatAttack is the open-source URP production benchmark."
-        },
-        {
-          "title": "gasgiant / FFT-Ocean (Unity Compute JONSWAP + 3-Cascade IFFT)",
-          "engine": "Unity / Compute",
-          "url": "https://github.com/gasgiant/FFT-Ocean",
-          "notes": "A widely praised open-source Unity compute shader JONSWAP spectrum plus three-cascade tile-free FFT ocean reference project."
-        },
-        {
-          "title": "UE5 Water Plugin & Niagara Fluids (FLIP / Shallow Water)",
-          "engine": "Unreal Engine 5",
-          "url": "https://dev.epicgames.com/documentation/en-us/unreal-engine/water-system-in-unreal-engine",
-          "notes": "Unreal 5's built-in river, sea, and lake water plus the compute-shader-based Niagara 2D/3D FLIP particle fluid framework."
-        },
-        {
-          "title": "Scrawk / PBD-Fluid-in-Unity (GPU PBF + Bitonic Sort + 3D Density Raytracing)",
-          "engine": "Unity / Compute",
-          "url": "https://github.com/Scrawk/PBD-Fluid-in-Unity",
-          "notes": "Unity compute shader Position-Based Fluids implementation demonstrating spatial-hash bitonic sort, voxelized static boundary particles, and 3D density-texture volume raytracing."
-        },
-        {
-          "title": "Scrawk / Ceto & Phillips-Ocean (CPU Multi-Threaded FFT Buoyancy Ref)",
-          "engine": "Unity / C#",
-          "url": "https://github.com/Scrawk/Phillips-Ocean",
-          "notes": "Jerry Tessendorf Phillips spectrum and multi-threaded C# CPU FFT reference, useful for headless server synchronization and zero-latency boat buoyancy prototypes."
-        },
-        {
-          "title": "Jerry Tessendorf — Simulating Ocean Water & Screen-Space Fluid Rendering (NVIDIA)",
-          "engine": "Cross-Engine / Paper",
-          "url": "https://people.computing.clemson.edu/~jtessen/reports/papers_files/coursenotes2004.pdf",
-          "notes": "The foundational paper for modern game FFT spectral oceans, paired with NVIDIA's narrow-range filter screen-space particle surface reconstruction."
-        }
-      ]
     }
   }
 }

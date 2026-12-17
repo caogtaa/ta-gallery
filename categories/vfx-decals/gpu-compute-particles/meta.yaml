@@ -1,5 +1,5 @@
 id: vfx-decals/gpu-compute-particles
-title: GPU Compute 百万级粒子与深度碰撞 (GPU Compute Particles)
+title: WebGPU Compute 与间接绘制 · 百万粒子深度碰撞
 title_en: Compute-Driven Million-Particle Simulation, Curl Noise & Depth Collision
 category: vfx-decals
 order: 7
@@ -13,13 +13,15 @@ tags:
     curl-noise,
     depth-collision,
     indirect-draw,
-    external-only
+    webgpu,
+    GPU sorting,
+    百万粒子
   ]
-summary: 面向 Unity VFX Graph 与 UE5 Niagara 的现代 GPU 驱动粒子架构：利用 Compute Shader 维护 GPU 端 Dead/Alive 粒子池与 `DrawProceduralIndirect` 零回读渲染，集成无散 3D Curl Noise 湍流、屏幕空间深度缓冲弹跳碰撞以及半透明粒子 GPU 排序取舍。
+summary: 在玄武岩台阶上移动火星喷泉，比较 1 万至 100 万粒子下的深度弹跳、Curl 湍流、GPU 可见列表压缩与 64 桶透明排序。
 
 backend:
-  min_api: GLES3.1_Compute
-  webgl_support: none
+  min_api: WebGPU_Vulkan_Metal
+  webgl_support: webgpu
   required_features:
     - compute_shader
     - structured_buffer_uav
@@ -27,26 +29,28 @@ backend:
     - depth_texture
   precision:
     particle_sim_and_depth: highp
-    curl_noise: mediump
+    curl_noise: highp
 
 mobile:
   suitability: conditional
-  tier_guidance: "高端移动机（Vulkan/Metal Compute）已可稳定驱动 2万~10万级 GPU Sparks/火星/落叶粒子（零 CPU 动画与上传开销）；百万级粒子与带 Bitonic/Radix 排序的半透明烟雾仍属 PC/主机领地，移动端半透明大烟雾应优先控制粒子数 + 紧凑多边形裁切"
-  tbdr_notes: "GPU 粒子把百万粒子的物理更新与视锥裁剪全留在 GPU Compute 阶段，彻底释放移动端 CPU 主线程；但切记「计算快 ≠ 渲染快」——若 10 万粒子的屏幕半径过大，移动 TBDR 像素填充率仍会瞬间崩溃，GPU 粒子更适合小半径高密度的火星/雨雪/荧光尘埃！"
+  tier_guidance: 建议从 1 万档开始，百万档用于压力测试，优先降低粒径与可见粒子数。
+  tbdr_notes: 不透明阶段需存储深度供 Compute 读取，半透明重叠和深度回读都可能增加带宽。
   early_z_impact: none
   overdraw_risk: high
 
 cost_profile:
-  extra_passes: 3
-  render_targets: []
+  extra_passes: 4
+  render_targets:
+    - { name: Canvas, scale: "1", format: BGRA8, bytes_per_pixel: 4 }
+    - { name: Depth, scale: "1", format: Depth24Plus, bytes_per_pixel: 4 }
   texture_taps_per_pixel: "0~1 (Simulate 阶段每粒子 1~3 次深度碰撞采样)"
   alu_level: high
   bandwidth_level: medium
-  memory_notes: "每粒子 48~64 字节（pos/vel/age/colorSize），100 万粒子仅占 ~48 MB StructuredBuffer；移动端 5 万粒子仅占 ~2.4 MB。"
+  memory_notes: 固定百万槽，状态 32 MB，回收索引 4 MB，可见与分桶索引 8 MB，另计场景、深度和计数器。
 
 tradeoffs:
-  gains: "彻底绕开 CPU 逐粒子更新与每帧顶点缓冲 PCIe/内存拷贝瓶颈；支持十万至百万级火星/落雪/能量流粒子；3D Curl Noise 带来无散度的电影级漩涡湍流；屏幕空间深度碰撞让万级火星在任意墙面与台阶真实弹跳"
-  sacrifices: "强依赖 Compute Shader、Append/Consume Buffer 与 Indirect Draw（WebGL2 无法运行）；屏幕空间深度碰撞只对当前视野内可见表面生效（视角外火星会穿透墙体）；半透明粒子若需要正确前后排序必须额外引入昂贵的 GPU Bitonic / Radix Sort（故生产中常仅对 Additive 发光火星用 GPU 粒子，免排序！）"
+  gains: 粒子状态常驻 GPU，按深度反弹，原子回收和间接绘制无需逐帧回传粒子。
+  sacrifices: 屏幕深度仅包含可见表面。64 桶按远近排序，桶内无序。WebGL2 仅提供简化预览。
   best_for: "Boss 技能万级火星弹跳、暴风雪/暴雨、魔法能量漩涡、PC/主机 Unity VFX Graph 与 UE5 Niagara 大规模特效"
   avoid_when: "需要精确物理脚本回调（如命中扣血判定）或极少量复杂逻辑粒子（传统 CPU ParticleSystem 更易控制）"
   fallback_to: vfx-decals/soft-particles
@@ -59,10 +63,9 @@ porting_hazards:
   - water_reversed_z_depth_linearization
 
 demo:
-  mode: external-only
+  mode: webgpu
   scene: vfx-arena
-  entry: null
-  preview_note: "真正的百万级 GPU 粒子依赖 Compute Shader、Append/Consume 原子自由链表、DrawProceduralIndirect 与 GPU Radix/Bitonic 排序（WebGL2 无 Compute 支持）。可查看下方完整 Unity 6 URP Compute Shader 参考源码（含 3D Curl Noise 湍流与屏幕深度弹跳碰撞），或切换至本分类的软粒子、纯 Flipbook、运动向量插帧、溶解、热浪和延迟贴花实时交互。"
+  entry: ./demo.ts
   external_repos:
     - engine: Unity
       title: Unity VFX Graph Official Documentation & Samples

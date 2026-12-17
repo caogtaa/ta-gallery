@@ -191,16 +191,15 @@
       ]
     },
     "vfx-decals/gpu-compute-particles": {
-      "summary": "Modern GPU-driven particle architecture behind Unity VFX Graph and UE5 Niagara: maintains GPU-side Dead/Alive free-list pools via Compute Shaders with zero-readback DrawProceduralIndirect rendering, divergence-free 3D Curl Noise turbulence, screen-space depth-buffer bounce collisions, and GPU sorting trade-offs.",
-      "mobileTier": "Flagship Vulkan/Metal mobile devices can already sustain 20k-100k GPU sparks, embers, or falling leaves with zero CPU animation or upload cost; million-particle sims and GPU-sorted alpha-blended smoke remain PC/console territory. On mobile, remember that fast compute does not fix overdraw — keep GPU particles small-radius (sparks, rain, embers).",
+      "summary": "Move a fountain of sparks over basalt steps. Simulate 10K to 1M particles in WebGPU, inspect depth collisions and compare additive blending with 64-bin alpha sorting.",
+      "mobileTier": "Start at 10K and limit the pixel radius. One million slots is a stress test.",
       "tbdrNotes": "Keeps all physics integration and frustum culling inside GPU Compute passes, freeing the mobile CPU thread completely. However, large-radius translucent GPU particles will instantly collapse TBDR fill-rate; reserve GPU particles for high-density small sparks, snow, or additive energy streams.",
       "textureTaps": "0-1 (1-3 depth collision lookups per particle during the Simulate compute pass).",
-      "memoryNotes": "48-64 bytes per particle (pos/vel/age/colorSize): 1M particles use ~48 MB of StructuredBuffer VRAM; 50k mobile particles use ~2.4 MB.",
-      "gains": "Bypasses CPU per-particle updates and per-frame vertex buffer memory uploads entirely. Scales to 100k-1M+ sparks, snowstorms, or energy streams. Divergence-free 3D Curl Noise produces cinematic swirling turbulence, and screen-space depth collision bounces thousands of sparks off walls and stairs.",
-      "sacrifices": "Requires Compute Shaders, Append/Consume atomic buffers, and DrawIndirect (unsupported in WebGL2). Screen-space depth collision only sees geometry currently visible in the camera frustum. Alpha-blended particles need costly GPU Bitonic or Radix Sorting for correct back-to-front order (hence production leans heavily on sort-free Additive glowing sparks).",
+      "memoryNotes": "The fixed pool uses 32 MB of particle state, 4 MB of recycled IDs and 8 MB of draw and sort IDs, plus geometry, counters and render targets.",
+      "gains": "GPU recycling, compaction, indirect dispatch and drawing keep simulation data resident.",
+      "sacrifices": "Collision sees only camera-visible surfaces. The order inside each of the 64 depth bins is unspecified. WebGL2 previews 10K ballistic points without collision or sorting.",
       "bestFor": "Boss-fight spark showers with wall bounces, blizzards and rainstorms, arcane Curl Noise vortices, and large-scale Unity VFX Graph / UE5 Niagara effects.",
       "avoidWhen": "Small-count gameplay particles requiring exact CPU physics hit callbacks or complex per-particle gameplay scripting.",
-      "previewNote": "True million-particle GPU simulation requires Compute Shaders, atomic Append/Consume free-list pools, DrawProceduralIndirect, and GPU Radix/Bitonic sorting (unsupported in WebGL2). Inspect the complete Unity 6 URP Compute Shader reference below (featuring 3D Curl Noise and screen-space depth bounce collision), or compare the six live WebGL2 VFX demos in this category.",
       "externalRepos": [
         {
           "title": "Unity VFX Graph Official Documentation & Samples",

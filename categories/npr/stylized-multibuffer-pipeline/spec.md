@@ -1,50 +1,46 @@
-# 次世代多缓冲与光流笔触管线 (Stylized Multi-Buffer & Optical Flow)
+# WebGPU MRT 与时域重投影 · 次世代多缓冲与光流笔触
 
-> **运行模式说明 (`external-only`)**：该架构需要完整 G-Buffer（含 Material ID 分流）、蒙皮骨骼每像素 Motion Vector（Velocity Buffer）、历史帧解遮挡重投影与 Compute 3D 笔触泼洒，属于重管线引擎定制方案。主库保留完整架构规约与核心重投影 HLSL，确保 NPR 选型决策天花板完整。
+在同一个 NPR 庭院中比较单帧油画和时域笔触。先看「左右对照」，左边是场景着色，右边是时域合成。两边共用同一组几何，包括树冠卡片。用右键拖动转向，按住右键用 WASD 移动、Q/E 降升、Shift 加速。
 
-## 1. 核心原理与定位
+## 1. 观察顺序
 
-屏幕空间风格化后处理（如 `npr/kuwahara-painterly` 与 `npr/screen-space-outline`）在商业项目中最大的两大痛点是：
-1. **一刀切毁细节**：对远景树冠恰到好处的 `r = 6` 油画笔触，套在角色脸上会把眼睛鼻子糊成抽象色块；
-2. **帧间闪烁与纱窗效应**：角色奔跑或相机转动时，纯当前帧计算的 Kuwahara 扇区切换或屏幕纸纹会剧烈抖动。
+- 把角色步态设为走或跑，保持镜头不动。切换「几何运动」，灰色表示静止，红、绿通道分别显示水平和垂直运动。再移动镜头，观察背景也产生速度。
+- 看「材质 ID」和「笔触半径」。关闭材质分流，把半径加大，观察头部轮廓与衣服的变化。头部保护区来自头、眼与下颌骨的蒙皮权重，无法精确分割每个五官。
+- 「光流校正」显示图像局部匹配对几何重投影的微调。关闭该开关仍保留几何运动。关闭「时域重投影」则只使用当前笔触，纸纹与边缘沉色仍然生效。
+- 看「历史接受」。绿色表示复用了历史，红色表示只用当前帧，黑色是天空。横移经过角色、台阶和树冠边缘时，刚露出的表面会出现红色。切换角色、分辨率、核心模式或改变画法时清空历史。调试视图之间切换保持历史。
+- 将树冠笔触卡片调至零，观察树叶轮廓和 GPU 开销。「仅核心效果」只保留角色和全屏笔触管线，跳过庭院及树冠卡片。
 
-次世代多缓冲风格化管线通过三层机制根治上述痛点：
-- **Material ID / Custom Stencil 差异化参数路由**：在 G-Buffer 中写入物体语义 ID（`0=天空, 1=建筑, 2=植被, 3=角色服装, 4=角色五官`），后处理查表为每个 ID 分配独立笔触半径（植被 `r=7`，脸部 `r=1` 且禁用粗黑法线折痕！）。
-- **Motion Vector 时域笔触重投影（Temporal Brush Coherence）**：用上一帧的重投影 UV 混合历史风格化缓冲，并通过深度+法线+色域方差裁剪（Neighborhood Clamping）剔除解遮挡鬼影，让笔触真正“粘”在运动的 3D 表面上。
-- **GPU 3D 笔触粒子泼洒（可选）**：对树冠、草地与远景山体直接用 Compute + `DrawProceduralIndirect` 生成附着于几何表面的朝向相机油画卡片，彻底消灭屏幕空间平面感。
+## 2. GPU 管线
 
----
+| 阶段 | 工作 |
+| --- | --- |
+| Cull | 初始化时按树冠三角形面积采样表面锚点。Compute 逐帧压缩可见索引，生成 drawIndirect 参数。卡片大小设为零时跳过。 |
+| G-buffer | 一次几何遍历同时输出三张 MRT，利用当前和上一帧的相机矩阵、骨骼调色板计算逐像素运动。树冠卡片按相同格式写入并测试深度。 |
+| Brush | 用亮度梯度确定长轴，从四个定向扇区各取八个邻居，优先使用同材质中颜色方差较小的扇区。表面坐标中的断续笔痕调制颜料。 |
+| Reproject | 先用几何速度定位，再对 3×3 邻域做一次 Lucas–Kanade 光流校正。执行历史有效性检测、YCoCg 包围盒裁剪和时域混合。 |
+| Canvas | 按深度和法线变化叠加沉色边缘和纸纹，或输出所选的中间缓冲。纸纹在屏幕空间，历史只保存颜料。 |
 
-## 2. Render Graph / Pass 拓扑
+第一张 MRT 的 RGB 保存场景颜色，A 保存材质编号。第二张保存世界法线与线性视深。第三张保存 UV 速度、同一表面在上一帧的预期视深和颜料扰动。前两张与时域结果各使用双缓冲，避免读写同一纹理。
 
-| 顺序 | Pass 名称 | 输出 RT | 核心职责 |
-| :--- | :--- | :--- | :--- |
-| 1 | `StylizedGBufferPass` | `Color + Depth + Normal + MaterialID` | 一次几何遍历输出材质语义 ID 与视空间法线 |
-| 2 | `SkinnedMotionVectorPass` | `VelocityRT (RG16F)` | 计算静态相机与蒙皮角色每像素屏幕空间运动矢量 |
-| 3 | `IdRoutedStylizationPass` | `CurrentStylized (RGBA16F)` | 按 `MaterialID` 动态缩放 Kuwahara 半径与描边阈值 |
-| 4 | `TemporalBrushReprojectCS` | `HistoryStylized (RGBA16F)` | 沿 `VelocityRT` 采样历史帧 + 深度/法线解遮挡裁剪防拖影 |
-| 5 | `CanvasCompositePass` | `MainColor` | 叠加低频画布纸纹与局部边缘颜料沉淀后进入 Tonemapping |
+| ID | 对象 | 默认半径基准（内部像素） |
+| --- | --- | --- |
+| 0 | 天空 | 单独绘制 |
+| 1 | 建筑、地面和道具 | 4 |
+| 2 | 植被和树冠笔触卡片 | 7 |
+| 3 | 角色身体 | 2.2 |
+| 4 | 头部保护区 | 0.85 |
 
----
+半径还会乘以用户倍率和内部高度系数。关闭分流后几何表面均使用 4 的基准半径，滤波仍会排除其他材质的邻居。
 
-## 3. 关键数学与伪代码
+## 3. 重投影与限制
 
-参见同目录 [core/temporal-brush-reproject.hlsl.txt](core/temporal-brush-reproject.hlsl.txt)，核心重投影与解遮挡判定逻辑：
+几何运动等于当前 UV 减上一帧 UV。用它反查历史，局部光流基于两帧着色亮度差与历史图像梯度解正则化的 2×2 方程。每轴校正限制在一个像素内，混合系数为 0.65。它用于微调亚像素残差，较大运动主要由几何速度承担。
 
-```hlsl
-// 1. 按 MaterialID 路由局部笔触半径（角色五官保护清晰度，植被/远景大胆厚涂）
-int radius = (matId == MAT_CHARACTER_FACE) ? 1 : (matId == MAT_FOLIAGE ? 6 : 4);
+历史坐标出界、材质不同、法线点积不超过 0.85 或视深偏差超过预期深度的 1.4%（下限 0.02）时拒绝历史。有效历史先限制在当前同材质邻域的 YCoCg 范围内，再以默认 0.85 权重混合。细枝交叠、低对比区域和突然光照变化仍可能产生闪烁。
 
-// 2. 用蒙皮+相机运动矢量反查上一帧 UV，并用深度+法线+色域包围盒抑制解遮挡鬼影
-float2 prevUv = uv - velocity;
-bool validHistory = all(prevUv >= 0.0) && all(prevUv <= 1.0)
-                 && (abs(prevLinearDepth - curLinearDepth) < depthDisocclusionThresh * curLinearDepth)
-                 && (dot(prevNormal, curNormal) > 0.85);
-float3 clampedHistory = clamp(historyCol, neighborhoodMin, neighborhoodMax);
-float3 finalStylized  = lerp(curStylized, clampedHistory, validHistory ? 0.85 : 0.0);
-```
+内部宽高上限为 1600 × 1000，低、中、高档的像素比分别乘以 0.65、0.86、1。含输出和深度约为每内部像素 64 B。带宽为按阶段读写估算，未逐次计入邻域取样和缓存命中。Overdraw 重放统计几何和笔触卡片，Compute 成本查看分阶段 GPU 时间。没有 WebGPU 时使用单帧 Kuwahara 兼容预览。
 
----
+浏览器实现见 [WGSL 笔触管线](./core/paint.wgsl)、[双帧蒙皮矩阵](./geometry.ts) 与 [三维树冠卡片](./strokes.ts)。移植参考见 [HLSL 重投影核](./core/temporal-brush-reproject.hlsl.txt)。
 
 ## 4. 跨引擎移植陷阱（Porting Hazards）
 

@@ -385,9 +385,6 @@ float  viewZ    = LinearEyeDepth(rawDepth, _ZBufferParams);
   - 将 `8×8` 无光照 Albedo Atlas（sRGB）与 Tree-Local Normal+AO Atlas（Linear）离线烘焙为两张 `1024²` ASTC 贴图，挂至 `LODGroup` 最末级 2-三角形 Quad；
   - 复用 Unity 内置 **`#pragma multi_compile _ LOD_FADE_CROSSFADE`** + `LODDitheringTransition(input.positionCS.xy, unity_LODFade.x)` 直接接管 4×4 Bayer 跨 LOD 溶解，并同步加入 `ShadowCaster` Pass 防阴影切换闪跳！
 
-#### G4. GPU Compute 裁剪与 Indirect 草海（`foliage/gpu-driven-nanite-foliage`）
-- 参考 `core/gpu-foliage-cull.compute.hlsl.txt`：在 Unity 6 RenderGraph 中使用 `AddComputePass` 编排 **Reset IndirectArgs Pass → Cull & Thinning Pass**，读取上一帧 URP 深度构建的 Reversed-Z Hi-Z 金字塔，再由 `Graphics.RenderMeshIndirect` 分别绘制 LOD0（7 顶点）与 LOD1（3 顶点，带面积守恒加宽）两套草叶。
-
 ---
 
 ### 模式 H：导航寻路与集群避障移植指南（Unity C# Burst / IJobParallelFor / NavMeshQuery 零 GC 落地规范）
@@ -471,9 +468,8 @@ float  viewZ    = LinearEyeDepth(rawDepth, _ZBufferParams);
   - **Jacobi 16 轮循环严禁 `material.SetTexture`**：RenderGraph 为延迟录制，循环中直接改材质纹理会导致全部 16 轮指向最后一张图！必须在每个 `AddRasterRenderPass` 的 `passData` 中记录当前 `src/dst` 句柄并在 `SetRenderFunc` 内通过 `ctx.renderGraphPool.GetTempMaterialPropertyBlock()`（或 `cmd.SetGlobalTexture`）绑定，同时维护奇偶轮次 Ping-Pong 索引；
   - 有限差分采样边界钳制在 `[0.5 * texel, 1 - 0.5 * texel]`（建议 `sampler_PointClamp`），Navier-Stokes 压力场外缘开放边界钉死 **Dirichlet `p = 0.0`** 防止热启动 FP16 压力直流漂移，表面法线差分同样施加固体 Neumann 保护消除柱体边缘光晕。
 
-#### I4. Compute Shader FFT 海洋与 SPH 粒子流体（`fft-ocean-sph-fluid`）
-- **Unity 6 RenderGraph Compute 编排**：使用 `AddComputePass` 依次编排 `CSUpdateSpectrum` → `Horizontal/Vertical Stockham IFFT (groupshared LDS)` → `CSAssembleDisplacement`，通过 `builder.UseTexture(..., AccessFlags.ReadWrite)` 自动插入 UAV→SRV 内存屏障；
-- **Tessendorf 符号与双实场打包**：参考 `core/fft-ocean-spectrum.compute.hlsl.txt`，在标准 $e^{+i\mathbf{k}\cdot\mathbf{x}}$ IDFT 下保持 `chop = +i*(k/|k|)*hkt`、`dDx_dx = -hkt * kx^2/|k|` 与完整非对角项 `jxz`（保证 45° 风向白沫旋转不变性），每 2 个实场打包进 1 个复数 `float2` 令 IFFT 次数减半，输出未归一化线性斜率 `(sx, sz)` 供 3 个互质级联（`11m / 47m / 250m`）在片元线性相加后统一归一化，并显式清零 DC/Nyquist 频点。
+#### I4. WebGPU 多级联 FFT 海面（water/cascaded-fft-ocean）
+- 参考该条目的 core/transform.wgsl。移植时将横向与纵向变换拆成两个 Compute Pass，声明中间缓冲区、位移图和斜率图的读写依赖。各级联的位移与斜率在采样阶段合成。
 
 ---
 

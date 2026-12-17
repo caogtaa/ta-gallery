@@ -61,7 +61,7 @@ tradeoffs:
   best_for: "无限开放海域、航海船只（需要干仓防穿帮进水）、从海面到地平线的黄昏逆光大洋、海蚀洞穴与海上设施"
   avoid_when: "极度依赖近景清澈水底折射/焦散的小型池塘（请选用深度折射水体）或需要建筑精准倒影的静水湖泊（请选用 Gerstner 平面反射）"
   fallback_to: water/mobile-fresnel-water
-  upgrade_to: water/fft-ocean-sph-fluid
+  upgrade_to: water/cascaded-fft-ocean
 
 porting_hazards:
   - water_projected_grid_horizon_swimming

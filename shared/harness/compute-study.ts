@@ -30,6 +30,7 @@ interface Draw {
   count?: number;
   indirect?: number;
   add?: boolean;
+  alpha?: boolean;
   back?: boolean;
   aux?: boolean;
   indexBuffer?: number;
@@ -57,6 +58,8 @@ interface Config {
   isolate?: boolean;
   // Finish opaque draws before sampling their depth in the additive pass.
   depthSlot?: number;
+  // Run the compute plan after the current frame has produced its opaque depth.
+  afterOpaque?: boolean;
   arrayMap?: { slot: number; size: number; layers: number; pixels: Uint8Array };
   plan: (
     p: Params,
@@ -257,10 +260,12 @@ function setup(device: GPUDevice, cfg: Config) {
   const cs = new Map<string, { pipe: GPUComputePipeline; bg: GPUBindGroup; slots: number[] }>(),
     rs = new Map<string, { pipe: GPURenderPipeline; bg: GPUBindGroup; slots: number[] }>();
   function draw(pass: GPURenderPassEncoder, d: Draw, phase?: CoverageLayer) {
-    const key = d.fn + (phase ?? '') + !!d.add;
+    const key = d.fn + (phase ?? '') + !!d.add + !!d.alpha;
     let entry = rs.get(key);
     if (!entry) {
       const sum: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one' };
+      const over: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' };
+      const blend = d.alpha ? over : d.add ? sum : undefined;
       // Match the WebGL replay: geometric and depth-tested views ignore fragment rejection.
       const shader =
         phase && phase !== 'visible' && source.includes('discard')
@@ -272,13 +277,13 @@ function setup(device: GPUDevice, cfg: Config) {
         fragment: {
           module: shader,
           entryPoint: d.fn + 'FS',
-          targets: [phase ? countTarget() : { format, blend: d.add ? { color: sum, alpha: sum } : undefined }],
+          targets: [phase ? countTarget() : { format, blend: blend && { color: blend, alpha: blend } }],
         },
         primitive: { cullMode: d.back ? 'back' : 'none' },
         depthStencil:
           phase === 'geometry'
             ? undefined
-            : { format: 'depth24plus', depthWriteEnabled: !d.add, depthCompare: 'less-equal' },
+            : { format: 'depth24plus', depthWriteEnabled: !d.add && !d.alpha, depthCompare: 'less-equal' },
       });
       entry = { pipe, bg: bind(pipe, d.slots), slots: d.slots };
       rs.set(key, entry);
@@ -319,7 +324,7 @@ function setup(device: GPUDevice, cfg: Config) {
         size: [w, h],
         usage: GPUTextureUsage.RENDER_ATTACHMENT | (cfg.depthSlot ? GPUTextureUsage.TEXTURE_BINDING : 0),
       });
-      for (const entry of rs.values()) {
+      for (const entry of [...rs.values(), ...cs.values()]) {
         if (cfg.depthSlot && entry.slots.includes(cfg.depthSlot)) entry.bg = bind(entry.pipe, entry.slots);
       }
     }
@@ -351,34 +356,41 @@ function setup(device: GPUDevice, cfg: Config) {
     const encoder = device.createCommandEncoder();
     for (const i of plan.clear ?? []) encoder.clearBuffer(buffers[i]);
     events = [];
-    for (const job of plan.compute) {
-      let entry = cs.get(job.fn);
-      if (!entry) {
-        const pipe = device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint: job.fn } });
-        entry = { pipe, bg: bind(pipe, job.slots), slots: job.slots };
-        cs.set(job.fn, entry);
+    passCount = 0;
+    const dispatch = () => {
+      for (const job of plan.compute) {
+        let entry = cs.get(job.fn);
+        if (!entry) {
+          const pipe = device.createComputePipeline({
+            layout: 'auto',
+            compute: { module, entryPoint: job.fn },
+          });
+          entry = { pipe, bg: bind(pipe, job.slots), slots: job.slots };
+          cs.set(job.fn, entry);
+        }
+        const pass = encoder.beginComputePass({ timestampWrites: timer.writes(cfg.labels.indexOf(job.fn)) });
+        pass.setPipeline(entry.pipe);
+        pass.setBindGroup(0, entry.bg);
+        if (job.indirect) pass.dispatchWorkgroupsIndirect(buffers[job.indirect], 0);
+        else pass.dispatchWorkgroups(job.x, job.y ?? 1);
+        pass.end();
+        events.push({
+          pass: ++passCount,
+          target: 'Storage',
+          size: '—',
+          shader: job.fn,
+          object: job.indirect ? 'DispatchIndirect' : 'Dispatch',
+          instances: job.x * (job.y ?? 1),
+          triangles: 0,
+          test: '—',
+          write: 0,
+          blend: '—',
+          textures: cfg.depthSlot && job.slots.includes(cfg.depthSlot) ? 'Scene depth' : '—',
+        });
       }
-      const pass = encoder.beginComputePass({ timestampWrites: timer.writes(cfg.labels.indexOf(job.fn)) });
-      pass.setPipeline(entry.pipe);
-      pass.setBindGroup(0, entry.bg);
-      if (job.indirect) pass.dispatchWorkgroupsIndirect(buffers[job.indirect], 0);
-      else pass.dispatchWorkgroups(job.x, job.y ?? 1);
-      pass.end();
-      events.push({
-        pass: events.length + 1,
-        target: 'Storage',
-        size: '—',
-        shader: job.fn,
-        object: job.indirect ? 'DispatchIndirect' : 'Dispatch',
-        instances: job.x * (job.y ?? 1),
-        triangles: 0,
-        test: '—',
-        write: 0,
-        blend: '—',
-        textures: '—',
-      });
-    }
-    passCount = events.length + 1;
+    };
+    if (!cfg.afterOpaque) dispatch();
+    passCount++;
     const output = ctx.getCurrentTexture();
     let pass = encoder.beginRenderPass({
       timestampWrites: timer.writes(cfg.labels.length - (cfg.depthSlot ? 2 : 1)),
@@ -404,6 +416,7 @@ function setup(device: GPUDevice, cfg: Config) {
     for (const d of draws) {
       if (cfg.depthSlot && !sampled && d.slots.includes(cfg.depthSlot)) {
         pass.end();
+        if (cfg.afterOpaque) dispatch();
         sampled = true;
         passCount++;
         pass = encoder.beginRenderPass({
@@ -424,8 +437,8 @@ function setup(device: GPUDevice, cfg: Config) {
         instances: n,
         triangles: (d.vertices * n) / 3,
         test: '≤',
-        write: Number(!d.add),
-        blend: d.add ? 'add' : 'off',
+        write: Number(!d.add && !d.alpha),
+        blend: d.alpha ? 'premultiplied' : d.add ? 'add' : 'off',
         textures: sampled ? 'Scene depth' : map ? 'Garden atlas' : '—',
       });
     }

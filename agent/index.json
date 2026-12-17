@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-16T17:09:47.747Z",
+  "generated_at": "2026-12-17T02:00:53.988Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -115,11 +115,6 @@
           "scenario": "大片远景森林（百棵~万棵树、360° 无跳变视差、极低三角形预算）",
           "recommended_id": "foliage/foliage-lod-impostor",
           "reason": "运行时/离线烘焙 8×8 半球八面体法线+反照率图集，2 三角形 Impostor 支持动态太阳打光与抖动无缝淡入"
-        },
-        {
-          "scenario": "次世代百万级开放世界草木（零 CPU 裁切开销 + 远景密度稀释）",
-          "recommended_id": "foliage/gpu-driven-nanite-foliage",
-          "reason": "Compute Shader 执行视锥+Hi-Z 遮挡剔除与 Indirect Draw，配合微多边形树冠彻底淘汰透明片"
         },
         {
           "scenario": "大地图局部交互",
@@ -280,7 +275,7 @@
         {
           "scenario": "次世代 3A 定制风格化管线（消除油画闪烁与逐物体 Material ID 差异化处理）",
           "recommended_id": "npr/stylized-multibuffer-pipeline",
-          "reason": "需多 G-Buffer 与光流重投影笔触管线，属于重管线引擎级方案"
+          "reason": "WebGPU 多缓冲记录蒙皮运动，按材质控制笔触并以光流修正历史采样。"
         },
         {
           "scenario": "保留硬分色的动漫皮肤",
@@ -537,7 +532,7 @@
         {
           "scenario": "十万至百万级火星弹跳 / 暴风雪 / 电影级 Curl Noise 能量漩涡",
           "recommended_id": "vfx-decals/gpu-compute-particles",
-          "reason": "Compute Shader 原子自由链表 + DrawProceduralIndirect 彻底解放 CPU，屏幕深度碰撞实现万级火星真实弹跳（面向 VFX Graph / Niagara）"
+          "reason": "WebGPU 原子回收粒子槽，按场景深度反弹，比较加法混合与深度分桶排序的 GPU 耗时。"
         },
         {
           "scenario": "局部换景与空间过渡",
@@ -615,11 +610,6 @@
           "scenario": "艺术级染料漩涡 / 卡门涡街尾流 / 局部魔法池与流体特效",
           "recommended_id": "water/eulerian-navier-stokes",
           "reason": "完整 Stam 不可压缩 Navier-Stokes 求解器与涡度增强，呈现无法用 UV 卷动伪造的绕柱漩涡流场（重多 Pass）"
-        },
-        {
-          "scenario": "PC/主机深海大浪 / 3D 泼溅水花与可交互物理液体",
-          "recommended_id": "water/fft-ocean-sph-fluid",
-          "reason": "Compute Shader 3 级联 JONSWAP FFT 频谱海面与 PBD/SPH 粒子流体，面向现代 Compute / 次世代引擎管线"
         },
         {
           "scenario": "河道与浅滩",
@@ -1147,7 +1137,7 @@
       "gains": "支持任意数量碰撞体/技能/车辙同时留痕并随时间自然弹性回弹；草叶通过刚性角俯仰压弯严格保持弧长不变（不拉长变形）；零 `discard` 保留 Early-Z",
       "sacrifices": "相比纯解析球体碰撞多出 1 次 256² 离屏更新 Pass 与 1 次顶点纹理采样；大世界需额外实现以主角为中心的滑动窗口紫外平移（Sliding Window UV Scroll + Texel Snap）以防尾迹抖动",
       "fallback_to": "foliage/instanced-blade-grass",
-      "upgrade_to": "foliage/gpu-driven-nanite-foliage",
+      "upgrade_to": null,
       "porting_hazards": [
         "foliage_trail_rt_sliding_window_snap",
         "foliage_trample_bend_arc_length_stretch",
@@ -1320,7 +1310,7 @@
       "gains": "每棵远景树仅 2 个三角形（相对 3D 英雄树削减 99% 顶点数），支持 360° 与俯视无缝视差、响应动态太阳光向与色温变化；Bayer 抖动淡入彻底避免半透明 LOD 混合引起的深度排序闪烁",
       "sacrifices": "近距离观察可见像素化与轻微 3 帧过渡重影（仅适合中远景）；离线制作需搭建八面体烘焙管线；树冠剧烈风吹摆动在静态图集中只能近似微晃，无法做到单叶摇曳；片元仍需 `discard` 抠出树轮廓",
       "fallback_to": "foliage/stylized-tree-foliage",
-      "upgrade_to": "foliage/gpu-driven-nanite-foliage",
+      "upgrade_to": null,
       "porting_hazards": [
         "foliage_impostor_hemi_octahedron_mapping",
         "foliage_impostor_atlas_cell_bleed_clamp",
@@ -1335,62 +1325,6 @@
         "core_files": [
           "categories/foliage/foliage-lod-impostor/core/octahedral-impostor.frag.glsl",
           "categories/foliage/foliage-lod-impostor/core/octahedral-impostor.vert.glsl"
-        ]
-      }
-    },
-    {
-      "id": "foliage/gpu-driven-nanite-foliage",
-      "title": "GPU 驱动实例化裁剪与微多边形植被 (GPU-Driven & Nanite Foliage)",
-      "title_en": "Compute Frustum/Hi-Z Culling, Indirect Grass & Nanite Micro-Geometry Foliage",
-      "category": "foliage",
-      "tags": [
-        "foliage",
-        "gpu-driven",
-        "compute-culling",
-        "hi-z",
-        "indirect-draw",
-        "nanite",
-        "density-thinning",
-        "open-world",
-        "engine-only"
-      ],
-      "min_api": "WebGPU_Vulkan_Metal",
-      "webgl_support": "none",
-      "required_features": [
-        "compute_shader",
-        "indirect_draw",
-        "hi_z_depth_pyramid",
-        "atomic_append_buffer"
-      ],
-      "mobile_suitability": "conditional",
-      "extra_passes": 2,
-      "texture_taps": "0 (Compute 裁剪每实例仅 1~4 次 Hi-Z 金字塔查询，主渲染 Pass 零新增片元开销！)",
-      "alu_level": "medium",
-      "bandwidth_level": "low",
-      "malioc_gpu": null,
-      "malioc_longest_bound": null,
-      "cpu_level": null,
-      "cpu_complexity": null,
-      "gc_alloc_bytes": null,
-      "multithreading_friendly": null,
-      "cpu_bench_500_ms": null,
-      "gains": "彻底消除百万级植被的 CPU 视锥遍历与内存上传瓶颈；Hi-Z 遮挡剔除直接跳过山坡/建筑背后所有不可见草木；距离密度稀释配合面积守恒加宽同时砍掉 75% 远景微三角形并消除锯齿；Nanite 微多边形树叶彻底根除透明卡片 Overdraw",
-      "sacrifices": "管线工程复杂度高（需维护 Hi-Z 金字塔、每帧复位 IndirectArgs 与 UAV 屏障、处理跨帧 Hi-Z 相机快转解遮挡闪现）；Nanite 开启全树 WPO 风动会大幅拉高软光栅与阴影页失效开销（必须配置 WPO 禁用距离）",
-      "fallback_to": "foliage/instanced-blade-grass",
-      "upgrade_to": null,
-      "porting_hazards": [
-        "foliage_hiz_prev_frame_disocclusion_pop",
-        "foliage_compute_indirect_args_reset_barrier",
-        "foliage_nanite_wpo_disable_distance",
-        "foliage_far_subpixel_blade_thinning",
-        "srp_batcher_cbuffer"
-      ],
-      "demo_mode": "external-only",
-      "paths": {
-        "meta": "categories/foliage/gpu-driven-nanite-foliage/meta.yaml",
-        "spec": "categories/foliage/gpu-driven-nanite-foliage/spec.md",
-        "core_files": [
-          "categories/foliage/gpu-driven-nanite-foliage/core/gpu-foliage-cull.compute.hlsl.txt"
         ]
       }
     },
@@ -1430,7 +1364,7 @@
       "gains": "GPU 完成放置、裁剪、聚簇和间接绘制。",
       "sacrifices": "需要计算管线和跨画布合成。",
       "fallback_to": "foliage/instanced-blade-grass",
-      "upgrade_to": "foliage/gpu-driven-nanite-foliage",
+      "upgrade_to": null,
       "porting_hazards": [
         "foliage_compute_indirect_args_reset_barrier",
         "foliage_far_subpixel_blade_thinning"
@@ -3024,7 +2958,7 @@
     },
     {
       "id": "npr/stylized-multibuffer-pipeline",
-      "title": "次世代多缓冲与光流笔触管线 (Stylized Multi-Buffer & Optical Flow)",
+      "title": "WebGPU MRT 与时域重投影 · 次世代多缓冲与光流笔触",
       "title_en": "Next-Gen Multi-GBuffer & Temporally Coherent Brush-Stroke Pipeline",
       "category": "npr",
       "tags": [
@@ -3032,12 +2966,14 @@
         "material-id",
         "optical-flow",
         "temporal-coherence",
-        "brush-splatting",
-        "next-gen",
-        "engine-only"
+        "WebGPU",
+        "Kuwahara",
+        "Lucas-Kanade",
+        "光流笔触",
+        "蒙皮运动矢量"
       ],
       "min_api": "WebGPU_Vulkan_Metal",
-      "webgl_support": "none",
+      "webgl_support": "webgpu",
       "required_features": [
         "compute_shader",
         "multiple_render_targets_gbuffer",
@@ -3045,8 +2981,8 @@
         "indirect_draw"
       ],
       "mobile_suitability": "avoid",
-      "extra_passes": 6,
-      "texture_taps": "32~80 (多缓冲引导变半径滤波 + 双边时域重投影 + 笔触贴图阵列)",
+      "extra_passes": 4,
+      "texture_taps": "四扇区各 8 个邻域样本，另有 3×3 光流校正与色域裁剪",
       "alu_level": "very_high",
       "bandwidth_level": "very_high",
       "malioc_gpu": null,
@@ -3056,22 +2992,22 @@
       "gc_alloc_bytes": null,
       "multithreading_friendly": null,
       "cpu_bench_500_ms": null,
-      "gains": "彻底消除纯屏幕油画/水彩在相机和角色运动时的帧间闪烁与纱窗效应；通过 MaterialID 精准保护角色五官清晰度同时对远景/树木施以大笔触厚涂；可实现《双城之战》/3D 绘画般的艺术上限",
-      "sacrifices": "极高的自定义渲染管线改造成本（需修改引擎 G-Buffer 布局、接入蒙皮 Motion Vector、调试解遮挡空洞修复与笔触生命周期管理）",
+      "gains": "材质 ID 分流保护头部并放大树冠笔触，双帧蒙皮运动向量帮助笔触跟随角色。",
+      "sacrifices": "局部光流只能微调几何运动结果，快速解遮挡会拒绝历史，树冠卡片增加像素覆盖。",
       "fallback_to": "npr/kuwahara-painterly",
       "upgrade_to": null,
       "porting_hazards": [
         "skinned_mesh_motion_vectors_required",
         "disocclusion_hole_rejection_clamping",
         "material_id_gbuffer_routing",
-        "compute_brush_splat_sorting_order",
         "reversed_z_depth_linearization"
       ],
-      "demo_mode": "external-only",
+      "demo_mode": "webgpu",
       "paths": {
         "meta": "categories/npr/stylized-multibuffer-pipeline/meta.yaml",
         "spec": "categories/npr/stylized-multibuffer-pipeline/spec.md",
         "core_files": [
+          "categories/npr/stylized-multibuffer-pipeline/core/paint.wgsl",
           "categories/npr/stylized-multibuffer-pipeline/core/temporal-brush-reproject.hlsl.txt"
         ]
       }
@@ -5309,7 +5245,7 @@
     },
     {
       "id": "vfx-decals/gpu-compute-particles",
-      "title": "GPU Compute 百万级粒子与深度碰撞 (GPU Compute Particles)",
+      "title": "WebGPU Compute 与间接绘制 · 百万粒子深度碰撞",
       "title_en": "Compute-Driven Million-Particle Simulation, Curl Noise & Depth Collision",
       "category": "vfx-decals",
       "tags": [
@@ -5321,10 +5257,12 @@
         "curl-noise",
         "depth-collision",
         "indirect-draw",
-        "external-only"
+        "webgpu",
+        "GPU sorting",
+        "百万粒子"
       ],
-      "min_api": "GLES3.1_Compute",
-      "webgl_support": "none",
+      "min_api": "WebGPU_Vulkan_Metal",
+      "webgl_support": "webgpu",
       "required_features": [
         "compute_shader",
         "structured_buffer_uav",
@@ -5332,7 +5270,7 @@
         "depth_texture"
       ],
       "mobile_suitability": "conditional",
-      "extra_passes": 3,
+      "extra_passes": 4,
       "texture_taps": "0~1 (Simulate 阶段每粒子 1~3 次深度碰撞采样)",
       "alu_level": "high",
       "bandwidth_level": "medium",
@@ -5343,8 +5281,8 @@
       "gc_alloc_bytes": null,
       "multithreading_friendly": null,
       "cpu_bench_500_ms": null,
-      "gains": "彻底绕开 CPU 逐粒子更新与每帧顶点缓冲 PCIe/内存拷贝瓶颈；支持十万至百万级火星/落雪/能量流粒子；3D Curl Noise 带来无散度的电影级漩涡湍流；屏幕空间深度碰撞让万级火星在任意墙面与台阶真实弹跳",
-      "sacrifices": "强依赖 Compute Shader、Append/Consume Buffer 与 Indirect Draw（WebGL2 无法运行）；屏幕空间深度碰撞只对当前视野内可见表面生效（视角外火星会穿透墙体）；半透明粒子若需要正确前后排序必须额外引入昂贵的 GPU Bitonic / Radix Sort（故生产中常仅对 Additive 发光火星用 GPU 粒子，免排序！）",
+      "gains": "粒子状态常驻 GPU，按深度反弹，原子回收和间接绘制无需逐帧回传粒子。",
+      "sacrifices": "屏幕深度仅包含可见表面。64 桶按远近排序，桶内无序。WebGL2 仅提供简化预览。",
       "fallback_to": "vfx-decals/soft-particles",
       "upgrade_to": null,
       "porting_hazards": [
@@ -5353,12 +5291,13 @@
         "urp_render_graph_compute_pass",
         "water_reversed_z_depth_linearization"
       ],
-      "demo_mode": "external-only",
+      "demo_mode": "webgpu",
       "paths": {
         "meta": "categories/vfx-decals/gpu-compute-particles/meta.yaml",
         "spec": "categories/vfx-decals/gpu-compute-particles/spec.md",
         "core_files": [
-          "categories/vfx-decals/gpu-compute-particles/core/gpu-particle-sim.compute.hlsl.txt"
+          "categories/vfx-decals/gpu-compute-particles/core/gpu-particle-sim.compute.hlsl.txt",
+          "categories/vfx-decals/gpu-compute-particles/core/sparks.wgsl"
         ]
       }
     },
@@ -5790,7 +5729,7 @@
       "gains": "真实的 3D 尖峰宽谷海浪轮廓（支持 CPU 同步评估浮力）；零屏幕空间遮挡缺失的精准石拱/灯塔实时倒影；浪尖逆光翡翠色 SSS 与浪峰折叠白沫极富电影感",
       "sacrifices": "平面反射相机几乎使几何绘制翻倍（移动端需严格 Layer 剔除与降分辨率）；斜近平面裁剪仅适用于平坦水面，大浪起伏处边缘偶发轻微反射拉伸；超过 8~12 组波后顶点 ALU 与周期重复性开始显现（需升级 FFT 海面）",
       "fallback_to": "water/depth-refraction-caustics",
-      "upgrade_to": "water/fft-ocean-sph-fluid",
+      "upgrade_to": "water/cascaded-fft-ocean",
       "porting_hazards": [
         "water_gerstner_steepness_sum_loop",
         "water_oblique_clip_reversed_z_matrix",
@@ -5848,7 +5787,7 @@
       "gains": "近密远疏的无限海平线覆盖（零额外 LOD 接缝裂纹）；Bruneton 斜率方差 BRDF 将次像素高频波浪能量无缝转入解析分布，彻底根治远海太阳路径像素炸闪；Wave Overlay 一步解决船舱内部穿帮进水、海蚀洞穴干区裁剪与廉价尾浪泡沫",
       "sacrifices": "Projected Grid 顶点随相机移动实时重投影，高空大俯仰或低网格密度时易产生波浪“游泳（Swimming）”感（现代大作也常选用 Geometry Clipmap 替代）；片元级 Clip Mask 使用 discard 会禁用该材质的 Early-Z；无真实场景平面倒影（仅天空反射）",
       "fallback_to": "water/mobile-fresnel-water",
-      "upgrade_to": "water/fft-ocean-sph-fluid",
+      "upgrade_to": "water/cascaded-fft-ocean",
       "porting_hazards": [
         "water_projected_grid_horizon_swimming",
         "water_overlay_clip_early_z_cost",
@@ -5908,7 +5847,7 @@
       "gains": "彻底打通“水上俯视 → 镜头半浸水线波浪切割 → 深潜仰视斯涅尔之窗”全状态无缝过渡；近裁剪面解析求交保证弯月面曲线与 3D 动态波浪像素级严丝合缝；48.6° 斯涅尔之窗与全内反射极大提升水下物理可信度；水下投影焦散无需修改场景内任何物体材质",
       "sacrifices": "新增双面水面掩码 RT 与全屏水下后处理 Pass，带宽明显高于纯水上水体；若大洋使用 FFT 位移贴图，近裁剪面水线高度必须从同一张低频位移图采样或用近平面几何切片替代解析波公式，否则弯月面与大浪会出现错位",
       "fallback_to": "water/depth-refraction-caustics",
-      "upgrade_to": "water/fft-ocean-sph-fluid",
+      "upgrade_to": "water/cascaded-fft-ocean",
       "porting_hazards": [
         "water_underwater_near_plane_meniscus_sync",
         "water_snells_window_critical_angle_tir",
@@ -6026,7 +5965,7 @@
       "gains": "真正的不可压缩流体动力学（∇·u = 0）：液体绕石柱自动分裂并在柱后脱落卡门涡街、浮球拖出逼真卷曲漩涡，并能实时驱动水面法线平流与泡沫染料混合",
       "sacrifices": "Jacobi 压力泊松求解器需要大量串行 Ping-Pong Pass（12~28 次/帧），RenderPass 切换与带宽开销远超浅水波 PDE；半拉格朗日平流自带数值耗散需靠涡度增强补偿；纯 2D 网格无法表现 3D 翻浪水花",
       "fallback_to": "water/shallow-water-ripples",
-      "upgrade_to": "water/fft-ocean-sph-fluid",
+      "upgrade_to": null,
       "porting_hazards": [
         "water_ns_jacobi_pass_count_tbdr_budget",
         "water_ns_vorticity_confinement_overshoot",
@@ -6048,62 +5987,6 @@
           "categories/water/eulerian-navier-stokes/core/fluid-surface.frag.glsl",
           "categories/water/eulerian-navier-stokes/core/fluid-surface.vert.glsl",
           "categories/water/eulerian-navier-stokes/core/fullscreen.vert.glsl"
-        ]
-      }
-    },
-    {
-      "id": "water/fft-ocean-sph-fluid",
-      "title": "计算着色器 FFT 海面与 SPH/FLIP 粒子流体 (FFT Ocean & SPH Fluid)",
-      "title_en": "Cascaded Compute FFT Spectral Ocean (JONSWAP) & 3D PBD/SPH Particle Fluids",
-      "category": "water",
-      "tags": [
-        "water",
-        "ocean",
-        "fft",
-        "jonswap",
-        "compute-shader",
-        "sph",
-        "pbd",
-        "flip",
-        "external-only"
-      ],
-      "min_api": "GLES3.1_Compute",
-      "webgl_support": "none",
-      "required_features": [
-        "compute_shader",
-        "storage_texture_rw_rgba16f",
-        "groupshared_lds_memory"
-      ],
-      "mobile_suitability": "conditional",
-      "extra_passes": 4,
-      "texture_taps": "6 (3级联 Displacement/Normal 采样 + 折射/反射)",
-      "alu_level": "high",
-      "bandwidth_level": "medium",
-      "malioc_gpu": null,
-      "malioc_longest_bound": null,
-      "cpu_level": null,
-      "cpu_complexity": null,
-      "gc_alloc_bytes": null,
-      "multithreading_friendly": null,
-      "cpu_bench_500_ms": null,
-      "gains": "由数万组物理海洋波频谱叠加而成，彻底根除 Gerstner 波浪的周期重复感；精确解析斜率与 Jacobian 折浪白沫；3D SPH/FLIP 可实现倒水、浪花泼溅与刚体双向耦合",
-      "sacrifices": "强依赖 Compute Shader、RWTexture2D 与 groupshared LDS（WebGL2 无法直接运行，需 WebGPU 或原生引擎）；FFT 频谱海面需要 AsyncGPUReadback 或降采样 CPU 采样支持船只浮力同步",
-      "fallback_to": "water/gerstner-planar-ocean",
-      "upgrade_to": null,
-      "porting_hazards": [
-        "water_fft_cascade_non_harmonic_patch_sizes",
-        "water_fft_checkerboard_sign_flip",
-        "water_fft_async_readback_buoyancy_latency",
-        "water_sph_narrow_range_bilateral_depth",
-        "water_wave_pde_rgba16f_required",
-        "urp_render_graph_compute_pass"
-      ],
-      "demo_mode": "external-only",
-      "paths": {
-        "meta": "categories/water/fft-ocean-sph-fluid/meta.yaml",
-        "spec": "categories/water/fft-ocean-sph-fluid/spec.md",
-        "core_files": [
-          "categories/water/fft-ocean-sph-fluid/core/fft-ocean-spectrum.compute.hlsl.txt"
         ]
       }
     },
@@ -6141,7 +6024,7 @@
       "gains": "同时表现大尺度涌浪与细碎风浪，能逐级查看 GPU 数据。",
       "sacrifices": "周期域会重复，高度场无法表达卷浪空腔。",
       "fallback_to": "water/projected-grid-ocean",
-      "upgrade_to": "water/fft-ocean-sph-fluid",
+      "upgrade_to": null,
       "porting_hazards": [
         "water_fft_cascade_non_harmonic_patch_sizes",
         "water_fft_checkerboard_sign_flip",
@@ -6200,7 +6083,7 @@
       "gains": "同一份水深和动量驱动冲滩、绕障、泡沫与动态焦散。",
       "sacrifices": "一阶数值耗散会削弱短波，单层高度场不支持翻卷浪和离体水花。",
       "fallback_to": "water/shallow-water-ripples",
-      "upgrade_to": "water/fft-ocean-sph-fluid",
+      "upgrade_to": null,
       "porting_hazards": [
         "water_wave_pde_cfl_explosion_fixed_dt",
         "water_wave_pde_rgba16f_required",

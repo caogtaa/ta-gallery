@@ -33,7 +33,7 @@ tradeoffs:
   best_for: 近景可辨单叶的草甸与风浪实验
   avoid_when: 仅支持 WebGL 的设备
   fallback_to: foliage/instanced-blade-grass
-  upgrade_to: foliage/gpu-driven-nanite-foliage
+  upgrade_to: null
 porting_hazards: [foliage_compute_indirect_args_reset_barrier, foliage_far_subpixel_blade_thinning]
 demo:
   mode: webgpu

@@ -62,7 +62,7 @@ tradeoffs:
   best_for: "近海/开放海域、写实镜面湖泊、古风庭院倒影水池、需要浮力同步的船只航行场景"
   avoid_when: "超多动态杂兵与复杂室内场景同屏的移动端低端机（请改用反射探针/SSR 或移动端双法线水体）"
   fallback_to: water/depth-refraction-caustics
-  upgrade_to: water/fft-ocean-sph-fluid
+  upgrade_to: water/cascaded-fft-ocean
 
 porting_hazards:
   - water_gerstner_steepness_sum_loop

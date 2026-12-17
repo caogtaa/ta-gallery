@@ -86,7 +86,7 @@ tradeoffs:
   best_for: "ARPG / 开放世界角色奔跑拨草、技能风压冲击波、马匹/载具车辙压痕"
   avoid_when: "完全无需留痕且仅需主角 1 人瞬时拨草的超轻项目（直接用模式 1 零 RT 解析 Uniform 即可）"
   fallback_to: foliage/instanced-blade-grass
-  upgrade_to: foliage/gpu-driven-nanite-foliage
+  upgrade_to: null
 
 porting_hazards:
   - foliage_trail_rt_sliding_window_snap

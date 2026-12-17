@@ -1,6 +1,6 @@
 /*
  * Technique: Next-Gen Multi-GBuffer & Temporally Coherent Painterly Reprojection (HLSL Reference)
- * Status: External-only architectural reference (requires MotionVectorPass + MaterialID G-Buffer).
+ * Status: Engine porting reference (requires MotionVectorPass + MaterialID G-Buffer).
  *
  * Solves the two classic limitations of screen-space Kuwahara / painterly post-processing:
  *   1. Protects character facial details via MaterialID-routed per-object filter radii.

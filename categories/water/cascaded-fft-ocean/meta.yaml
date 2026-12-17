@@ -35,7 +35,7 @@ tradeoffs:
   best_for: 海面光照、频谱调试、局部尾流
   avoid_when: 带宽受限或需要三维流体
   fallback_to: water/projected-grid-ocean
-  upgrade_to: water/fft-ocean-sph-fluid
+  upgrade_to: null
 porting_hazards: [water_fft_cascade_non_harmonic_patch_sizes, water_fft_checkerboard_sign_flip, water_wave_pde_rgba16f_required, urp_render_graph_compute_pass]
 demo:
   mode: webgpu

@@ -1,40 +1,36 @@
-# GPU Compute 百万级粒子与深度碰撞 (GPU Compute Particles)
+# WebGPU Compute 与间接绘制 · 百万粒子深度碰撞
 
-## 1. 为什么传统 CPU 粒子超过 5,000 个就卡顿，而 GPU 粒子能跑 100 万？
+在玄武岩台阶上点击或拖动左键移动火星喷口。旧火星继续沿原先的轨迹运动。按住右键拖动转向，WASD 移动，Q/E 沿相机局部轴下降和上升，Shift 加速。
 
-传统 CPU 粒子系统（如 Unity Shuriken CPU Mode）每帧要在 CPU 遍历所有粒子做积分、排序、拼装顶点缓冲再上传给 GPU，很快撞上主线程与内存总线瓶颈。
+## 实验步骤
 
-**GPU Compute 粒子管线（Unity VFX Graph / UE5 Niagara 底层架构，[gpu-particle-sim.compute.hlsl.txt](./core/gpu-particle-sim.compute.hlsl.txt)）** 把整个生命周期全部搬进 GPU：
+1. 保持镜头和粒径不变，依次选择 1 万、10 万、50 万和 100 万。观察模拟、可见列表压缩和绘制的 GPU 时间。默认 10 万，100 万是压力测试档。切档会重新初始化粒子，比较时等计时稳定。
+2. 在侧面石阶附近发射，打开「碰撞高亮」。青色标出最近发生较强撞击的粒子。关闭碰撞再观察运动轨迹。切换「场景深度」查看碰撞使用的可见表面。
+3. 在「生命周期」中观察新生的蓝色粒子向红色过渡。「深度分桶」按相机深度区间着色，切换「透明 · 64 桶」才会实际执行前缀和与散射。
+4. 对比加法、排序透明和无序透明。增大粒径并打开 Overdraw 热图，观察重叠区域。比较两种透明模式可单独观察排序成本，切换到加法还会改变混合公式。
+5. 「仅核心效果」移除天空和岩石着色，保留用于碰撞及遮挡的几何深度。关闭碰撞后仍有正常的深度测试。
 
-```
-[1. CSEmit Compute]        从 GPU DeadList 原子弹出空闲索引 -> 初始化位置/初速度 -> 压入 AliveList
-            ↓
-[2. CSSimulate Compute]    遍历 AliveList -> 重力 + 3D Curl Noise 湍流 + 屏幕深度碰撞弹跳
-            │               ├── 已过期 -> 压回 DeadList 零 GC 复用
-            │               └── 存活   -> 压入下一帧 AliveList
-            ↓
-[3. CopyCounterValue]      直接把 AliveList 原子计数写入 IndirectArgs[1]（零 CPU 回读！）
-            ↓
-[4. DrawProceduralIndirect] 顶点着色器按 SV_InstanceID 直接读 StructuredBuffer 展开公告牌渲染
-```
+## 浏览器实现
 
----
+[粒子着色器](./core/sparks.wgsl) 使用同一份相机矩阵完成渲染、碰撞与裁剪。单帧先画不透明场景并保存 Depth24Plus，再运行 Compute，最后用只读深度绘制火星。
 
-## 2. 三个工业级关键设计取舍
+| 阶段 | 工作 |
+| --- | --- |
+| Basalt | 生成当帧深度。CPU 拾取和 GPU 绘制共用相同的三角形数据。 |
+| simulate | 每线程处理一个活动槽。积分重力和周期性无散度力场，检测碰撞，将过期或坠出范围的索引原子追加到回收列表。 |
+| recycle | 每累计一组待回收索引就增加一次间接调度计数。由 dispatchWorkgroupsIndirect 只重生过期粒子。切档时预先错开弹道相位。 |
+| compact | 裁剪视锥外的粒子，将可见索引和实例计数写入 GPU 缓冲。可选地累计 64 桶直方图。 |
+| prefix / scatter | 按远到近计算各桶起始位置，散射到另一段索引空间。桶内无序，深度范围外的粒子归入首尾桶。 |
+| Sparks | drawIndirect 每实例绘制两个三角形，按投影速度拉长，接近场景表面时软化。加法混合跳过排序。 |
 
-1. **为什么 GPU 粒子最适合 Additive（加法发光）火星而非 Alpha-Blend 烟雾？**
-   - 加法混合（`Blend One One`）满足交换律（$A + B = B + A$），**完全不需要按相机深度排序**！
-   - 若要渲染 10 万个普通半透明烟雾粒子，必须每帧额外执行 **GPU Bitonic Sort 或 Radix Sort** 排序，耗时暴涨且烟雾叠层 Overdraw 会瞬间打爆移动 GPU 填充率。
-2. **屏幕空间深度碰撞的“厚度保护（Slab Thickness）”**：
-   - 判断粒子穿透深度 `partEyeZ > sceneEyeZ` 时，**必须同时限制 `(partEyeZ - sceneEyeZ) < 0.45m`**！
-   - 否则当一粒火星飞到一根前景石柱**背后**时，虽然它的深度大于石柱深度，但它其实在石柱后面几米远的空地里——不加厚度保护就会被石柱深度错误“吸住”反弹！
-3. **3D Curl Noise（无散旋度噪声）**：
-   - 普通 Perlin 噪声直接当力场会导致粒子莫名聚集成死团（散度 $\nabla \cdot \mathbf{F} \neq 0$）；对势场取旋度 $\mathbf{v} = \nabla \times \boldsymbol{\Psi}$ 数学上保证 $\nabla \cdot \mathbf{v} \equiv 0$，粒子天然形成逼真的流体涡旋与翻滚烟圈！
+位置、剩余寿命、速度与撞击强度占每槽 32 B。百万槽固定预留约 44 MB，含 4 MB 回收索引和 8 MB 可见及排序索引，另计场景、计数器和 RT。切档改变实际调度量，不缩小预分配。运行时每约 300 ms 异步读取 16 B 间接绘制参数，显示视锥内数量近似值，模拟与绘制不等待回读。视锥内数量包含被地形挡住的粒子。
 
----
+## 碰撞与边界
 
-## 3. 跨引擎移植关键陷阱（Unity 6 RenderGraph / UE5 Niagara）
+把预测位置投到深度图。穿入表面时，逆投影当前像素及右、下邻居得到世界坐标，叉乘重建法线。限制候选接触距离并检查上一位置与法向速度，避免把远处被遮挡的粒子吸到前景。反弹系数作用于法向分量，切向速度保留 88%。屏幕外、背面和深度不连续处可能漏碰或误碰。切换视角会改变可碰撞的表面。
 
-1. **`vfx_gpu_particle_additive_sort_free`**：移动端使用 GPU 粒子时，优先选用小半径 Additive 发光粒子（火星/雪花/萤火虫），避免开启每帧 GPU 深度排序与大尺寸半透明烟雾。
-2. **`vfx_gpu_particle_depth_collision_thickness`**：屏幕深度碰撞天然受限于屏幕可见表面（相机看不到的侧面墙壁不会写入深度图）；若角色身后需要严格不穿墙，应补充 3D 距离场（Mesh Distance Field / Signed Distance Field）或解析碰撞体。
-3. **`urp_render_graph_compute_pass`**：在 Unity 6 URP RenderGraph 中通过 `AddComputePass` 调度模拟时，务必使用 `builder.UseBuffer` 声明 `RWStructuredBuffer` 读写依赖并配合 `CopyCounterValue` 更新 `GraphicsBuffer.IndirectDrawArgs`，严禁调用 `buffer.GetData()` 同步阻塞 GPU！
+WebGL2 兼容预览使用 1 万个 CPU 弹道点，不提供深度反弹、GPU 排序或百万档。GPU 时间依赖设备支持 timestamp-query。RT 带宽估算不包含粒子存储缓冲的读写。
+
+## 移植参考
+
+保留原有的 [Unity Compute 参考核](./core/gpu-particle-sim.compute.hlsl.txt)。它使用独立的存活与空闲列表。此处的 WGSL 采用固定活动数量和帧内回收，适合对照相同负载。移植时分别检查深度方向、NDC 范围、纹理原点和缓冲区依赖。

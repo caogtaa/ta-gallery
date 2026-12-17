@@ -178,16 +178,15 @@
       ]
     },
     "npr/stylized-multibuffer-pipeline": {
-      "summary": "Routes stylization per material through a multi-target G-buffer Material ID, reprojects brush strokes temporally with motion vectors and optical flow, and splats GPU 3D stroke particles. This finally solves inter-frame flicker and flattened faces in oil and watercolor looks.",
-      "mobileTier": "Not for regular mobile: it leans on multiple full-screen G-buffers, accurate per-bone vertex motion vectors, history-frame optical-flow reprojection, and compute stroke buffers. Targets high-end PC and console stylized AAA.",
-      "tbdrNotes": "A multi-channel G-buffer (albedo, normal, depth, material ID, motion vectors) plus multiple compute reprojection and stroke raster passes push external framebuffer bandwidth far beyond mobile TBDR limits.",
-      "textureTaps": "32-80 (multi-buffer guided variable-radius filtering, bilateral temporal reprojection, and stroke texture arrays).",
-      "memoryNotes": "Requires a full per-pixel skinned motion-vector pass and double-buffered history RTs, roughly 60-150 MB of VRAM.",
-      "gains": "Removes inter-frame flicker and the shower-door effect from pure screen-space oil and watercolor during camera and character motion. Material IDs protect facial clarity while distant trees get thick strokes, reaching an Arcane-like artistic ceiling.",
-      "sacrifices": "Very high custom-pipeline cost: modify the engine G-buffer layout, wire up skinned motion vectors, and debug disocclusion hole filling and stroke lifetime management.",
-      "bestFor": "High-end art-directed PC and console AAA or cinematic real-time shorts (UE5 custom stylized deferred, Unity HDRP custom passes).",
-      "avoidWhen": "Mobile or WebGL projects, or regular stylized projects whose team lacks graphics-pipeline specialists.",
-      "previewNote": "Next-gen multi-buffer stylization and optical-flow strokes depend on custom MRT G-buffers with Material ID and per-vertex skinned motion vectors, history disocclusion reprojection, and a compute stroke particle system. It is an engine-level rendering architecture, so this repo keeps the full design spec, the temporal stroke reprojection HLSL core, and links to engine references.",
+      "summary": "Compare geometry motion and Lucas-Kanade flow refinement on an animated character. Route brush sizes by material and inspect the history acceptance mask.",
+      "mobileTier": "Prefer desktop WebGPU. Low quality uses 65% of device resolution before the internal cap.",
+      "tbdrNotes": "Three color attachments must be stored before the compute filters can sample them.",
+      "textureTaps": "Four sectors of eight neighbors plus local flow and color bounds.",
+      "memoryNotes": "About 64 bytes per internal pixel including history, depth and output, excluding mesh buffers and character maps.",
+      "gains": "Per-material radii protect the head while animated joints supply per-pixel motion and broad strokes break up the canopy silhouette.",
+      "sacrifices": "Local optical flow corrects small residuals only. Disoccluded pixels restart history, and canopy cards add overdraw.",
+      "bestFor": "Painterly animated characters and courtyards on desktop WebGPU.",
+      "avoidWhen": "Limited bandwidth or no access to previous poses.",
       "externalRepos": [
         {
           "title": "UE5 Custom Stylized Post-Process & G-Buffer Velocity Reference",
