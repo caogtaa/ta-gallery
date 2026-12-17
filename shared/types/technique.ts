@@ -181,6 +181,7 @@ export type NavScenarioId = 'chokepoint-clash' | 'circle-swap' | 'swarm-goal';
 export type NavAgentCountOption = 40 | 100 | 200 | 400;
 
 export interface GlobalConstraints {
+  hideFog?: boolean;
   shadowMapSize: 256 | 512 | 1024 | 2048;
   qualityTier: 'low' | 'medium' | 'high';
   lightAzimuthDeg: number;

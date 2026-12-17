@@ -21,9 +21,9 @@ export const SCENE_DEFAULT_LIGHTING: Record<string, Pick<GlobalConstraints, 'lig
     lightElevationDeg: 44,
   },
   'fog-valley': {
-    // Low sun shining forward-right THROUGH the viaduct arches toward the camera for dramatic God Rays
-    lightAzimuthDeg: -162,
-    lightElevationDeg: 22,
+    // Low morning light through gaps between the pines.
+    lightAzimuthDeg: -148,
+    lightElevationDeg: 25,
   },
   'npr-stage': {
     // Warm 3/4 key light illuminating character face/body and courtyard props cleanly

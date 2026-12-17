@@ -184,7 +184,13 @@ export const LabViewport: React.FC<LabViewportProps> = ({
   const leftTech = techniques.find((t) => t.id === leftId) ?? techniques[0];
   const rightTech = techniques.find((t) => t.id === rightId) ?? techniques[Math.min(1, techniques.length - 1)];
   const isComparing = layoutMode !== 'single';
-  const activeScene = scenePresetFor(leftTech.demo.scene, leftTech.id, isComparing ? rightTech.id : '');
+  const baseScene = scenePresetFor(leftTech.demo.scene, leftTech.id, isComparing ? rightTech.id : '');
+  const [fogShot, setFogShot] = React.useState<'fog-near' | 'fog-valley' | 'fog-far'>('fog-valley');
+  const [hideFog, setHideFog] = React.useState(false);
+  const grove = baseScene === 'fog-valley' && [leftTech, ...(isComparing ? [rightTech] : [])].every(
+    tech => tech.demo.mode !== 'external-only' && tech.id !== 'fog/tiled-spheres'
+  );
+  const activeScene = grove ? fogShot : baseScene;
   const lastSceneRef = React.useRef<SceneCameraPreset | null>(null);
 
   // Initialize single CompareEngine once
@@ -224,8 +230,8 @@ export const LabViewport: React.FC<LabViewportProps> = ({
 
   // Sync constraints, layout mode, and split ratio to engine
   React.useEffect(() => {
-    engineRef.current?.setConstraints(constraints);
-  }, [constraints]);
+    engineRef.current?.setConstraints({ ...constraints, hideFog: grove && hideFog });
+  }, [constraints, grove, hideFog]);
 
   React.useEffect(() => {
     engineRef.current?.setLayoutMode(layoutMode);
@@ -240,9 +246,10 @@ export const LabViewport: React.FC<LabViewportProps> = ({
     let cancelled = false;
 
     async function mountRuntimes() {
+      const valley = baseScene === 'fog-basin' ? 'basin' : 'grove';
       const [leftFactory, rightFactory] = await Promise.all([
-        loadTechniqueFactory(leftId),
-        isComparing ? loadTechniqueFactory(rightId) : Promise.resolve(null),
+        loadTechniqueFactory(leftId, valley),
+        isComparing ? loadTechniqueFactory(rightId, valley) : Promise.resolve(null),
       ]);
       if (cancelled || !engineRef.current) return;
 
@@ -266,7 +273,7 @@ export const LabViewport: React.FC<LabViewportProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [leftId, rightId, isComparing]);
+  }, [leftId, rightId, isComparing, baseScene]);
 
   const changeParam = (side: 'left' | 'right', key: string, value: number | boolean | string) => {
     engineRef.current?.resetSamples();
@@ -394,6 +401,21 @@ export const LabViewport: React.FC<LabViewportProps> = ({
               <span className="hidden font-mono text-[11px] text-slate-500 sm:inline">
                 {t('lab.fps', { n: fps })}
               </span>
+              {grove && (
+                <div className="flex gap-1 text-xs" role="group" aria-label={lang === 'en' ? 'Fog view' : '雾效机位'}>
+                  {(['fog-far', 'fog-valley', 'fog-near'] as const).map((shot, i) => (
+                    <button key={shot} aria-pressed={shot === fogShot}
+                      onClick={() => shot === fogShot ? engineRef.current?.resetCamera() : setFogShot(shot)}
+                      className="rounded border border-white/15 px-2 py-1 text-slate-300 hover:text-white aria-pressed:bg-cyan-900 aria-pressed:text-cyan-100">
+                      {(lang === 'en' ? ['Far', 'Mid', 'Near'] : ['远', '中', '近'])[i]}
+                    </button>
+                  ))}
+                  <button aria-pressed={!hideFog} onClick={() => setHideFog(value => !value)}
+                    className="whitespace-nowrap rounded border border-white/15 px-2 py-1 text-slate-300 aria-pressed:text-cyan-200">
+                    {lang === 'en' ? (hideFog ? 'Fog off' : 'Fog on') : (hideFog ? '无雾' : '有雾')}
+                  </button>
+                </div>
+              )}
               {activeScene === 'npr-portrait' && (
                 <button
                   onClick={() => engineRef.current?.frameFullPortrait()}

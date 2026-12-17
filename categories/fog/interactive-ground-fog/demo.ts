@@ -73,6 +73,7 @@ export function createInteractiveGroundFogRuntime(): TechniqueRuntime {
         map: map ?? null,
         emissive: name === 'floating-monolith' ? 0xb43804 : 0,
       }),
+    'basin',
   );
   const crystal = valley.meshes.find((m) => m.name === 'floating-monolith')!.mesh;
   crystal.scale.set(0.33, 0.47, 0.33);

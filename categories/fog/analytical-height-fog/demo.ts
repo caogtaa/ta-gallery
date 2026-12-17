@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createFogValley, getValleyWhiteTexture, VALLEY_COLORS } from '@shared/scenes/fog-valley';
+import { type ValleyLayout, createFogValley, getValleyWhiteTexture, VALLEY_COLORS } from '@shared/scenes/fog-valley';
 import { createProceduralSkyBackdrop } from '@shared/scenes/fog-sky';
 import { computeLightDirection, countGeometryTriangles, stripGlslVersion } from '@shared/harness/shader-utils';
 import type {
@@ -12,7 +12,7 @@ import type {
 import fogVertRaw from './core/height-fog.vert.glsl?raw';
 import fogFragRaw from './core/height-fog.frag.glsl?raw';
 
-export function createAnalyticalHeightFogRuntime(): TechniqueRuntime {
+export function createAnalyticalHeightFogRuntime(layout: ValleyLayout = 'grove'): TechniqueRuntime {
   const scene = new THREE.Scene();
   const sky = createProceduralSkyBackdrop(false);
   scene.add(sky.mesh);
@@ -21,7 +21,7 @@ export function createAnalyticalHeightFogRuntime(): TechniqueRuntime {
   const materials: THREE.RawShaderMaterial[] = [];
 
   const params: Record<string, number | boolean | string> = {
-    fogDensity: 0.068,
+    fogDensity: 0.02,
     baseHeight: -1.5,
     heightFalloff: 0.32,
     maxOpacity: 0.94,
@@ -40,7 +40,7 @@ export function createAnalyticalHeightFogRuntime(): TechniqueRuntime {
         uUseVertexColor: { value: isTerrain ? 1.0 : 0.0 },
         uCameraPos: { value: new THREE.Vector3() },
         uLightDir: { value: lightDir.clone() },
-        uFogDensity: { value: 0.068 },
+        uFogDensity: { value: 0.02 },
         uFogBaseHeight: { value: -1.5 },
         uHeightFalloff: { value: 0.32 },
         uMaxOpacity: { value: 0.94 },
@@ -57,11 +57,11 @@ export function createAnalyticalHeightFogRuntime(): TechniqueRuntime {
     });
     materials.push(mat);
     return mat;
-  });
+  }, layout);
   scene.add(valley.root);
 
   const controls: TechniqueControlDef[] = [
-    { key: 'fogDensity', label: '基准面雾密度', type: 'number', min: 0.01, max: 0.18, step: 0.005, defaultValue: 0.068 },
+    { key: 'fogDensity', label: '基准面雾密度', type: 'number', min: 0.01, max: 0.18, step: 0.005, defaultValue: 0.02 },
     { key: 'baseHeight', label: '雾层基准海拔 (m)', type: 'number', min: -5.0, max: 8.0, step: 0.25, defaultValue: -1.5 },
     { key: 'heightFalloff', label: '高度衰减斜率', type: 'number', min: 0.05, max: 0.9, step: 0.02, defaultValue: 0.32 },
     { key: 'maxOpacity', label: '最大雾遮蔽上限', type: 'number', min: 0.4, max: 1.0, step: 0.02, defaultValue: 0.94 },
@@ -80,7 +80,7 @@ export function createAnalyticalHeightFogRuntime(): TechniqueRuntime {
       computeLightDirection(constraints.lightAzimuthDeg, constraints.lightElevationDeg, lightDir);
       valley.updateAnimation(elapsed, constraints.animate);
 
-      const density = Number(params.fogDensity);
+      const density = constraints.hideFog ? 0 : Number(params.fogDensity);
       const baseHeight = Number(params.baseHeight);
       const heightFalloff = Number(params.heightFalloff);
       const maxOpacity = Number(params.maxOpacity);

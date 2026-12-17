@@ -279,6 +279,24 @@
   },
   {
     "kind": "technique",
+    "id": "fog/temporal-froxel",
+    "parent": "fog",
+    "title": "WebGPU Compute 与三维时域重投影 · Froxel 体积雾",
+    "title_en": "WebGPU Compute and Temporal Reprojection · Froxel Fog",
+    "keywords": [
+      "Froxel",
+      "视锥体素",
+      "WebGPU",
+      "Compute Shader",
+      "时域重投影",
+      "Halton",
+      "体积光",
+      "god-rays",
+      "Frostbite"
+    ]
+  },
+  {
+    "kind": "technique",
     "id": "foliage/alpha-card-grass",
     "parent": "foliage",
     "title": "传统交叉片 Alpha-Test 草皮 (Crossed Alpha-Test Grass Cards)",

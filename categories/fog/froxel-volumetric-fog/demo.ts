@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createFogValley, getValleyWhiteTexture, VALLEY_COLORS } from '@shared/scenes/fog-valley';
+import { type ValleyLayout, createFogValley, getValleyWhiteTexture, VALLEY_COLORS } from '@shared/scenes/fog-valley';
 import { createProceduralSkyBackdrop } from '@shared/scenes/fog-sky';
 import {
   computeLightDirection,
@@ -144,7 +144,7 @@ function createFroxelAtlasTarget(cfg: FroxelGridConfig, useHalfFloat: boolean, l
   });
 }
 
-export function createFroxelVolumetricFogRuntime(): TechniqueRuntime {
+export function createFroxelVolumetricFogRuntime(layout: ValleyLayout = 'grove'): TechniqueRuntime {
   const mainScene = new THREE.Scene();
   const depthScene = new THREE.Scene();
   const injectScene = new THREE.Scene();
@@ -175,12 +175,12 @@ export function createFroxelVolumetricFogRuntime(): TechniqueRuntime {
   const params: Record<string, number | boolean | string> = {
     gridPreset: 'auto',
     upsampleMode: '1',
-    shadowPcf: true,
-    fogDensity: 0.036,
+    visibilityMode: 'stratified',
+    fogDensity: 0.011,
     baseHeight: -0.8,
     heightFalloff: 0.24,
     anisotropyG: 0.62,
-    sunIntensity: 2.6,
+    sunIntensity: 1.1,
     ambientScatter: 0.36,
     noiseStrength: 0.45,
     fogFar: 72.0,
@@ -208,7 +208,7 @@ export function createFroxelVolumetricFogRuntime(): TechniqueRuntime {
     });
     sceneMaterials.push(mat);
     return mat;
-  });
+  }, layout);
   mainScene.add(valley.root);
 
   const depthVert = stripGlslVersion(depthVertRaw);
@@ -255,18 +255,18 @@ export function createFroxelVolumetricFogRuntime(): TechniqueRuntime {
       uAtlasGrid: { value: new THREE.Vector2(8, 4) },
       uFogNear: { value: 0.8 },
       uFogFar: { value: 72.0 },
-      uFogDensity: { value: 0.036 },
+      uFogDensity: { value: 0.011 },
       uFogBaseHeight: { value: -0.8 },
       uHeightFalloff: { value: 0.24 },
       uAnisotropyG: { value: 0.62 },
-      uSunIntensity: { value: 2.6 },
+      uSunIntensity: { value: 1.1 },
       uAmbientScatter: { value: 0.36 },
       uNoiseStrength: { value: 0.45 },
       uTime: { value: 0.0 },
       uHdrScale: { value: 1.0 },
       uShadowWorldPerTexel: { value: 52.0 / 1024.0 },
       uShadowUvPerTexel: { value: 1.0 / 1024.0 },
-      uShadowPcf: { value: 1 },
+      uVisibilityMode: { value: 2 },
       uFogColor: { value: VALLEY_COLORS.fogColor.clone() },
       uSunScatterColor: { value: VALLEY_COLORS.sunScatterColor.clone() },
     },
@@ -343,12 +343,20 @@ export function createFroxelVolumetricFogRuntime(): TechniqueRuntime {
       ],
       defaultValue: '1',
     },
-    { key: 'shadowPcf', label: '注入阴影足迹 PCF (消除阶梯阴影边界)', type: 'boolean', defaultValue: true },
-    { key: 'fogDensity', label: '体积雾密度', type: 'number', min: 0.008, max: 0.1, step: 0.003, defaultValue: 0.036 },
+    {
+      key: 'visibilityMode', label: '体素阴影采样 / Visibility', type: 'select',
+      options: [
+        { label: '深度分层 8 × 2 / Stratified', value: 'stratified' },
+        { label: '原版 4×4 PCF / Original', value: 'pcf' },
+        { label: '中心单点 / Center', value: 'center' },
+      ],
+      defaultValue: 'stratified',
+    },
+    { key: 'fogDensity', label: '体积雾密度', type: 'number', min: 0.008, max: 0.1, step: 0.003, defaultValue: 0.011 },
     { key: 'baseHeight', label: '雾层基准海拔 (m)', type: 'number', min: -4.0, max: 6.0, step: 0.25, defaultValue: -0.8 },
     { key: 'heightFalloff', label: '高度衰减斜率', type: 'number', min: 0.05, max: 0.6, step: 0.02, defaultValue: 0.24 },
     { key: 'anisotropyG', label: 'HG 前向各向异性 g', type: 'number', min: 0.0, max: 0.86, step: 0.02, defaultValue: 0.62 },
-    { key: 'sunIntensity', label: '光柱散射强度', type: 'number', min: 0.5, max: 5.5, step: 0.15, defaultValue: 2.6 },
+    { key: 'sunIntensity', label: '光柱散射强度', type: 'number', min: 0.5, max: 5.5, step: 0.15, defaultValue: 1.1 },
     { key: 'fogFar', label: '体素远端深度 (m)', type: 'number', min: 35.0, max: 110.0, step: 5.0, defaultValue: 72.0 },
   ];
 
@@ -399,7 +407,7 @@ export function createFroxelVolumetricFogRuntime(): TechniqueRuntime {
       injectMat.uniforms.uGridDim.value.set(activeGrid.w, activeGrid.h, activeGrid.d);
       injectMat.uniforms.uAtlasGrid.value.set(activeGrid.cols, activeGrid.rows);
       injectMat.uniforms.uFogFar.value = fogFar;
-      injectMat.uniforms.uFogDensity.value = Number(params.fogDensity);
+      injectMat.uniforms.uFogDensity.value = constraints.hideFog ? 0 : Number(params.fogDensity);
       injectMat.uniforms.uFogBaseHeight.value = Number(params.baseHeight);
       injectMat.uniforms.uHeightFalloff.value = Number(params.heightFalloff);
       injectMat.uniforms.uAnisotropyG.value = Number(params.anisotropyG);
@@ -411,7 +419,8 @@ export function createFroxelVolumetricFogRuntime(): TechniqueRuntime {
       const shadowFrustumWidth = shadowCam.right - shadowCam.left;
       injectMat.uniforms.uShadowWorldPerTexel.value = shadowFrustumWidth / Math.max(1, currentShadowSize);
       injectMat.uniforms.uShadowUvPerTexel.value = 1.0 / Math.max(1, currentShadowSize);
-      injectMat.uniforms.uShadowPcf.value = params.shadowPcf ? 1 : 0;
+      injectMat.uniforms.uVisibilityMode.value =
+        params.visibilityMode === 'stratified' ? 2 : params.visibilityMode === 'pcf' ? 1 : 0;
 
       accumMat.uniforms.uGridDim.value.set(activeGrid.w, activeGrid.h, activeGrid.d);
       accumMat.uniforms.uAtlasGrid.value.set(activeGrid.cols, activeGrid.rows);

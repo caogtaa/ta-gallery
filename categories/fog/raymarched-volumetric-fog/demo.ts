@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createFogValley, getValleyWhiteTexture, VALLEY_COLORS } from '@shared/scenes/fog-valley';
+import { type ValleyLayout, createFogValley, getValleyWhiteTexture, VALLEY_COLORS } from '@shared/scenes/fog-valley';
 import { createProceduralSkyBackdrop } from '@shared/scenes/fog-sky';
 import {
   computeLightDirection,
@@ -124,7 +124,7 @@ function resolveSteps(tier: GlobalConstraints['qualityTier'], override: string):
   return 32;
 }
 
-export function createRaymarchedVolumetricFogRuntime(): TechniqueRuntime {
+export function createRaymarchedVolumetricFogRuntime(layout: ValleyLayout = 'grove'): TechniqueRuntime {
   const mainScene = new THREE.Scene();
   const depthScene = new THREE.Scene();
   const postScene = new THREE.Scene();
@@ -146,11 +146,11 @@ export function createRaymarchedVolumetricFogRuntime(): TechniqueRuntime {
 
   const params: Record<string, number | boolean | string> = {
     stepCount: 'auto',
-    fogDensity: 0.036,
+    fogDensity: 0.011,
     baseHeight: -0.8,
     heightFalloff: 0.24,
     anisotropyG: 0.62,
-    sunIntensity: 2.6,
+    sunIntensity: 1.1,
     ambientScatter: 0.36,
     noiseStrength: 0.45,
     useJitter: true,
@@ -178,7 +178,7 @@ export function createRaymarchedVolumetricFogRuntime(): TechniqueRuntime {
     });
     sceneMaterials.push(mat);
     return mat;
-  });
+  }, layout);
   mainScene.add(valley.root);
 
   const depthVert = stripGlslVersion(depthVertRaw);
@@ -222,11 +222,11 @@ export function createRaymarchedVolumetricFogRuntime(): TechniqueRuntime {
       uLightDir: { value: lightDir.clone() },
       uStepCount: { value: 32 },
       uMaxFogDistance: { value: 68.0 },
-      uFogDensity: { value: 0.036 },
+      uFogDensity: { value: 0.011 },
       uFogBaseHeight: { value: -0.8 },
       uHeightFalloff: { value: 0.24 },
       uAnisotropyG: { value: 0.62 },
-      uSunIntensity: { value: 2.6 },
+      uSunIntensity: { value: 1.1 },
       uAmbientScatter: { value: 0.36 },
       uNoiseStrength: { value: 0.45 },
       uUseJitter: { value: 1.0 },
@@ -256,11 +256,11 @@ export function createRaymarchedVolumetricFogRuntime(): TechniqueRuntime {
       ],
       defaultValue: 'auto',
     },
-    { key: 'fogDensity', label: '体积雾密度', type: 'number', min: 0.008, max: 0.1, step: 0.003, defaultValue: 0.036 },
+    { key: 'fogDensity', label: '体积雾密度', type: 'number', min: 0.008, max: 0.1, step: 0.003, defaultValue: 0.011 },
     { key: 'baseHeight', label: '雾层基准海拔 (m)', type: 'number', min: -4.0, max: 6.0, step: 0.25, defaultValue: -0.8 },
     { key: 'heightFalloff', label: '高度衰减斜率', type: 'number', min: 0.05, max: 0.6, step: 0.02, defaultValue: 0.24 },
     { key: 'anisotropyG', label: 'HG 前向各向异性 g', type: 'number', min: 0.0, max: 0.86, step: 0.02, defaultValue: 0.62 },
-    { key: 'sunIntensity', label: '光柱散射强度', type: 'number', min: 0.5, max: 5.5, step: 0.15, defaultValue: 2.6 },
+    { key: 'sunIntensity', label: '光柱散射强度', type: 'number', min: 0.5, max: 5.5, step: 0.15, defaultValue: 1.1 },
     { key: 'noiseStrength', label: '3D 漂移雾噪点', type: 'number', min: 0.0, max: 1.0, step: 0.05, defaultValue: 0.45 },
     { key: 'useJitter', label: '开启 IGN 抖动 (关看条带)', type: 'boolean', defaultValue: true },
   ];
@@ -309,7 +309,7 @@ export function createRaymarchedVolumetricFogRuntime(): TechniqueRuntime {
       postMat.uniforms.uLightViewProj.value.copy(lightViewProj);
       postMat.uniforms.uLightDir.value.copy(lightDir);
       postMat.uniforms.uStepCount.value = activeSteps;
-      postMat.uniforms.uFogDensity.value = Number(params.fogDensity);
+      postMat.uniforms.uFogDensity.value = constraints.hideFog ? 0 : Number(params.fogDensity);
       postMat.uniforms.uFogBaseHeight.value = Number(params.baseHeight);
       postMat.uniforms.uHeightFalloff.value = Number(params.heightFalloff);
       postMat.uniforms.uAnisotropyG.value = Number(params.anisotropyG);

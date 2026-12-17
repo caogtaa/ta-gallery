@@ -18,7 +18,7 @@
  *     - uHdrScale        (float): 1.0 for RGBA16F; >1.0 when packing into RGBA8 fallback
  *     - uShadowWorldPerTexel (float): World units covered by one shadow-map texel
  *     - uShadowUvPerTexel    (float): 1.0 / shadowMapResolution
- *     - uShadowPcf       (int):   0 = single tap (hard 0/1), 1 = footprint-aware 4x4 box PCF
+ *     - uVisibilityMode  (int):   0 = center, 1 = planar 4x4 PCF, 2 = 8 stratified pairs
  *   Outputs:
  *     - fragColor        (vec4): rgb = analytically integrated slice scattering, a = slice transmittance
  */
@@ -46,7 +46,7 @@ uniform float uTime;
 uniform float uHdrScale;
 uniform float uShadowWorldPerTexel;
 uniform float uShadowUvPerTexel;
-uniform int uShadowPcf;
+uniform int uVisibilityMode;
 
 uniform vec3 uFogColor;
 uniform vec3 uSunScatterColor;
@@ -81,7 +81,7 @@ float sampleLightVisibility(vec3 worldPos, float footprintTexels) {
     if (sc.x < 0.0 || sc.x > 1.0 || sc.y < 0.0 || sc.y > 1.0 || sc.z > 1.0) {
         return 1.0;
     }
-    if (uShadowPcf == 1) {
+    if (uVisibilityMode == 1) {
         // 4x4 taps spread over the footprint (+-0.5 * footprint) — the box filter the
         // froxel grid implicitly asks for. Runs at froxel resolution only, so 16 taps here
         // cost far less than a single extra tap per screen pixel.
@@ -96,7 +96,7 @@ float sampleLightVisibility(vec3 worldPos, float footprintTexels) {
         }
         return sum / 16.0;
     }
-    float mapDepth = texture(uShadowMap, sc.xy).r;
+    float mapDepth = textureLod(uShadowMap, sc.xy, 0.0).r;
     return (sc.z - 0.0025 <= mapDepth) ? 1.0 : 0.0;
 }
 
@@ -146,7 +146,23 @@ void main() {
 
     vec3 L = normalize(uLightDir);
     float phase = henyeyGreenstein(dot(rayDir, L), clamp(uAnisotropyG, 0.0, 0.88)) * 4.0 * PI;
-    float vis = sampleLightVisibility(samplePos, footprintTexels);
+    float vis = 0.0;
+    if (uVisibilityMode == 2) {
+        // Pair opposite transverse offsets within each of eight depth strata.
+        // The two taps also use distinct quarter points along the ray.
+        vec3 dx = dirX * (z0 + z1) * 0.5 / dot(dirX, uCameraForward) - (samplePos - uCameraPos);
+        vec3 dy = dirY * (z0 + z1) * 0.5 / dot(dirY, uCameraForward) - (samplePos - uCameraPos);
+        for (int i = 0; i < 8; ++i) {
+            vec3 mid = uCameraPos + rayDir * (dist0 + ds * (float(i) + 0.5) / 8.0);
+            float angle = float(i) * 2.399963;
+            vec3 delta = rayDir * (ds / 32.0) + 0.32 * (dx * cos(angle) + dy * sin(angle));
+            vis += sampleLightVisibility(mid - delta, footprintTexels);
+            vis += sampleLightVisibility(mid + delta, footprintTexels);
+        }
+        vis *= 0.0625;
+    } else {
+        vis = sampleLightVisibility(samplePos, footprintTexels);
+    }
 
     vec3 stepScattering = (uFogColor * uAmbientScatter + uSunScatterColor * (phase * uSunIntensity * vis)) * density;
     float extinction = max(density * 1.15, 1e-5);

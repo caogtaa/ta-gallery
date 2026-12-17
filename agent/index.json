@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-17T14:13:19.104Z",
+  "generated_at": "2026-12-17T15:07:25.970Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -803,7 +803,7 @@
         "god-rays",
         "next-gen"
       ],
-      "min_api": "GLES3.1_Compute",
+      "min_api": "GLES3",
       "webgl_support": "webgl2",
       "required_features": [
         "depth_texture",
@@ -813,7 +813,7 @@
       ],
       "mobile_suitability": "conditional",
       "extra_passes": 4,
-      "texture_taps": "全屏合成 4 (Scene Color/Depth + 2 片双线性) 或 10 (双三次 B 样条 8 tap + 2)；注入阶段另在体素分辨率上做 4×4 足迹 PCF",
+      "texture_taps": "全屏合成 4 (Scene Color/Depth + 2 片双线性) 或 10 (双三次 B 样条 8 tap + 2)；注入默认每体素 8×2 分层阴影采样，可切换至原版 4×4 PCF 或中心单点",
       "alu_level": "medium",
       "bandwidth_level": "medium",
       "malioc_gpu": "Mali-G78",
@@ -824,9 +824,9 @@
       "multithreading_friendly": null,
       "cpu_bench_500_ms": null,
       "gains": "全屏合成阶段复杂度降至 O(1)（与分辨率和步数解耦）；天然支持半透明物体与多局部光源注入；无全屏步进颗粒噪点，画面顺滑稳定",
-      "sacrifices": "体素网格分辨率有限，在薄墙、细柱与锐利阴影边缘易产生“体素锯齿/漏光（Light Leaking）”；管线复杂度高于屏幕步进（需指数切片映射、防跨片采样与生产环境时域重投影 TAA）；默认开启的足迹 PCF + B 样条上采样把全屏合成采样数从 2 提到 8",
+      "sacrifices": "薄墙、细柱与锐利阴影边缘可能漏光。默认每体素分层采样 16 次阴影，合成时 B 样条读取体积图集 8 次。WebGL2 图集逐片重复前缀积分，随切片数量增加开销较高。",
       "fallback_to": "fog/raymarched-volumetric-fog",
-      "upgrade_to": "fog/heterogeneous-volumetric-fog",
+      "upgrade_to": "fog/temporal-froxel",
       "porting_hazards": [
         "reversed_z_depth_linearization",
         "reversed_z_depth_reconstruction",
@@ -1001,6 +1001,58 @@
         "core_files": [
           "categories/fog/tiled-spheres/core/analytic.frag.glsl",
           "categories/fog/tiled-spheres/core/lanterns.wgsl"
+        ]
+      }
+    },
+    {
+      "id": "fog/temporal-froxel",
+      "title": "WebGPU Compute 与三维时域重投影 · Froxel 体积雾",
+      "title_en": "WebGPU Compute and Temporal Reprojection · Froxel Fog",
+      "category": "fog",
+      "tags": [
+        "Froxel",
+        "视锥体素",
+        "WebGPU",
+        "Compute Shader",
+        "时域重投影",
+        "Halton",
+        "体积光",
+        "god-rays",
+        "Frostbite"
+      ],
+      "min_api": "WebGPU_Vulkan_Metal",
+      "webgl_support": "webgpu",
+      "required_features": [
+        "compute_shader",
+        "depth_texture",
+        "3d_texture_or_tiled_atlas"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 4,
+      "texture_taps": "合成读取场景色、深度及三线性积分体。注入每体素默认四次阴影比较及一次历史读取。",
+      "alu_level": "high",
+      "bandwidth_level": "high",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "每列只扫描一次深度切片，复用历史样本减轻光束分层。",
+      "sacrifices": "光照突变和运动遮挡物可能产生短暂拖影。",
+      "fallback_to": "fog/froxel-volumetric-fog",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "froxel_exponential_slice_mapping"
+      ],
+      "demo_mode": "webgpu",
+      "paths": {
+        "meta": "categories/fog/temporal-froxel/meta.yaml",
+        "spec": "categories/fog/temporal-froxel/spec.md",
+        "core_files": [
+          "categories/fog/temporal-froxel/core/fog.wgsl",
+          "categories/fog/temporal-froxel/core/valley.ts"
         ]
       }
     },

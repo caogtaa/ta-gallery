@@ -1,0 +1,49 @@
+id: fog/temporal-froxel
+title: WebGPU Compute 与三维时域重投影 · Froxel 体积雾
+title_en: WebGPU Compute and Temporal Reprojection · Froxel Fog
+category: fog
+order: 8
+tags: [Froxel, 视锥体素, WebGPU, Compute Shader, 时域重投影, Halton, 体积光, god-rays, Frostbite]
+summary: 在峡谷观察光束，用 Halton 抖动和三维历史重投影降低深度切片混叠，由 Compute 沿视线逐列积分。
+backend:
+  min_api: WebGPU_Vulkan_Metal
+  webgl_support: webgpu
+  required_features: [compute_shader, depth_texture, 3d_texture_or_tiled_atlas]
+  precision:
+    position: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 建议从 80×45×48 和每层两次采样开始。
+  tbdr_notes: 体积纹理跨 Pass 读写，估算时另计历史过滤与阴影比较成本。
+  early_z_impact: none
+  overdraw_risk: low
+cost_profile:
+  extra_passes: 4
+  render_targets:
+    - { name: historyA, scale: grid_120x68x64, format: RGBA16F, bytes_per_pixel: 8 }
+    - { name: historyB, scale: grid_120x68x64, format: RGBA16F, bytes_per_pixel: 8 }
+    - { name: integral, scale: grid_120x68x64, format: RGBA16F, bytes_per_pixel: 8 }
+    - { name: scene, scale: '1', format: RGBA16F, bytes_per_pixel: 8 }
+    - { name: depth, scale: '1', format: D24, bytes_per_pixel: 4 }
+    - { name: shadow, scale: fixed_1024, format: D24, bytes_per_pixel: 4 }
+  texture_taps_per_pixel: 合成读取场景色、深度及三线性积分体。注入每体素默认四次阴影比较及一次历史读取。
+  alu_level: high
+  bandwidth_level: high
+  memory_notes: 三份 RGBA16F 在中档占 11.95 MiB，极高档约 94.92 MiB，另计场景与阴影。
+tradeoffs:
+  gains: 每列只扫描一次深度切片，复用历史样本减轻光束分层。
+  sacrifices: 光照突变和运动遮挡物可能产生短暂拖影。
+  best_for: 可复用光照历史的立体场景
+  avoid_when: 纹理带宽受限或频繁闪光
+  fallback_to: fog/froxel-volumetric-fog
+  upgrade_to: null
+porting_hazards: [froxel_exponential_slice_mapping]
+demo:
+  mode: webgpu
+  scene: fog-valley
+  entry: ./demo.ts
+  external_repos:
+    - title: diharaw / volumetric-fog
+      engine: OpenGL
+      url: https://github.com/diharaw/volumetric-fog
+      notes: 视锥体素和 Compute 示例

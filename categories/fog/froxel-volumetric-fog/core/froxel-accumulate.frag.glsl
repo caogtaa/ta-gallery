@@ -42,7 +42,7 @@ void main() {
         int tx = k % uAtlasGrid.x;
         int ty = k / uAtlasGrid.x;
         vec2 samplePx = vec2(float(tx), float(ty)) * gridXY + cellXY + 0.5;
-        vec4 sliceData = texture(uFroxelInjectAtlas, samplePx / atlasSize);
+        vec4 sliceData = textureLod(uFroxelInjectAtlas, samplePx / atlasSize, 0.0);
 
         accumLight += accumTrans * (sliceData.rgb * uHdrScale);
         accumTrans *= sliceData.a;

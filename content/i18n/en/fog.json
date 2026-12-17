@@ -76,14 +76,26 @@
       "bestFor": "PC hero shots with a single directional light, rapid prototyping of volumetric lighting, and custom half-resolution plus bilateral pipelines.",
       "avoidWhen": "Full-resolution mobile open worlds, scenes with many point or spot lights inside the volume, or any budget without denoising."
     },
+    "fog/temporal-froxel": {
+      "summary": "Jitter samples with a Halton sequence, reproject 3D lighting history and integrate columns in WebGPU.",
+      "mobileTier": "Start at 80×45×48 with two samples per slice.",
+      "tbdrNotes": "Volume passes exchange data through memory.",
+      "textureTaps": "Scene color, depth and a trilinear lookup. Four shadow tests per cell and a history lookup by default.",
+      "memoryNotes": "Three RGBA16F volumes occupy 11.95 MiB on medium and 94.92 MiB on ultra.",
+      "gains": "One sweep per column with temporal anti-aliasing.",
+      "sacrifices": "Moving occluders may leave trails.",
+      "bestFor": "Stable lighting",
+      "avoidWhen": "Frequent flashes or limited memory bandwidth",
+      "externalRepos": [{"title":"diharaw / volumetric-fog","engine":"OpenGL","url":"https://github.com/diharaw/volumetric-fog","notes":"Compute froxel sample"}]
+    },
     "fog/froxel-volumetric-fog": {
       "summary": "Decouples volumetric lighting and view-ray integration from screen resolution into a low-resolution, frustum-aligned 3D voxel grid with exponential depth slices. The full-screen composite then costs O(1) trilinear lookups per pixel — the modern AAA default.",
       "mobileTier": "Viable on high-end flagships (Vulkan/Metal plus compute, e.g. a 64x36x32 grid with temporal reprojection). Low-end GLES 2.0/3.0 devices should still fall back to analytical height fog.",
       "tbdrNotes": "Moves high-frequency shadow and multi-light sampling from millions of screen pixels into tens of thousands of voxels, relieving the full-screen fragment bottleneck. The composite costs O(1) per pixel and can shade transparents directly. The main cost shifts to 3D RGBA16F volume read/write and compute dispatch.",
-      "textureTaps": "4 at composite (scene color/depth + 2 bilinear) or 10 (bicubic B-spline 8 taps + 2); injection additionally runs 4x4 PCF at voxel resolution.",
+      "textureTaps": "4 or 10 composite taps. Injection uses 8 pairs of stratified taps, original 4×4 PCF or a single center sample.",
       "memoryNotes": "Two 64x36x32 RGBA16F volumes total about 1.1 MB. A native compute implementation accumulates each (x,y) column in a single forward sweep over Z slices, O(W x H x D).",
       "gains": "The composite drops to O(1), decoupled from resolution and step count. Transparent objects and many local lights are supported naturally, and there is no full-screen marching grain, so the image stays smooth and stable.",
-      "sacrifices": "Limited voxel resolution causes voxel stair-stepping and light leaks at thin walls, poles, and sharp shadow edges. The pipeline is more complex than screen-space marching (exponential slice mapping, cross-slice sampling guards, production temporal reprojection). Footprint PCF plus B-spline upsampling raises composite taps from 2 to 8 by default.",
+      "sacrifices": "Thin walls and pillars can leak light. The default uses 16 stratified shadow tests per cell and eight atlas taps at composite. WebGL2 repeats the prefix scan for each slice.",
       "bestFor": "Unified full-scene volumetric fog in modern PC/console AAA and high-end mobile flagships — the same family as UE5, Frostbite, and Unity HDRP.",
       "avoidWhen": "Very low-end GLES 2.0/3.0 phones, or close-ups where even slight edge leaking is unacceptable."
     },

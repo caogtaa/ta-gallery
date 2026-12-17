@@ -1,6 +1,7 @@
+import type { ValleyLayout } from '@shared/scenes/fog-valley';
 import type { TechniqueFactory } from '@shared/types/technique';
 
-const DEMO_LOADERS: Record<string, () => Promise<TechniqueFactory>> = {
+const DEMO_LOADERS: Record<string, (valley: ValleyLayout) => Promise<TechniqueFactory>> = {
   '3dgs/sdf-splat': async () => {
     const mod = await import('@categories/3dgs/sdf-splat/demo');
     const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
@@ -91,21 +92,26 @@ const DEMO_LOADERS: Record<string, () => Promise<TechniqueFactory>> = {
     const mod = await import('@categories/fog/interactive-ground-fog/demo');
     return mod.createInteractiveGroundFogRuntime;
   },
-  'fog/distance-exp-fog': async () => {
+  'fog/distance-exp-fog': async (valley) => {
     const mod = await import('@categories/fog/distance-exp-fog/demo');
-    return mod.createDistanceExpFogRuntime;
+    return () => mod.createDistanceExpFogRuntime(valley);
   },
-  'fog/analytical-height-fog': async () => {
+  'fog/analytical-height-fog': async (valley) => {
     const mod = await import('@categories/fog/analytical-height-fog/demo');
-    return mod.createAnalyticalHeightFogRuntime;
+    return () => mod.createAnalyticalHeightFogRuntime(valley);
   },
-  'fog/raymarched-volumetric-fog': async () => {
+  'fog/raymarched-volumetric-fog': async (valley) => {
     const mod = await import('@categories/fog/raymarched-volumetric-fog/demo');
-    return mod.createRaymarchedVolumetricFogRuntime;
+    return () => mod.createRaymarchedVolumetricFogRuntime(valley);
   },
-  'fog/froxel-volumetric-fog': async () => {
+  'fog/temporal-froxel': async (valley) => {
+    const mod = await import('@categories/fog/temporal-froxel/demo');
+    const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
+    return () => mod.createRuntime(adapter, valley);
+  },
+  'fog/froxel-volumetric-fog': async (valley) => {
     const mod = await import('@categories/fog/froxel-volumetric-fog/demo');
-    return mod.createFroxelVolumetricFogRuntime;
+    return () => mod.createFroxelVolumetricFogRuntime(valley);
   },
 
   // NPR
@@ -408,8 +414,8 @@ export function hasWebDemo(id: string): boolean {
   return id in DEMO_LOADERS;
 }
 
-export async function loadTechniqueFactory(id: string): Promise<TechniqueFactory | null> {
+export async function loadTechniqueFactory(id: string, valley: ValleyLayout = 'grove'): Promise<TechniqueFactory | null> {
   const loader = DEMO_LOADERS[id];
   if (!loader) return null;
-  return loader();
+  return loader(valley);
 }

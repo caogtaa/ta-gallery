@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createFogValley, getValleyWhiteTexture, VALLEY_COLORS } from '@shared/scenes/fog-valley';
+import { type ValleyLayout, createFogValley, getValleyWhiteTexture, VALLEY_COLORS } from '@shared/scenes/fog-valley';
 import { createProceduralSkyBackdrop } from '@shared/scenes/fog-sky';
 import { computeLightDirection, countGeometryTriangles, stripGlslVersion } from '@shared/harness/shader-utils';
 import type {
@@ -12,7 +12,7 @@ import type {
 import fogVertRaw from './core/distance-fog.vert.glsl?raw';
 import fogFragRaw from './core/distance-fog.frag.glsl?raw';
 
-export function createDistanceExpFogRuntime(): TechniqueRuntime {
+export function createDistanceExpFogRuntime(layout: ValleyLayout = 'grove'): TechniqueRuntime {
   const scene = new THREE.Scene();
   const sky = createProceduralSkyBackdrop(false);
   scene.add(sky.mesh);
@@ -22,7 +22,7 @@ export function createDistanceExpFogRuntime(): TechniqueRuntime {
 
   const params: Record<string, number | boolean | string> = {
     fogMode: '2',
-    fogDensity: 0.028,
+    fogDensity: 0.019,
     fogStart: 8.0,
     fogEnd: 58.0,
     sunInscatter: 0.45,
@@ -41,7 +41,7 @@ export function createDistanceExpFogRuntime(): TechniqueRuntime {
         uCameraPos: { value: new THREE.Vector3() },
         uLightDir: { value: lightDir.clone() },
         uFogMode: { value: 2 },
-        uFogDensity: { value: 0.028 },
+        uFogDensity: { value: 0.019 },
         uFogStart: { value: 8.0 },
         uFogEnd: { value: 58.0 },
         uFogColor: { value: VALLEY_COLORS.fogColor.clone() },
@@ -57,7 +57,7 @@ export function createDistanceExpFogRuntime(): TechniqueRuntime {
     });
     materials.push(mat);
     return mat;
-  });
+  }, layout);
   scene.add(valley.root);
 
   const controls: TechniqueControlDef[] = [
@@ -72,7 +72,7 @@ export function createDistanceExpFogRuntime(): TechniqueRuntime {
       ],
       defaultValue: '2',
     },
-    { key: 'fogDensity', label: '雾密度 (Exp/Exp2)', type: 'number', min: 0.005, max: 0.07, step: 0.002, defaultValue: 0.028 },
+    { key: 'fogDensity', label: '雾密度 (Exp/Exp2)', type: 'number', min: 0.005, max: 0.07, step: 0.002, defaultValue: 0.019 },
     { key: 'fogStart', label: '线性起始距离 (m)', type: 'number', min: 0.0, max: 30.0, step: 1.0, defaultValue: 8.0 },
     { key: 'fogEnd', label: '线性最浓距离 (m)', type: 'number', min: 20.0, max: 110.0, step: 2.0, defaultValue: 58.0 },
     { key: 'sunInscatter', label: '太阳方向散射着色', type: 'number', min: 0.0, max: 1.0, step: 0.05, defaultValue: 0.45 },
@@ -90,8 +90,8 @@ export function createDistanceExpFogRuntime(): TechniqueRuntime {
       computeLightDirection(constraints.lightAzimuthDeg, constraints.lightElevationDeg, lightDir);
       valley.updateAnimation(elapsed, constraints.animate);
 
-      const mode = parseInt(String(params.fogMode), 10);
-      const density = Number(params.fogDensity);
+      const mode = constraints.hideFog ? 1 : parseInt(String(params.fogMode), 10);
+      const density = constraints.hideFog ? 0 : Number(params.fogDensity);
       const start = Number(params.fogStart);
       const end = Number(params.fogEnd);
       const sunInscatter = Number(params.sunInscatter);

@@ -145,6 +145,7 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
     { label: 'PCF vs 接触硬化 PCSS', label_en: 'PCF vs contact-hardening PCSS', leftId: 'shadows/pcf-shadow', rightId: 'shadows/pcss-shadow' },
   ],
   fog: [
+    { label: 'Froxel 空间分层 vs 时域重投影', label_en: 'Spatial vs temporal froxels', leftId: 'fog/froxel-volumetric-fog', rightId: 'fog/temporal-froxel' },
     { label: '交互地雾 vs 解析高度雾', label_en: 'Interactive ground fog vs height fog', leftId: 'fog/interactive-ground-fog', rightId: 'fog/analytical-height-fog' },
     { label: '距离雾 vs 高度雾', label_en: 'Distance fog vs height fog', leftId: 'fog/distance-exp-fog', rightId: 'fog/analytical-height-fog' },
     { label: '光线步进 vs Froxel 体积雾', label_en: 'Raymarch vs froxel volumetrics', leftId: 'fog/raymarched-volumetric-fog', rightId: 'fog/froxel-volumetric-fog' },

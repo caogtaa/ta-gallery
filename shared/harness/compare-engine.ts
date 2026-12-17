@@ -9,6 +9,8 @@ export type CompareLayoutMode = 'single' | 'split' | 'side-by-side';
 export type SceneCameraPreset =
   | 'shadow-gym'
   | 'fog-valley'
+  | 'fog-far'
+  | 'fog-near'
   | 'fog-garden'
   | 'fog-basin'
   | 'npr-stage'
@@ -37,9 +39,11 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
     target: [0.0, 0.95, -0.35],
   },
   'fog-valley': {
-    pos: [1.4, 5.6, 15.8],
-    target: [0.0, 2.2, -16.0],
+    pos: [2.8, 1.2, 9],
+    target: [0.25, 1.1, -10],
   },
+  'fog-far': { pos: [0.2, 4.45, 17], target: [0.7, 1, -12] },
+  'fog-near': { pos: [2.5, 0.15, 0.45], target: [-0.2, 1.64, -12] },
   'fog-garden': { pos: [6.45,1.72,6.45], target: [-1.7,1.28,-4.9] },
   'fog-basin': {
     pos: [2.2, 9.5, 13.5],
