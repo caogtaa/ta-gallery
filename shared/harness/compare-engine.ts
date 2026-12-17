@@ -18,6 +18,7 @@ export type SceneCameraPreset =
   | 'erosion-range'
   | 'terrain-ridge'
   | 'foliage-meadow'
+  | 'foliage-revival'
   | 'pixel-ruins'
   | 'foliage-tree'
   | 'nav-arena'
@@ -72,6 +73,7 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
     pos: [3.85, 4.1, 7.56],
     target: [-4.1, 5.53, 2.0],
   },
+  'foliage-revival': { pos: [2.8, 3.9, 7.2], target: [0, 0, 1.3] },
   'foliage-meadow': {
     pos: [0.4, 4.4, 14.8],
     target: [0.0, 2.0, -4.5],

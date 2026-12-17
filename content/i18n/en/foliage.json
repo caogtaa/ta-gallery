@@ -42,6 +42,23 @@
         }
       ]
     },
+    "foliage/revival": {
+      "summary": "Paint a flower trail across pale hills and brush the leaves aside. Compare individual pivots with whole-plant bending.",
+      "mobileTier": "Enable distance simplification and compare with per-organ sampling disabled.",
+      "tbdrNotes": "The brush writes the stroke bounds in a persistent storage buffer.",
+      "textureTaps": "World-space storage reads on the ground.",
+      "memoryNotes": "2 MiB for the field. Two indirect draws with delayed counts.",
+      "gains": "Leaves can unfold and react independently on the edge of a stroke.",
+      "sacrifices": "Surfaces that overlap in XZ share their field.",
+      "bestFor": "Restoring landscapes and interacting with nearby plants",
+      "avoidWhen": "Physical collisions are required",
+      "externalRepos": [{
+        "title": "Island and Leviathan · Interactive vegetation",
+        "engine": "Unreal",
+        "url": "https://www.bilibili.com/video/BV1cvUMzwEN5/",
+        "notes": "Independent recreation of AKUMA-Zhang's development video"
+      }]
+    },
     "foliage/gpu-brush": {
       "summary": "Paint grass or flowers, erase patches and compare the RGB mask with the culled instance list.",
       "mobileTier": "Enable distance thinning",

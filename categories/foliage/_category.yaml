@@ -1,7 +1,7 @@
 id: foliage
 title: 植被与草海渲染
 title_en: Foliage & Grass Sea Rendering
-description: 收录植被渲染技术，覆盖裁剪草片、实例化草叶、吉卜力风格草坡、绒绒草、交互压草、像素草地原版与 6.3 Astra Remake、WebGPU 程序化草海、树冠法线迁移、实体叶片与暖色背光、白桦遮罩树冠、远景森林替身、交互压痕和 GPU 植被笔刷。
+description: 收录植被渲染技术，覆盖裁剪草片、实例化草叶、吉卜力风格草坡、绒绒草、交互压草、像素草地原版与 6.3 Astra Remake、WebGPU 程序化草海、树冠法线迁移、实体叶片与暖色背光、白桦遮罩树冠、远景森林替身、交互压痕、GPU 植被笔刷和逐枝叶复苏交互。
 default_scene: foliage-meadow
 comparison_axes:
   - key: overdraw_and_early_z

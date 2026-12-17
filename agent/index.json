@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-17T02:00:53.988Z",
+  "generated_at": "2026-12-17T05:38:20.077Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -1780,6 +1780,52 @@
         "spec": "categories/foliage/gpu-brush/spec.md",
         "core_files": [
           "categories/foliage/gpu-brush/core/garden.wgsl"
+        ]
+      }
+    },
+    {
+      "id": "foliage/revival",
+      "title": "世界空间涂抹与逐枝叶 Pivot 动画 · 植被复苏与交互",
+      "title_en": "World-space Painting & Per-leaf Pivots · Garden Revival",
+      "category": "foliage",
+      "tags": [
+        "WebGPU",
+        "Compute Shader",
+        "Pivot Painter",
+        "生长动画",
+        "植被交互",
+        "间接绘制",
+        "地形涂抹",
+        "岛与利维坦"
+      ],
+      "min_api": "WebGPU_Vulkan_Metal",
+      "webgl_support": "webgpu",
+      "required_features": [
+        "compute_shader"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 2,
+      "texture_taps": "地面按世界坐标读状态缓冲",
+      "alu_level": "high",
+      "bandwidth_level": "high",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "同一株植物跨越笔触边界时，枝叶能分别生长和受力。",
+      "sacrifices": "高度折叠到 XZ 平面，重叠楼层会串扰。",
+      "fallback_to": "foliage/gpu-brush",
+      "upgrade_to": null,
+      "porting_hazards": [],
+      "demo_mode": "webgpu",
+      "paths": {
+        "meta": "categories/foliage/revival/meta.yaml",
+        "spec": "categories/foliage/revival/spec.md",
+        "core_files": [
+          "categories/foliage/revival/core/growth.wgsl"
         ]
       }
     },

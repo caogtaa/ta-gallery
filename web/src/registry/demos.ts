@@ -24,6 +24,11 @@ const DEMO_LOADERS: Record<string, () => Promise<TechniqueFactory>> = {
   },
   'foliage/sliding-trails': async () => (await import('@categories/foliage/sliding-trails/demo')).createRuntime,
   'foliage/shell-moss': async () => (await import('@categories/foliage/shell-moss/demo')).createRuntime,
+  'foliage/revival': async () => {
+    const mod = await import('@categories/foliage/revival/demo');
+    const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
+    return () => mod.createRuntime(adapter);
+  },
   'foliage/gpu-brush': async () => {
     const mod = await import('@categories/foliage/gpu-brush/demo');
     const adapter = await navigator.gpu?.requestAdapter().catch(() => null);

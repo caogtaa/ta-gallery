@@ -1,0 +1,45 @@
+id: foliage/revival
+title: 世界空间涂抹与逐枝叶 Pivot 动画 · 植被复苏与交互
+title_en: World-space Painting & Per-leaf Pivots · Garden Revival
+category: foliage
+order: 17
+tags: [WebGPU, Compute Shader, Pivot Painter, 生长动画, 植被交互, 间接绘制, 地形涂抹, 岛与利维坦]
+summary: 在灰白坡地上拖出花径，观察叶片逐个展开，再拨开花丛比较整株与逐叶回弹。
+backend:
+  min_api: WebGPU_Vulkan_Metal
+  webgl_support: webgpu
+  required_features: [compute_shader]
+  precision:
+    position: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 开启距离简化，关闭逐枝叶对照。
+  tbdr_notes: 涂抹场驻留 Storage Buffer，笔刷只写轨迹包围盒。
+  early_z_impact: none
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 2
+  render_targets:
+    - { name: Canvas, scale: "1", format: BGRA8, bytes_per_pixel: 4 }
+    - { name: Depth, scale: "1", format: Depth24Plus, bytes_per_pixel: 4 }
+  texture_taps_per_pixel: 地面按世界坐标读状态缓冲
+  alu_level: high
+  bandwidth_level: high
+  memory_notes: 256² 状态场占 2 MiB。草与花木分两次间接绘制，回读数量有延迟。
+tradeoffs:
+  gains: 同一株植物跨越笔触边界时，枝叶能分别生长和受力。
+  sacrifices: 高度折叠到 XZ 平面，重叠楼层会串扰。
+  best_for: 地表复苏和近景交互
+  avoid_when: 需要真实刚体碰撞
+  fallback_to: foliage/gpu-brush
+  upgrade_to: null
+porting_hazards: []
+demo:
+  mode: webgpu
+  scene: foliage-meadow
+  entry: ./demo.ts
+  external_repos:
+    - title: 《岛与利维坦》植被交互开发日志
+      engine: Unreal
+      url: https://www.bilibili.com/video/BV1cvUMzwEN5/
+      notes: AKUMA-Zhang 的演示，独立复现

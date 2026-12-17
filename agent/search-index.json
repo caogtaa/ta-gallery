@@ -590,6 +590,23 @@
   },
   {
     "kind": "technique",
+    "id": "foliage/revival",
+    "parent": "foliage",
+    "title": "世界空间涂抹与逐枝叶 Pivot 动画 · 植被复苏与交互",
+    "title_en": "World-space Painting & Per-leaf Pivots · Garden Revival",
+    "keywords": [
+      "WebGPU",
+      "Compute Shader",
+      "Pivot Painter",
+      "生长动画",
+      "植被交互",
+      "间接绘制",
+      "地形涂抹",
+      "岛与利维坦"
+    ]
+  },
+  {
+    "kind": "technique",
     "id": "gi-reflections/box-projected-cubemap",
     "parent": "gi-reflections",
     "title": "盒投影视差校正 CubeMap (Box-Projected Cubemap)",
