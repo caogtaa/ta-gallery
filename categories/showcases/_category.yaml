@@ -1,0 +1,16 @@
+id: showcases
+title: 综合案例
+title_en: Case Studies
+description: 在完整场景中观察造型、材质、植被与多通道渲染如何共同构成画面。
+default_scene: ink-garden
+comparison_axes:
+  - key: composition
+    label: 场景构成
+    description: 空间层次、构图与材质的协调
+  - key: passes
+    label: 渲染组合
+    description: 多通道画质和开销的取舍
+decision_guide:
+  - scenario: 彩墨园林与风格化水岸
+    recommended_id: showcases/color-ink
+    reason: 从码头到竹梅小径，检查青绿设色、模型草吸色、倒影与深度勾线。

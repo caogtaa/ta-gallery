@@ -1,0 +1,27 @@
+{
+  "category": {
+    "title": "Case Studies",
+    "description": "Explore how materials, geometry, vegetation and rendering passes work together in complete scenes."
+  },
+  "techniques": {
+    "showcases/color-ink": {
+      "summary": "Follow the moored sailboat into an ink garden of moon gates, plum blossom, bamboo and shore grass.",
+      "mobileTier": "Disable reflections or select quarter dimensions.",
+      "tbdrNotes": "Depth contours require scene color and depth. The reflection redraws geometry.",
+      "textureTaps": "Grass samples the terrain field at the root. Three brush reads per ordinary surface, four on cliffs. Seven composite reads plus waves and reflection.",
+      "memoryNotes": "Medium uses about ten bytes per main pixel plus a 512² RGBA brush with mipmaps.",
+      "gains": "Independent tonal, pigment and contour views with surface-locked washes.",
+      "sacrifices": "Depth edges miss coplanar color changes and thin rigging may flicker.",
+      "bestFor": "Small landscape studies and stylized water",
+      "avoidWhen": "Physical diffusion or underwater cameras are required",
+      "externalRepos": [
+        {
+          "title": "Tingshan · Damoxing",
+          "engine": "Web",
+          "url": "https://dmx.tlxw.top/garden/?lang=zh",
+          "notes": "Visual reference only. Original geometry and shading."
+        }
+      ]
+    }
+  }
+}

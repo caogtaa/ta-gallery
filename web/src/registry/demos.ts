@@ -143,6 +143,7 @@ const DEMO_LOADERS: Record<string, (valley: ValleyLayout) => Promise<TechniqueFa
     const mod = await import('@categories/npr/screen-space-outline/demo');
     return mod.createScreenSpaceOutlineRuntime;
   },
+  'showcases/color-ink': async () => (await import('@categories/showcases/color-ink/demo')).createRuntime,
   'npr/ink-wash': async () => {
     const mod = await import('@categories/npr/ink-wash/demo');
     return mod.createInkWashRuntime;

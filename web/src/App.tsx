@@ -15,6 +15,9 @@ const catalog = catalogJson as unknown as CatalogData;
 type AppView = 'home' | 'table' | 'lab';
 
 const initialParams = new URLSearchParams(window.location.search);
+for (const key of ['tech', 'right']) {
+  if (initialParams.get(key) === 'npr/color-ink') initialParams.set(key, 'showcases/color-ink');
+}
 
 function findDefaultPartner(techId: string): string {
   const tech = catalog.techniques.find((t) => t.id === techId);
@@ -40,6 +43,7 @@ function initialView(): AppView {
 function initialLayoutMode(): CompareLayoutMode {
   const mode = initialParams.get('mode');
   if (mode === 'single' || mode === 'split' || mode === 'side-by-side') return mode;
+  if (initialParams.get('tech') === 'showcases/color-ink' && !initialParams.has('right')) return 'single';
   return 'split';
 }
 
@@ -249,7 +253,7 @@ export function App() {
       url.searchParams.set('tech', leftId);
       if (rightId !== findDefaultPartner(leftId)) url.searchParams.set('right', rightId);
       else url.searchParams.delete('right');
-      if (layoutMode === 'split') url.searchParams.delete('mode');
+      if (layoutMode === 'split' && leftId !== 'showcases/color-ink') url.searchParams.delete('mode');
       else url.searchParams.set('mode', layoutMode);
     } else {
       url.searchParams.delete('tech');

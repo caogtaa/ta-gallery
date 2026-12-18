@@ -98,6 +98,15 @@
   },
   {
     "kind": "category",
+    "id": "showcases",
+    "title": "综合案例",
+    "title_en": "Case Studies",
+    "keywords": [
+      "showcases"
+    ]
+  },
+  {
+    "kind": "category",
     "id": "sky-clouds",
     "title": "天空与大气散射 / 体积云",
     "title_en": "Sky, Atmospheric Scattering & Volumetric Clouds",
@@ -1513,6 +1522,38 @@
       "gpu-driven",
       "next-gen",
       "engine-only"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "showcases/color-ink",
+    "parent": "showcases",
+    "title": "彩墨国风 · 分层设色、湿边皴染与深度勾线",
+    "title_en": "Chinese Color Ink · Pigment Washes and Depth Contours",
+    "keywords": [
+      "彩墨国风",
+      "大墨行",
+      "听山",
+      "丹帆入园",
+      "园林",
+      "码头",
+      "梅花",
+      "竹林",
+      "海草",
+      "模型草",
+      "地面吸色",
+      "泼彩",
+      "破墨",
+      "以色入墨",
+      "国画",
+      "水墨",
+      "青绿山水",
+      "皴染",
+      "深度描边",
+      "彩墨山水",
+      "planar reflection",
+      "ink wash",
+      "NPR"
     ]
   },
   {

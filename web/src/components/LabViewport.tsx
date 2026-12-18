@@ -190,7 +190,8 @@ export const LabViewport: React.FC<LabViewportProps> = ({
   const grove = baseScene === 'fog-valley' && [leftTech, ...(isComparing ? [rightTech] : [])].every(
     tech => tech.demo.mode !== 'external-only' && tech.id !== 'fog/tiled-spheres'
   );
-  const activeScene = grove ? fogShot : baseScene;
+  const [gardenShot, setGardenShot] = React.useState<'ink-garden' | 'ink-pier' | 'ink-plum' | 'ink-lake' | 'ink-tower'>('ink-garden');
+  const activeScene = baseScene === 'ink-garden' ? gardenShot : grove ? fogShot : baseScene;
   const lastSceneRef = React.useRef<SceneCameraPreset | null>(null);
 
   // Initialize single CompareEngine once
@@ -401,6 +402,17 @@ export const LabViewport: React.FC<LabViewportProps> = ({
               <span className="hidden font-mono text-[11px] text-slate-500 sm:inline">
                 {t('lab.fps', { n: fps })}
               </span>
+              {baseScene === 'ink-garden' && (
+                <div className="flex gap-1 text-xs" role="group" aria-label={lang === 'en' ? 'Garden view' : '园林机位'}>
+                  {(['ink-garden', 'ink-pier', 'ink-plum', 'ink-lake', 'ink-tower'] as const).map((shot, i) => (
+                    <button key={shot} aria-pressed={shot === gardenShot}
+                      onClick={() => shot === gardenShot ? engineRef.current?.resetCamera() : setGardenShot(shot)}
+                      className="rounded border border-white/15 px-2 py-1 text-slate-300 hover:text-white aria-pressed:bg-cyan-900 aria-pressed:text-cyan-100">
+                      {(lang === 'en' ? ['Garden', 'Pier', 'Plum', 'Lake', 'Tower'] : ['全园', '码头', '竹梅', '内湖', '北阁'])[i]}
+                    </button>
+                  ))}
+                </div>
+              )}
               {grove && (
                 <div className="flex gap-1 text-xs" role="group" aria-label={lang === 'en' ? 'Fog view' : '雾效机位'}>
                   {(['fog-far', 'fog-valley', 'fog-near'] as const).map((shot, i) => (

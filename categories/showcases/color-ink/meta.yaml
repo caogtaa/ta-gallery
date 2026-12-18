@@ -1,0 +1,64 @@
+id: showcases/color-ink
+title: 彩墨国风 · 分层设色、湿边皴染与深度勾线
+title_en: Chinese Color Ink · Pigment Washes and Depth Contours
+category: showcases
+order: 1
+tags:
+  [
+    彩墨国风,
+    大墨行,
+    听山,
+    丹帆入园, 园林, 码头, 梅花, 竹林, 海草, 模型草, 地面吸色,
+    泼彩,
+    破墨,
+    以色入墨,
+    国画,
+    水墨,
+    青绿山水,
+    皴染,
+    深度描边,
+    彩墨山水,
+    planar reflection,
+    ink wash,
+    NPR,
+  ]
+summary: 朱帆泊在石阶前，从水榭到竹梅小径，观察黛瓦、粉墙、浅水模型草和倒影如何统一在彩墨画面中。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: [depth_texture]
+  precision: { position: highp, depth: highp }
+mobile:
+  suitability: conditional
+  tier_guidance: 低档倒影宽高为主视图四分之一，可关闭倒影。
+  tbdr_notes: 主画面颜色与深度用于全屏勾线，倒影额外绘制一次几何。
+  early_z_impact: alpha_test_break
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 2
+  render_targets:
+    - { name: pigment, scale: '1', format: RGBA8, bytes_per_pixel: 4 }
+    - { name: depth, scale: '1', format: D24, bytes_per_pixel: 4 }
+    - { name: mirror, scale: half, format: RGBA8, bytes_per_pixel: 4 }
+    - { name: mirror_depth, scale: half, format: D24, bytes_per_pixel: 4 }
+  texture_taps_per_pixel: 草叶顶点与地面共享色场。船体 3 次、山石 4 次笔触取样。合成 5 次深度、1 次颜色和 1 次纸纹，水面另加 2 次噪声与可选倒影。
+  alu_level: medium
+  bandwidth_level: medium
+  memory_notes: 中档主画面和倒影附件合计约每主像素 10 字节，另有 512² RGBA8 笔触纹理与 mip、256² RG8 地面色场和草叶实例数据。
+tradeoffs:
+  gains: 墨底、色块和边缘可分别检查。移动时皴纹保持在模型表面。
+  sacrifices: 深度差无法识别共面色界，屏幕空间线条在极细的帆索上会闪动。
+  best_for: 小型山水场景与风格化水面
+  avoid_when: 需要真实纸面流体扩散或水下视角
+  fallback_to: npr/ink-wash
+  upgrade_to: null
+porting_hazards: [reversed_z_depth_linearization]
+demo:
+  mode: webgl2
+  scene: ink-garden
+  entry: ./demo.ts
+  external_repos:
+    - title: 听山 · 大墨行
+      engine: Web
+      url: https://dmx.tlxw.top/garden/?lang=zh
+      notes: 仅作色彩和材质风格观察。场景与着色独立制作。

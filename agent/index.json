@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-17T15:07:25.970Z",
+  "generated_at": "2026-12-18T00:21:09.313Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -407,6 +407,18 @@
           "scenario": "次世代开放世界 / 大量动态光源与超高精细几何（UE5 等现代管线）",
           "recommended_id": "shadows/virtual-shadow-maps",
           "reason": "按需分页提供等效 16K 精度并消除 CSM 级联接缝，但强依赖现代 GPU Compute/虚拟纹理管线"
+        }
+      ]
+    },
+    {
+      "id": "showcases",
+      "title": "综合案例",
+      "title_en": "Case Studies",
+      "decision_guide": [
+        {
+          "scenario": "彩墨园林与风格化水岸",
+          "recommended_id": "showcases/color-ink",
+          "reason": "从码头到竹梅小径，检查青绿设色、模型草吸色、倒影与深度勾线。"
         }
       ]
     },
@@ -4426,6 +4438,79 @@
         "spec": "categories/shadows/virtual-shadow-maps/spec.md",
         "core_files": [
           "categories/shadows/virtual-shadow-maps/core/vsm-page-lookup.hlsl.txt"
+        ]
+      }
+    },
+    {
+      "id": "showcases/color-ink",
+      "title": "彩墨国风 · 分层设色、湿边皴染与深度勾线",
+      "title_en": "Chinese Color Ink · Pigment Washes and Depth Contours",
+      "category": "showcases",
+      "tags": [
+        "彩墨国风",
+        "大墨行",
+        "听山",
+        "丹帆入园",
+        "园林",
+        "码头",
+        "梅花",
+        "竹林",
+        "海草",
+        "模型草",
+        "地面吸色",
+        "泼彩",
+        "破墨",
+        "以色入墨",
+        "国画",
+        "水墨",
+        "青绿山水",
+        "皴染",
+        "深度描边",
+        "彩墨山水",
+        "planar reflection",
+        "ink wash",
+        "NPR"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "depth_texture"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 2,
+      "texture_taps": "草叶顶点与地面共享色场。船体 3 次、山石 4 次笔触取样。合成 5 次深度、1 次颜色和 1 次纸纹，水面另加 2 次噪声与可选倒影。",
+      "alu_level": "medium",
+      "bandwidth_level": "medium",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "墨底、色块和边缘可分别检查。移动时皴纹保持在模型表面。",
+      "sacrifices": "深度差无法识别共面色界，屏幕空间线条在极细的帆索上会闪动。",
+      "fallback_to": "npr/ink-wash",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "reversed_z_depth_linearization"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/showcases/color-ink/meta.yaml",
+        "spec": "categories/showcases/color-ink/spec.md",
+        "core_files": [
+          "categories/showcases/color-ink/core/brushwork.ts",
+          "categories/showcases/color-ink/core/garden.ts",
+          "categories/showcases/color-ink/core/ground.glsl",
+          "categories/showcases/color-ink/core/northTower.ts",
+          "categories/showcases/color-ink/core/paint.frag.glsl",
+          "categories/showcases/color-ink/core/paint.vert.glsl",
+          "categories/showcases/color-ink/core/plants.ts",
+          "categories/showcases/color-ink/core/resolve.frag.glsl",
+          "categories/showcases/color-ink/core/resolve.vert.glsl",
+          "categories/showcases/color-ink/core/spring.ts",
+          "categories/showcases/color-ink/core/strait.ts"
         ]
       }
     },

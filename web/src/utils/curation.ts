@@ -1,6 +1,7 @@
 /** One representative, visually legible demo per field — used for the cover plates. */
 export const CATEGORY_COVER_TECH: Record<string, string> = {
   fog: 'fog/raymarched-volumetric-fog',
+  showcases: 'showcases/color-ink',
   '3dgs': '3dgs/sdf-splat',
   foliage: 'foliage/instanced-blade-grass',
   'gi-reflections': 'gi-reflections/screen-space-reflections',
@@ -18,6 +19,7 @@ export const CATEGORY_COVER_TECH: Record<string, string> = {
 /** Compact English labels for the category index (full names live in the catalog). */
 export const CATEGORY_SHORT_EN: Record<string, string> = {
   fog: 'FOG & ATMOSPHERE',
+  showcases: 'CASE STUDIES',
   '3dgs': '3D GAUSSIAN SPLATTING',
   foliage: 'FOLIAGE & GRASS',
   'gi-reflections': 'REFLECTIONS & GI',
@@ -35,6 +37,7 @@ export const CATEGORY_SHORT_EN: Record<string, string> = {
 /** Short, plain-language descriptions for the top-level index. */
 export const CATEGORY_BLURB: Record<string, string> = {
   fog: '从一层薄雾，到能看见光柱的体积雾。',
+  showcases: '穿过一座彩墨园林，拆看造型、设色和水面倒影。',
   '3dgs': '从距离场烘焙高斯点，观察椭圆投影如何拼出像素场景。',
   foliage: '草怎么长、树怎么透光，以及别再乱用 discard。',
   'gi-reflections': '反射都是假的，只是有些假得看不出来。',
@@ -51,6 +54,7 @@ export const CATEGORY_BLURB: Record<string, string> = {
 
 export const CATEGORY_BLURB_EN: Record<string, string> = {
   fog: 'From a thin haze to volumetric fog with visible light shafts.',
+  showcases: 'Explore the geometry, pigments and reflections of an ink garden.',
   '3dgs': 'Bake Gaussian splats from distance fields and project them into pixel art.',
   foliage: 'How grass grows, how trees let light through, and why to stop over-using discard.',
   'gi-reflections': 'Reflections are all fake. Some are just harder to catch.',

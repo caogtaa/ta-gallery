@@ -59,12 +59,17 @@ export function meadowField() {
 }
 
 // One narrow, tapered ribbon. Each row is bent in the vertex shader.
-export function grassGeometry(count: number) {
+export function bladeGeometry() {
   const geo = new THREE.InstancedBufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute([
     -1, 0, 0, 1, 0, 0, -.71, .52, 0, .71, .52, 0, 0, 1, 0,
   ], 3));
   geo.setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4]);
+  return geo;
+}
+
+export function grassGeometry(count: number) {
+  const geo = bladeGeometry();
   const blades = GrassLod.allocate(count);
   const random = sequence(871);
   for (let i = 0; i < count; i++) {

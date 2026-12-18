@@ -14,6 +14,11 @@ export type SceneCameraPreset =
   | 'fog-garden'
   | 'fog-basin'
   | 'npr-stage'
+  | 'ink-garden'
+  | 'ink-pier'
+  | 'ink-plum'
+  | 'ink-tower'
+  | 'ink-lake'
   | 'ink-landscape'
   | 'npr-portrait'
   | 'post-stage'
@@ -38,6 +43,11 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
     pos: [6.8, 6.2, 9.6],
     target: [0.0, 0.95, -0.35],
   },
+  'ink-garden': { pos: [-15, 18.4, 27], target: [0, 1, 2.8] },
+  'ink-pier': { pos: [7.7, 4, 21.9], target: [-1.3, 2, 12] },
+  'ink-plum': { pos: [-9, 2.25, 11.75], target: [-9, 2.17, 5.8] },
+  'ink-tower': { pos: [-6.8, 7.45, -1.8], target: [-1, 5.72, -10.6] },
+  'ink-lake': { pos: [4.66, 5.15, 2.98], target: [8.12, 1.55, -4.14] },
   'fog-valley': {
     pos: [2.8, 1.2, 9],
     target: [0.25, 1.1, -10],
@@ -272,6 +282,13 @@ export class CompareEngine {
     this.camera.updateMatrixWorld();
   }
 
+  private updateViewProjection() {
+    // Keep the garden and wharf in frame on narrow laboratory panels.
+    const garden = ['ink-garden', 'ink-plum', 'ink-pier', 'ink-lake', 'ink-tower'].includes(this.cameraPreset);
+    this.camera.zoom = garden ? Math.min(1, this.camera.aspect / 1.34) : 1;
+    this.camera.updateProjectionMatrix();
+  }
+
   public resetCamera() {
     this.movement.reset();
     this.activeOrbit?.reset();
@@ -380,7 +397,7 @@ export class CompareEngine {
 
     if (this.layoutMode === 'single') {
       this.camera.aspect = w / h;
-      this.camera.updateProjectionMatrix();
+      this.updateViewProjection();
 
       const vp: ViewportRect = {
         x: 0,
@@ -395,7 +412,7 @@ export class CompareEngine {
       this.renderSide(activeLeft, vp);
     } else if (this.layoutMode === 'split') {
       this.camera.aspect = w / h;
-      this.camera.updateProjectionMatrix();
+      this.updateViewProjection();
 
       const splitX = Math.floor(w * this.splitRatio);
       const leftVp: ViewportRect = {
@@ -425,7 +442,7 @@ export class CompareEngine {
       const halfW = Math.floor(w / 2);
       const rightW = w - halfW;
       this.camera.aspect = Math.max(1, halfW) / h;
-      this.camera.updateProjectionMatrix();
+      this.updateViewProjection();
 
       const leftVp: ViewportRect = {
         x: 0,
