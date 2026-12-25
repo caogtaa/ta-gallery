@@ -124,6 +124,31 @@
         }
       ]
     },
+    "vfx-decals/force-field-fire": {
+      "summary": "Real-time WebGPU Compute 3D dual-grid Eulerian gas simulation: full-res MacCormack gas advection, half-res velocity and 32-bit float pressure projection, divergence-free Kolmogorov turbulence, smoke born from cooling fire, diffused 3D fire light volumes with zero traditional lights, and 1,000 GPU sparks wrapping a draggable spherical shield.",
+      "mobileTier": "Desktop/console-class 3D volumetric fluid VFX; use 2D fluid fire or motion-vector flipbooks on mobile. Integrated GPUs can start at the 128×64×64 voxel preset.",
+      "tbdrNotes": "Reads and writes multi-scale 3D RGBA16F and RGBA32F pressure volumes every step (~54.5 MiB at 192×96×96), followed by half/0.65x HDR raymarching, 3×3 neighborhood-clamped temporal filtering, and quarter-res Bloom.",
+      "textureTaps": "10 3D reads per voxel in MacCormack advection; 7 taps per Jacobi pressure step; 64-112 raymarch steps per pixel with up to 7 3D taps (gas, density gradient, near/far fire light, blue key shadow) inside active media.",
+      "memoryNotes": "16.2 MiB at 128×64×64, 54.5 MiB at 192×96×96, and 129 MiB at 256×128×128, plus screen targets and procedural 48³ Kolmogorov flow and 512² rock normal maps.",
+      "gains": "True 3D volumetric shield wrap from any 360-degree camera angle, zero traditional lights while illuminating smoke, rocky floor, and rear cliff through diffused 3D fire light volumes with gradient normal tilting, plus interactive shield dragging and jet aiming.",
+      "sacrifices": "Substantially higher 3D texture memory and bandwidth cost than particle systems or 2D fluids; requires WebGPU Compute (falls back cleanly to an analytic 3D volumetric raymarch preview on WebGL2).",
+      "bestFor": "PC/console cinematic boss ultimates, protective force-field flame impacts, flamethrowers, and UE5 Niagara Grid3D volumetric fluid research.",
+      "avoidWhen": "Low- to mid-tier mobile devices, dozens of independent small flames on screen, or tightly bandwidth-constrained pipelines.",
+      "externalRepos": [
+        {
+          "engine": "Three.js / WebGPU",
+          "title": "lejrimostfa / force-field-vfx-threejs (MIT)",
+          "url": "https://github.com/lejrimostfa/force-field-vfx-threejs",
+          "notes": "Original MIT-licensed WebGPU 3D dual-grid Eulerian fire & force-field demo inspired by RedefineFX's UE5 Niagara Force Field."
+        },
+        {
+          "engine": "Video",
+          "title": "RepinSky · WebGPU Volumetric Fluid Fire Breakdown (BV17FWb6uEh7)",
+          "url": "https://www.bilibili.com/video/BV17FWb6uEh7",
+          "notes": "Source breakdown video comparing UE5 RedefineFX Niagara flame impact with real-time browser WebGPU fluid simulation."
+        }
+      ]
+    },
     "vfx-decals/pixel-campfire": {
       "summary": "Raymarches a 3D thermal field fused with 40 buoyant CPU particles inside a low-resolution pixel canvas, combining max-intensity 3-band cel quantization, Bayer pixel dithering, quantized heat haze, 1-2px screen-snapped sparks, and hardware-depth occlusion.",
       "mobileTier": "Because the scene renders to a 480×270 low-res pixel canvas, the flame bounding box covers only ~10% of fragments. Lower march steps to 28 and cubemap point shadows to 128² on mobile.",

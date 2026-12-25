@@ -19,6 +19,9 @@ comparison_axes:
     description: 片元 discard 触发 Late-ZS 隔离策略、Multi-GrabPass 爆炸合并、Reversed-Z 深度差反转与 GPU Compute 粒子 Additive 免排序取舍
 
 decision_guide:
+  - scenario: PC/主机级电影化火焰冲击护盾、真实 3D 烟火流体卷绕与零传统光源体积照亮
+    recommended_id: vfx-decals/force-field-fire
+    reason: 用 WebGPU Compute 实时求解 3D 双网格欧拉流体（MacCormack 气体 + 半分辨率 32 位压力投影 + 柯氏湍流），火焰撞击护盾沿球面翻卷并经 3D 扩散火光体照亮烟雾与岩壁。
   - scenario: 3D 像素风篝火 / 火盆，要求 360° 视角一致、可被障碍物遮挡并带热浪与火星
     recommended_id: vfx-decals/pixel-campfire
     reason: 在低分像素画布内对三维热力场与 40 颗浮力粒子做最大热值光线步进，结合三阶色带、Bayer 抖动、像素热浪与深度截断实现完整 3D 像素篝火。

@@ -1,0 +1,78 @@
+id: vfx-decals/force-field-fire
+title: WebGPU 3D 双网格欧拉流体 · 力场护盾火焰与烟雾
+title_en: WebGPU 3D Dual-Grid Eulerian Fluid · Force-Field Fire & Smoke
+category: vfx-decals
+order: 16
+tags:
+  - vfx
+  - fire
+  - smoke
+  - fluid
+  - eulerian
+  - webgpu
+  - compute-shader
+  - raymarching
+  - maccormack
+  - kolmogorov
+  - volumetric
+  - force-field
+summary: 在 WebGPU Compute 中实时求解 3D 双网格欧拉气相流体：全分辨率 MacCormack 气体平流、半分辨率速度与 32 位压力投影、无散柯尔莫哥洛夫湍流、冷却火焰自然生烟、零传统灯光的 3D 扩散火光体与蓝光冷暖对撞，并在护盾曲面上翻卷喷溅千颗 GPU 火花。
+
+backend:
+  min_api: WebGPU_Vulkan_Metal
+  webgl_support: webgpu
+  required_features:
+    - compute_shader
+    - 3d_texture_or_tiled_atlas
+    - depth_texture
+  precision:
+    pressure_poisson: highp
+    gas_and_velocity: highp
+
+mobile:
+  suitability: avoid
+  tier_guidance: 三维欧拉流体与体积光线步进属于 PC/主机级特效，移动实机建议改用 2D 流体火焰或运动向量序列帧；桌面核显可从 128×64×64 档起步。
+  tbdr_notes: 单帧需多轮读写三维半浮点与 32 位压力体素纹理（192×96×96 档约 54.5 MiB），并执行半分辨率光线步进、3×3 邻域钳制时域滤波与四分之一分辨率 Bloom，带宽与 ALU 均偏高。
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 7
+  render_targets:
+    - { name: gas_pair_and_tmp, scale: "3 × 192×96×96", format: RGBA16F, bytes_per_pixel: 8 }
+    - { name: vel_curl_keyT, scale: "4 × 96×48×48", format: RGBA16F, bytes_per_pixel: 8 }
+    - { name: pressure_pair, scale: "2 × 96×48×48", format: RGBA32F, bytes_per_pixel: 16 }
+    - { name: fire_light_near_far, scale: "48×24×24 + 24×12×12", format: RGBA16F, bytes_per_pixel: 8 }
+    - { name: raymarch_vol_taa, scale: "3 × 0.65x", format: RGBA16F, bytes_per_pixel: 8 }
+    - { name: scene_and_bloom, scale: "1x + 2 × 0.25x", format: RGBA16F, bytes_per_pixel: 8 }
+  texture_taps_per_pixel: "气体平流 MacCormack 每体素 10 次三维读写；每轮压力 Jacobi 读 7 邻域；光线步进每像素 64~112 步，每有效步采气体、密度梯度 3 邻域与近/远火光及蓝光透射共 7 次 3D 采样。"
+  alu_level: high
+  bandwidth_level: high
+  memory_notes: 低档 128×64×64 约 16.2 MiB，中档 192×96×96 约 54.5 MiB，高档 256×128×128 约 129 MiB（另计屏幕与预烘焙 48³ 柯氏湍流/512² 岩石法线贴图）。
+
+tradeoffs:
+  gains: 真实 3D 撞击护盾曲面卷绕与任意 360° 视角立体感；零传统光源却能以 3D 扩散火光体和三维梯度法线倾斜动态照亮烟雾、地面与崖壁；支持拖动护盾或瞄准喷流实时交互。
+  sacrifices: 体素显存和三维纹理带宽开销显著高于粒子或 2D 流体；需 WebGPU Compute 支持（非 WebGPU 环境自动回退至解析 3D 体积光步进预览，无持久流场历史）。
+  best_for: PC/主机级电影化战斗大招、法术护盾撞击、火焰喷射器与 UE5 Niagara Grid3D / 实时烟火流体研究
+  avoid_when: 移动中低端机型、同屏大量分散小火源或强内存带宽受限场景
+  fallback_to: vfx-decals/fluid-fire
+  upgrade_to: null
+
+porting_hazards:
+  - urp_render_graph_compute_pass
+  - water_reversed_z_depth_linearization
+  - double_gamma_encoding_in_urp
+
+demo:
+  mode: webgpu
+  scene: vfx-arena
+  entry: ./demo.ts
+  external_repos:
+    - engine: Three.js / WebGPU
+      title: lejrimostfa / force-field-vfx-threejs (MIT)
+      url: https://github.com/lejrimostfa/force-field-vfx-threejs
+      notes: 原作 MIT 开源 WebGPU 3D 双网格欧拉流体火焰与护盾项目（受 RedefineFX UE5 Niagara Force Field 启发）。
+    - engine: Video
+      title: RepinSky · 不靠粒子堆效果｜WebGPU 流体火焰特效源码拆解 (BV17FWb6uEh7)
+      url: https://www.bilibili.com/video/BV17FWb6uEh7
+      notes: 对比 UE5 RedefineFX Niagara 与浏览器 WebGPU 体积流体火焰实现的源码拆解视频。

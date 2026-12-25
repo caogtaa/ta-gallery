@@ -52,6 +52,7 @@
     "water/wet-foam": ["湿泡沫","引导气泡","泡沫","泡沫1.0","泡沫1.1","网状泡沫","白沫","气泡","上涌","散度","三尺度","唯我憨批","Guided Bubbles","Wet Foam","Weta","Lovecchio","OrbitFoam","Boat Fluid Foam","BV1igUvzAEve","BV1stSNzAEys","lacy foam","upwelling"],
     "water/tidal-shallows": ["浅水方程","浅水交互","交互水","浅水方程1.6","浅水方程1.5","HPWater","Unity-SWE","唯我憨批","AshenOneArt","干湿边界","白沫","冲滩","拖球","绕流","动态焦散","SWE","wave run-up","wetting and drying"],
     "water/shallow-water-ripples": ["水波纹","水波","涟漪"],
+    "vfx-decals/force-field-fire": ["力场火焰","护盾火焰","体积火焰","3D流体火焰","三维流体火焰","WebGPU火焰","欧拉流体","气相流体","MacCormack","柯氏湍流","柯尔莫哥洛夫","无传统光源","火光扩散体","RepinSky","lejrimostfa","RedefineFX","force-field","force-field-vfx","volumetric fire","eulerian fire","BV17FWb6uEh7","Niagara火焰","烟火流体"],
     "vfx-decals/pixel-campfire": ["像素篝火","3D像素火焰","像素火焰","篝火","火焰","热力场","浮力粒子","像素抖动","热浪","火星","障碍物阻挡","燃烧值","光线步进","体积火焰","timbercyke","Wayoung7","3D-Pixel-Campfire","BV1iAHN6wEv2","pixel campfire","pixel fire","campfire","raymarching","bayer dither"],
     "vfx-decals/fluid-fire": ["火把","火桶","火焰","2D流体","二维流体","流体模拟","圆环","火盆","火星","烟气","涡量","火舌","flame","rAnMA"],
     "vfx-decals/dissolve-burn-edge": ["消融","溶解","燃烧溶解","消散"],
