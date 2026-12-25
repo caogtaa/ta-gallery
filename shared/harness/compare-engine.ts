@@ -30,6 +30,7 @@ export type SceneCameraPreset =
   | 'pixel-ruins'
   | 'foliage-tree'
   | 'nav-arena'
+  | 'wet-foam'
   | 'tidal-shallows'
   | 'water-cove'
   | 'open-ocean'
@@ -102,6 +103,10 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
   'open-ocean': {
     pos: [-2.4, 4.6, 15.8],
     target: [0.2, 0.25, -5.2],
+  },
+  'wet-foam': {
+    pos: [0.0, 15.2, 11.4],
+    target: [0.0, 0.0, -0.5],
   },
   'tidal-shallows': {
     pos: [-1.55, 10.6, 8.35],

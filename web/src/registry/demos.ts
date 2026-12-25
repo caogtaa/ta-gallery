@@ -320,6 +320,10 @@ const DEMO_LOADERS: Record<string, (valley: ValleyLayout) => Promise<TechniqueFa
     const mod = await import('@categories/water/underwater-transition/demo');
     return mod.createUnderwaterTransitionRuntime;
   },
+  'water/wet-foam': async () => {
+    const mod = await import('@categories/water/wet-foam/demo');
+    return mod.createWetFoamRuntime;
+  },
   'water/tidal-shallows': async () => {
     const mod = await import('@categories/water/tidal-shallows/demo');
     return mod.createTidalShallows;

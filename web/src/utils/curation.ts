@@ -186,6 +186,8 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
     { label: '流场 vs ORCA 避障', label_en: 'Flow field vs ORCA avoidance', leftId: 'navigation/flow-field-crowd', rightId: 'navigation/orca-rvo2-avoidance' },
   ],
   water: [
+    { label: '引导气泡湿泡沫 vs 欧拉 NS 漩涡', label_en: 'Guided wet foam vs Eulerian NS', leftId: 'water/wet-foam', rightId: 'water/eulerian-navier-stokes' },
+    { label: '引导气泡湿泡沫 vs 浅水礁滩', label_en: 'Guided wet foam vs tidal shallows', leftId: 'water/wet-foam', rightId: 'water/tidal-shallows' },
     { label: '河道输运 vs 礁滩推水', label_en: 'River vs tidal shallows', leftId: 'water/river-transport', rightId: 'water/tidal-shallows' },
     { label: '礁滩浅水方程 vs 涟漪波动方程', label_en: 'Tidal shallows vs wave ripples', leftId: 'water/tidal-shallows', rightId: 'water/shallow-water-ripples' },
     { label: '频谱海浪 vs 六波投影海面', label_en: 'FFT vs six-wave projected ocean', leftId: 'water/cascaded-fft-ocean', rightId: 'water/projected-grid-ocean' },

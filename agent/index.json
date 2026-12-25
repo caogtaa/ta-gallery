@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-25T15:15:01.088Z",
+  "generated_at": "2026-12-25T16:16:11.033Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -578,6 +578,11 @@
       "title": "水体与流体模拟",
       "title_en": "Water & Fluid Simulation",
       "decision_guide": [
+        {
+          "scenario": "船体尾迹、破浪与搅拌白沫，需要真实的海洋网状细丝、水下气泡上浮与孔洞演化",
+          "recommended_id": "water/wet-foam",
+          "reason": "在 2D NS 与 Weta 2022 湿泡沫 SPH 基础上叠加多尺度可压缩表面上涌势场（u_NS + ∇φ）与 L0/L1/L2 独立衰减，同时提供连续 2D RT 与 65K GPU 粒子双路径。"
+        },
         {
           "scenario": "需要物体排水、浪头冲滩、干湿转换与白沫绕礁",
           "recommended_id": "water/tidal-shallows",
@@ -6673,6 +6678,70 @@
         "spec": "categories/water/water-entry/spec.md",
         "core_files": [
           "categories/water/water-entry/core/wake.frag.glsl"
+        ]
+      }
+    },
+    {
+      "id": "water/wet-foam",
+      "title": "引导气泡与湿泡沫 · 多尺度散度网纹与 GPU 粒子",
+      "title_en": "Guided Bubbles & Wet Foam · Multi-Scale Surface Divergence & GPU Particles",
+      "category": "water",
+      "tags": [
+        "water",
+        "foam",
+        "wet-foam",
+        "bubbles",
+        "weta",
+        "sph",
+        "navier-stokes",
+        "upwelling",
+        "divergence",
+        "multiscale",
+        "gpu-particles",
+        "webgl2"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "render_to_texture_pingpong",
+        "color_buffer_half_float",
+        "multiple_render_targets",
+        "vertex_texture_fetch"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 17,
+      "texture_taps": "欧拉平流 3–5 次，每轮 Jacobi 5 次，势场梯度 5 次，粒子 MRT 更新采样流场与密度梯度共 13 次；最终水面渲染 6 次。",
+      "alu_level": "high",
+      "bandwidth_level": "high",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "揭示并补齐了纯 2D 不可压缩 NS + 论文 SPH 无法形成海洋网状细丝的根因——通过可压缩表面散度 ∇φ 模拟三维水下上涌/下沉，并用三尺度独立半衰期让外围网孔自然粗化，同时保留 RT 与 65K 粒子双路径对照。",
+      "sacrifices": "表面上涌势场是对三维湍流自由面的二维工程近似，不支持翻卷破浪的三维立体泡沫堆积；65K 粒子 MRT 在低端移动 GPU 上填充与内存压力偏高。",
+      "fallback_to": "water/eulerian-navier-stokes",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "water_wave_pde_rgba16f_required",
+        "double_gamma_encoding_in_urp"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/water/wet-foam/meta.yaml",
+        "spec": "categories/water/wet-foam/spec.md",
+        "core_files": [
+          "categories/water/wet-foam/core/fluid.frag.glsl",
+          "categories/water/wet-foam/core/particles-render.frag.glsl",
+          "categories/water/wet-foam/core/particles-render.vert.glsl",
+          "categories/water/wet-foam/core/particles-sim.frag.glsl",
+          "categories/water/wet-foam/core/particles-splat.frag.glsl",
+          "categories/water/wet-foam/core/particles-splat.vert.glsl",
+          "categories/water/wet-foam/core/quad.vert.glsl",
+          "categories/water/wet-foam/core/water.frag.glsl",
+          "categories/water/wet-foam/core/water.vert.glsl"
         ]
       }
     },

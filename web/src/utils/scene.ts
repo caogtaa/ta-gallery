@@ -39,6 +39,7 @@ export function scenePresetFor(scene: string, ...techniques: string[]): SceneCam
   // Keep both sides on the same camera when inspecting the valley floor.
   if (scene === 'fog-valley' && techniques.includes('fog/interactive-ground-fog')) return 'fog-basin';
   if (scene === 'water-cove' && techniques.includes('water/cascaded-fft-ocean')) return 'open-ocean';
+  if (scene === 'water-cove' && techniques.includes('water/wet-foam') && techniques.every(id => !id || id === 'water/wet-foam')) return 'wet-foam';
   if (scene === 'water-cove' && techniques.includes('water/tidal-shallows')) return 'tidal-shallows';
   return SCENE_PRESETS[scene] ?? 'shadow-gym';
 }

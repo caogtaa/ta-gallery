@@ -48,6 +48,7 @@
     "post-processing/dual-kawase-bloom": ["泛光","辉光","光晕","发光","炫光"],
     "post-processing/glitch-art": ["故障","色差","RGB shift"],
     "water/depth-refraction-caustics": ["焦散","水下光斑"],
+    "water/wet-foam": ["湿泡沫","引导气泡","泡沫","泡沫1.0","泡沫1.1","网状泡沫","白沫","气泡","上涌","散度","三尺度","唯我憨批","Guided Bubbles","Wet Foam","Weta","Lovecchio","OrbitFoam","Boat Fluid Foam","BV1igUvzAEve","BV1stSNzAEys","lacy foam","upwelling"],
     "water/tidal-shallows": ["浅水方程","浅水交互","交互水","浅水方程1.6","浅水方程1.5","HPWater","Unity-SWE","唯我憨批","AshenOneArt","干湿边界","白沫","冲滩","拖球","绕流","动态焦散","SWE","wave run-up","wetting and drying"],
     "water/shallow-water-ripples": ["水波纹","水波","涟漪"],
     "vfx-decals/pixel-campfire": ["像素篝火","3D像素火焰","像素火焰","篝火","火焰","热力场","浮力粒子","像素抖动","热浪","火星","障碍物阻挡","燃烧值","光线步进","体积火焰","timbercyke","Wayoung7","3D-Pixel-Campfire","BV1iAHN6wEv2","pixel campfire","pixel fire","campfire","raymarching","bayer dither"],

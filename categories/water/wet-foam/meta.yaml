@@ -1,0 +1,138 @@
+id: water/wet-foam
+title: 引导气泡与湿泡沫 · 多尺度散度网纹与 GPU 粒子
+title_en: Guided Bubbles & Wet Foam · Multi-Scale Surface Divergence & GPU Particles
+category: water
+order: 15
+tags:
+  - water
+  - foam
+  - wet-foam
+  - bubbles
+  - weta
+  - sph
+  - navier-stokes
+  - upwelling
+  - divergence
+  - multiscale
+  - gpu-particles
+  - webgl2
+summary: 结合 Weta Digital SIGGRAPH 2022《Guided Bubbles and Wet
+  Foam》的三层形态（飞沫/水下气泡/表面湿泡沫）与湿泡沫 SPH 压力、内聚力，并引入 2D NS + 多尺度可压缩上涌势场（u_surface =
+  u_NS + ∇φ）与 L0/L1/L2 三档独立能量衰减，在实时浏览器中自然演化出带大孔套小孔与细丝分支的海洋网状泡沫。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    [
+      render_to_texture_pingpong,
+      color_buffer_half_float,
+      multiple_render_targets,
+      vertex_texture_fetch
+    ]
+  precision:
+    fluid: highp
+    particles: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 移动端优先使用纯 2D RT 连续场路径（192² 网格、4 轮压力迭代），关闭 65K GPU
+    粒子即可凭散度场自然成网；中高配或桌面端可叠加 36K–65K 粒子增强颗粒与水下气泡层次。
+  tbdr_notes: 每步包含 2D NS、三尺度能量/势场与粒子 MRT 更新，跨 Pass 交换半浮点附件，属于高带宽多 Pass 求解；实际项目可按
+    Clipmap L0/L1/L2 仅在船体或近景区域求解。
+  early_z_impact: alpha_test_break
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 17
+  render_targets:
+    - {
+        name: velocity_pair,
+        scale: "2 × 256²",
+        format: RGBA16F,
+        bytes_per_pixel: 8
+      }
+    - {
+        name: div_curl_pressure,
+        scale: "3 × 256²",
+        format: RGBA16F,
+        bytes_per_pixel: 8
+      }
+    - {
+        name: energy_phi_surf,
+        scale: "5 × 256²",
+        format: RGBA16F,
+        bytes_per_pixel: 8
+      }
+    - {
+        name: rt_foam_pair,
+        scale: "2 × 256²",
+        format: RGBA16F,
+        bytes_per_pixel: 8
+      }
+    - {
+        name: particle_mrt_pair,
+        scale: "2 × 2 × 256²",
+        format: RGBA32F,
+        bytes_per_pixel: 16
+      }
+    - {
+        name: particle_dens_blur,
+        scale: "256² + 2 × 128²",
+        format: RGBA16F,
+        bytes_per_pixel: 8
+      }
+  texture_taps_per_pixel: 欧拉平流 3–5 次，每轮 Jacobi 5 次，势场梯度 5 次，粒子 MRT 更新采样流场与密度梯度共 13 次；最终水面渲染 6 次。
+  alu_level: high
+  bandwidth_level: high
+  memory_notes: 中档 256² 网格与 65,536 粒子 MRT（RGBA32F 位置 + 速度双附件）常驻显存约 10.5 MiB；仅开纯 2D
+    RT 连续场模式可省去全部粒子与密度 Splat 开销。
+tradeoffs:
+  gains: 揭示并补齐了纯 2D 不可压缩 NS + 论文 SPH 无法形成海洋网状细丝的根因——通过可压缩表面散度 ∇φ
+    模拟三维水下上涌/下沉，并用三尺度独立半衰期让外围网孔自然粗化，同时保留 RT 与 65K 粒子双路径对照。
+  sacrifices: 表面上涌势场是对三维湍流自由面的二维工程近似，不支持翻卷破浪的三维立体泡沫堆积；65K 粒子 MRT 在低端移动 GPU 上填充与内存压力偏高。
+  best_for: 船体尾迹、涉水/搅拌白沫、近岸破浪网状泡沫研究与 RT/粒子混合水体管线
+  avoid_when: 无浮点 RT 支持的 GLES 2.0 设备或对离屏带宽极度敏感的远海场景
+  fallback_to: water/eulerian-navier-stokes
+  upgrade_to: null
+porting_hazards:
+  - water_wave_pde_rgba16f_required
+  - double_gamma_encoding_in_urp
+demo:
+  mode: webgl2
+  scene: water-cove
+  entry: ./demo.ts
+  external_repos:
+    - engine: Paper (SIGGRAPH 2022)
+      title: Wretborn, Flynn & Stomakhin · Guided Bubbles and Wet Foam for Realistic
+        Whitewater Simulation (Weta Digital)
+      url: https://joel.wbn.se/files/Publication-Guided_Bubbles_And_Wet_Foam/Guided_Bubbles_And_Wet_Foam.pdf
+      notes: 原论文提出水下引导气泡、气液界面流形湿泡沫 SPH（压力/人工粘性/内聚力/表面拖曳）及随机密度剪枝。
+    - engine: Video (泡沫 1.0)
+      title: 唯我憨批 · 泡沫 1.0 (BV1igUvzAEve)
+      url: https://www.bilibili.com/video/BV1igUvzAEve/
+      notes: 论文在 Unity GPU 船体尾迹中的 1.0 实时实现，展示 256×256 粒子、飞沫/水下气泡/表面湿泡沫三层形态与 Weta
+        内聚/压力调参。
+    - engine: Video (泡沫 1.1)
+      title: 唯我憨批 · 泡沫 1.1 附 Astra 6.3 聊天制作过程 (BV1stSNzAEys)
+      url: https://www.bilibili.com/video/BV1stSNzAEys/
+      notes: 结合 Lovecchio (2013) 自由面湍流理论，在 2D NS 中引入可压缩表面上涌势场 u_surface = u_NS + ∇φ 与
+        L0/L1/L2 三尺度独立衰减，解决网状泡沫开孔与演化问题。
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/water.frag.glsl
+    work_registers: 32
+    uniform_registers: 100
+    stack_spilling: false
+    has_late_zs_update: false
+    shortest_path_cycles:
+      arithmetic: 0.44
+      load_store: 0
+      texture: 0.75
+      varying: 0.25
+      bound: texture
+    longest_path_cycles:
+      arithmetic: 8.25
+      load_store: 0
+      texture: 1.75
+      varying: 0.63
+      bound: arith_fma

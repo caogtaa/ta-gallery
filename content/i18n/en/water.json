@@ -4,6 +4,37 @@
     "description": "From mobile zero-RT dual-normal, Valve flow-map, and tiled directional flow water, iconic Wind Waker cel-shaded toon ocean, through depth-buffer Beer-Lambert absorption, refraction, and underwater caustics, Gerstner physical waves with oblique planar reflection, infinite projected-grid oceans with Bruneton slope-variance BRDF and wave-overlay hull clipping, seamless above/below waterline meniscus transitions with Snell's Window, to GPU real-time 2D shallow-water PDE ripples, tidal shallows with wetting and drying, Eulerian Navier-Stokes vortices, and cascaded FFT oceans in WebGPU."
   },
   "techniques": {
+    "water/wet-foam": {
+      "summary": "Combines Weta Digital's SIGGRAPH 2022 Guided Bubbles and Wet Foam (airborne splash, buoyant underwater bubbles, and surface SPH pressure/cohesion) with a multi-scale compressible surface upwelling velocity (u_NS + grad phi) and independent L0/L1/L2 energy decay to form organic lacy ocean foam webs in real time.",
+      "mobileTier": "On mobile, run the pure 2D RT continuous foam path at 192² with 4 pressure iterations and disable the 65K particle MRT; desktop and high-tier GPUs can layer 36K–65K GPU particles and submerged bubbles on top.",
+      "tbdrNotes": "Multi-pass half-float Eulerian solver plus MRT particle updates are bandwidth-heavy; scope the domain to a local boat/character clipmap (L0/L1) in production.",
+      "textureTaps": "3–5 taps for advection, 5 per Jacobi iteration, 5 for multi-scale potential gradient, 13 in the particle MRT integrator, and 6 in the final ocean surface shader.",
+      "memoryNotes": "About 10.5 MiB at medium tier (256² half-float grids plus 256² RGBA32F particle MRT ping-pong); pure 2D RT mode removes all particle and splat buffers.",
+      "gains": "Solves why pure 2D incompressible NS + Weta SPH cannot form lacy foam webs: compressible surface divergence models 3D upwelling/downwelling to open dark water holes and pack crisp filaments, while independent L0/L1/L2 half-lives naturally coarsen outer holes.",
+      "sacrifices": "The 2D surface potential approximates 3D subsurface turbulence and cannot simulate overturning 3D breaking-wave foam volumes; 65K particle MRT adds fill and memory cost on budget GPUs.",
+      "bestFor": "Boat wakes, buoy/character stirring wakes, surf-zone lacy foam webs, and hybrid Eulerian/Lagrangian whitewater pipelines.",
+      "avoidWhen": "GLES 2.0 devices lacking float render targets or bandwidth-starved distant ocean horizons.",
+      "externalRepos": [
+        {
+          "engine": "Paper (SIGGRAPH 2022)",
+          "title": "Wretborn, Flynn & Stomakhin · Guided Bubbles and Wet Foam for Realistic Whitewater Simulation (Weta Digital)",
+          "url": "https://joel.wbn.se/files/Publication-Guided_Bubbles_And_Wet_Foam/Guided_Bubbles_And_Wet_Foam.pdf",
+          "notes": "Original paper introducing guided underwater bubbles, manifold-constrained wet foam SPH (pressure, viscosity, cohesion, drag), and stochastic density pruning."
+        },
+        {
+          "engine": "Video (Foam 1.0)",
+          "title": "WeiWoHanPi · Foam 1.0 (BV1igUvzAEve)",
+          "url": "https://www.bilibili.com/video/BV1igUvzAEve/",
+          "notes": "Real-time Unity GPU boat-wake implementation of Weta 2022 with 256×256 particles, 3-layer splash/bubble/foam lifecycle, and live cohesion/pressure tuning."
+        },
+        {
+          "engine": "Video (Foam 1.1)",
+          "title": "WeiWoHanPi · Foam 1.1 with Astra 6.3 Development Process (BV1stSNzAEys)",
+          "url": "https://www.bilibili.com/video/BV1stSNzAEys/",
+          "notes": "Synthesizes Lovecchio (2013) free-surface turbulence to add compressible surface upwelling (u_NS + grad phi) and independent L0/L1/L2 scale decay for natural web formation."
+        }
+      ]
+    },
     "water/sunlit-reef": {
       "summary": "Compare transmission, foam and glints across four lighting conditions. Drag to make waves.",
       "mobileTier": "Procedural fragment noise",

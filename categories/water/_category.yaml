@@ -19,6 +19,9 @@ comparison_axes:
     description: Mali-G78 寄存器占用、RGBA16F 浮点格式要求、CFL 数值稳定性红线、Early-Z 裁剪代价与 Reversed-Z 深度重建陷阱
 
 decision_guide:
+  - scenario: 船体尾迹、破浪与搅拌白沫，需要真实的海洋网状细丝、水下气泡上浮与孔洞演化
+    recommended_id: water/wet-foam
+    reason: 在 2D NS 与 Weta 2022 湿泡沫 SPH 基础上叠加多尺度可压缩表面上涌势场（u_NS + ∇φ）与 L0/L1/L2 独立衰减，同时提供连续 2D RT 与 65K GPU 粒子双路径。
   - scenario: 需要物体排水、浪头冲滩、干湿转换与白沫绕礁
     recommended_id: water/tidal-shallows
     reason: GPU 有限体积求解水深和水平流量，地形和球体改变水柱，折射光随波面汇聚。

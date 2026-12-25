@@ -181,6 +181,7 @@ function pickPrimaryFragmentShader(coreDir: string): string | null {
       f.includes('projected-grid') ||
       f.includes('underwater-post') ||
       f.includes('ripple-water') ||
+      f === 'water.frag.glsl' ||
       f === 'tide.frag.glsl' ||
       f.includes('fluid-surface') ||
       f.includes('box-cubemap') ||
@@ -287,6 +288,8 @@ function main() {
             : key === 'npr/face-shadow-lab/portrait.frag.glsl' ? ['','AUXILIARY']
             : techName === 'pixel-art-grass-astra' && file === 'stone.frag.glsl' ? ['', 'MIRROR']
             : techName === 'pixel-art-grass-astra' && file.startsWith('field.') ? ['GRASS', 'GROUND']
+            : key === 'water/wet-foam/fluid.frag.glsl'
+            ? ['ADVECT_VEL','DIV_CURL','JACOBI','PROJECT','ADVECT_ENERGY','EVOLVE_PHI','SURFACE_VEL','ADVECT_FOAM','BLUR_DENSITY']
             : key === 'vfx-decals/fluid-fire/simulation.frag.glsl'
             ? ['ADVECT','DERIVATIVES','JACOBI','PROJECT','GLOW']
             : ['ghibli-grass','round-tuft-grass'].includes(techName) && file.startsWith('meadow.')
