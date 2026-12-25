@@ -25,6 +25,7 @@ export type SceneCameraPreset =
   | 'erosion-range'
   | 'terrain-ridge'
   | 'foliage-meadow'
+  | 'groom-fur'
   | 'foliage-revival'
   | 'splat-workshop'
   | 'pixel-ruins'
@@ -91,6 +92,7 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
     target: [-4.1, 5.53, 2.0],
   },
   'foliage-revival': { pos: [2.8, 3.9, 7.2], target: [0, 0, 1.3] },
+  'groom-fur': { pos: [0.0, 1.22, 4.05], target: [0.0, 1.08, 0.0] },
   'splat-workshop': { pos: [5.95, 6.85, 9.24], target: [0, 0.86, 0] },
   'foliage-meadow': {
     pos: [0.4, 4.4, 14.8],
@@ -242,7 +244,7 @@ export class CompareEngine {
 
   private applyControlsLimits() {
     this.camera.far = this.cameraPreset === 'erosion-range' ? 350 : 220;
-    this.camera.near = this.cameraPreset === 'npr-portrait' ? 0.02 : 0.25;
+    this.camera.near = this.cameraPreset === 'npr-portrait' ? 0.02 : this.cameraPreset === 'groom-fur' ? 0.08 : 0.25;
     this.camera.updateProjectionMatrix();
     // Keep the orthographic frame inside the finite hillside when orbiting the ruins.
     const pixelRuins = this.cameraPreset === 'pixel-ruins';
@@ -265,6 +267,10 @@ export class CompareEngine {
     } else if (pixelRuins) {
       this.controls.minDistance = 3;
       this.controls.maxPolarAngle = THREE.MathUtils.degToRad(66);
+    } else if (this.cameraPreset === 'groom-fur') {
+      this.controls.minDistance = 1.15;
+      this.controls.maxDistance = 14.0;
+      this.controls.maxPolarAngle = Math.PI * 0.62;
     } else if (this.cameraPreset === 'pixel-campfire') {
       this.controls.minDistance = 2.0;
       this.controls.maxDistance = 26.0;

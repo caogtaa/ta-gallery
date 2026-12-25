@@ -15,6 +15,7 @@ const DEMO_LOADERS: Record<string, (valley: ValleyLayout) => Promise<TechniqueFa
   },
   'vfx-decals/elastic-reef': async () => (await import('@categories/vfx-decals/elastic-reef/demo')).createRuntime,
   'foliage/luminous-fur': async () => (await import('@categories/foliage/luminous-fur/demo')).createRuntime,
+  'foliage/groom-fur': async () => (await import('@categories/foliage/groom-fur/demo')).createGroomFurRuntime,
   'water/water-entry': async () => (await import('@categories/water/water-entry/demo')).createRuntime,
   'vfx-decals/surface-response': async () => (await import('@categories/vfx-decals/surface-response/demo')).createRuntime,
   'fog/tiled-spheres': async () => {

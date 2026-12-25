@@ -169,6 +169,7 @@ function pickPrimaryFragmentShader(coreDir: string): string | null {
       f.includes('clipmap-cdlod') ||
       f.includes('alpha-card') ||
       f.includes('blade-grass') ||
+      f.includes('fur-ribbon') ||
       f.includes('trampling-grass') ||
       f.includes('tree-canopy') ||
       f.includes('pixel-grass') ||
@@ -288,6 +289,12 @@ function main() {
             : key === 'npr/face-shadow-lab/portrait.frag.glsl' ? ['','AUXILIARY']
             : techName === 'pixel-art-grass-astra' && file === 'stone.frag.glsl' ? ['', 'MIRROR']
             : techName === 'pixel-art-grass-astra' && file.startsWith('field.') ? ['GRASS', 'GROUND']
+            : key === 'foliage/groom-fur/fur-ribbon.frag.glsl'
+            ? ['', 'DITHER_MODE']
+            : key === 'foliage/groom-fur/base-plush.frag.glsl'
+            ? ['', 'DEPTH_PASS']
+            : key === 'foliage/groom-fur/post.frag.glsl'
+            ? ['RESOLVE', 'TAA', 'BLOOM_PRE', 'BLOOM_BLUR', 'TONEMAP']
             : key === 'water/wet-foam/fluid.frag.glsl'
             ? ['ADVECT_VEL','DIV_CURL','JACOBI','PROJECT','ADVECT_ENERGY','EVOLVE_PHI','SURFACE_VEL','ADVECT_FOAM','BLUR_DENSITY']
             : key === 'vfx-decals/fluid-fire/simulation.frag.glsl'

@@ -460,7 +460,7 @@ export const LabViewport: React.FC<LabViewportProps> = ({
           />
           {/* 3D WebGL Canvas Stage */}
           <div className="relative min-h-[420px] w-full flex-1 overflow-hidden bg-[#17150f]">
-            <div ref={canvasHostRef} className={activeScene === 'pixel-ruins' || activeScene === 'pixel-campfire' || activeScene === 'wet-foam' ? 'absolute inset-0' : 'h-full w-full'} />
+            <div ref={canvasHostRef} className={activeScene === 'pixel-ruins' || activeScene === 'pixel-campfire' || activeScene === 'wet-foam' || activeScene === 'groom-fur' ? 'absolute inset-0' : 'h-full w-full'} />
             {activeScene === 'fog-basin' && (
               <div className="pointer-events-none absolute inset-x-0 bottom-3 z-40 flex justify-center xl:bottom-14">
                 <span className="rounded-lg bg-[#0d0b08]/95 px-3 py-1 text-xs text-amber-100">

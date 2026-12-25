@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-25T16:16:11.033Z",
+  "generated_at": "2026-12-25T17:13:00.942Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -130,6 +130,11 @@
           "scenario": "编辑局部植被",
           "recommended_id": "foliage/gpu-brush",
           "reason": "拖动绘制草、金色花或紫色花，擦除后查看 RGB 密度图与可见实例数。"
+        },
+        {
+          "scenario": "角色绒毛/宠物近景展示，需要实时撸毛交互与零锯齿柔丝边缘",
+          "recommended_id": "foliage/groom-fur",
+          "reason": "以解析 SDF 底模和 2,560 根 Verlet 物理引导丝驱动 65K–262K 根实例化丝带，结合 Marschner R+TRT 双层高光与 2-MRT 对数透射 OIT + TAA，可直观看对比 4× A2C 噪点与零锯齿柔丝。"
         }
       ]
     },
@@ -1999,6 +2004,67 @@
         "core_files": [
           "categories/foliage/luminous-fur/core/fiber.frag.glsl",
           "categories/foliage/luminous-fur/core/fiber.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "foliage/groom-fur",
+      "title": "引导发丝与对数 OIT · 零模型交互柔丝毛发",
+      "title_en": "Guide Strands & Log-Transmission OIT · Procedural Interactive Groom Fur",
+      "category": "foliage",
+      "tags": [
+        "fur",
+        "groom",
+        "hair",
+        "sdf",
+        "verlet",
+        "marschner",
+        "kajiya-kay",
+        "oit",
+        "taa",
+        "instancing",
+        "webgl2"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "vertex_texture_fetch",
+        "multiple_render_targets",
+        "color_buffer_half_float",
+        "texture_float"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 7,
+      "texture_taps": "顶点阶段经 texelFetch 采样 3 根邻近引导丝与 1 根簇引导丝的 RGBA32F 曲线纹理；片元阶段仅采样 1 次软遮蔽深度缓冲；Resolve/TAA/Bloom 后处理按分辨率执行标准全屏采样。",
+      "alu_level": "high",
+      "bandwidth_level": "high",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "arith_fma",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "用 2,560 根 CPU Verlet 引导丝撬动数十万根 GPU 几何毛发，兼具轻抚拨开与 3D 风场波浪交互；2-MRT 对数透射 OIT 以可加和光学深度精确还原 Beer-Lambert 乘积透射率，配合亚像素保宽覆盖率补偿与 TAA 彻底消除耳尖微距锯齿与 A2C 噪点。",
+      "sacrifices": "高密发丝叠加混合对填充率与 MRT 带宽要求较高；加权平均 OIT 在极厚交叠处存在轻微深度权重近似，且 TAA 在快速旋转镜头时需靠 YCoCg 方差裁剪抑止残影。",
+      "fallback_to": "foliage/luminous-fur",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "double_gamma_encoding_in_urp"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/foliage/groom-fur/meta.yaml",
+        "spec": "categories/foliage/groom-fur/spec.md",
+        "core_files": [
+          "categories/foliage/groom-fur/core/base-plush.frag.glsl",
+          "categories/foliage/groom-fur/core/base-plush.vert.glsl",
+          "categories/foliage/groom-fur/core/eyes.frag.glsl",
+          "categories/foliage/groom-fur/core/eyes.vert.glsl",
+          "categories/foliage/groom-fur/core/fur-ribbon.frag.glsl",
+          "categories/foliage/groom-fur/core/fur-ribbon.vert.glsl",
+          "categories/foliage/groom-fur/core/post.frag.glsl",
+          "categories/foliage/groom-fur/core/post.vert.glsl"
         ]
       }
     },

@@ -42,6 +42,31 @@
         }
       ]
     },
+    "foliage/groom-fur": {
+      "summary": "Zero-asset procedural WebGL2 groom pipeline: analytic SDF sculpting and 2,560 5-node Verlet guide strands drive 65K–262K GPU-instanced ribbons with Catmull-Rom clumping, Marschner R+TRT dual-lobe specular, velvet rim transmission, and 2-MRT logarithmic-transmission OIT + Halton-8 YCoCg TAA for silky anti-aliased interactive petting and 3D wind.",
+      "mobileTier": "Drop density to 65,536 strands and 1,536 Verlet guides on mobile (low tier auto-config); desktop and flagship GPUs can run 131K–262K strands with 2-MRT log-transmission OIT + TAA.",
+      "tbdrNotes": "Vertex-stage back-hemisphere and off-screen culling skips texelFetches and rasterization for 40%–75% of hidden strands; fragment-stage texelFetch soft-depth early discard eliminates shading and 2-MRT half-float blend traffic behind the head. Default 1.0x render scale + TAA avoids HiDPI fillrate blowup; toggle 4x A2C dither at ear-tip macro zoom to compare stipple noise.",
+      "textureTaps": "Vertex stage fetches 3 neighbor guides + 1 clump guide from an RGBA32F curve texture via texelFetch; fragment stage samples 1 soft base-depth texture; Resolve/TAA/Bloom execute standard full-screen post taps.",
+      "memoryNotes": "The 2,560-guide RGBA32F curve texture takes only 204 KiB; 131,072 instanced child strands take ~8.9 MiB (~17.8 MiB at 262K) with zero external meshes or image textures.",
+      "gains": "2,560 CPU Verlet guides animate hundreds of thousands of GPU strands with tactile petting and 3D wind waves; 2-MRT additive optical depth reproduces exact order-independent Beer-Lambert transmittance, eliminating ear-tip A2C stippling and sub-pixel shimmer.",
+      "sacrifices": "Dense overlapping ribbons demand significant fragment fill and MRT blend bandwidth; weighted blended OIT approximates extreme depth overlap and TAA relies on YCoCg variance clipping during fast orbits.",
+      "bestFor": "Hero plush characters, mascot close-ups, interactive grooming pipelines, and OIT vs A2C anti-aliasing studies",
+      "avoidWhen": "Crowds of distant furry actors or legacy GLES 2.0 GPUs without MRT half-float blending",
+      "externalRepos": [
+        {
+          "title": "Daxia-TA · Plush Fox Groom Fur (tateach.com)",
+          "engine": "WebGL2 / Three.js",
+          "url": "https://tateach.com/detail.html?id=groom-fur&from=all",
+          "notes": "Visual and architectural reference for SDF base sculpting, 2,560 Verlet guides, 262K ribbons, Marschner R+TRT shading, and 2-MRT log-transmission OIT + TAA."
+        },
+        {
+          "title": "Daxia-TA · 262K Real-Time Strands in 0.4 MB Breakdown (BV1pHSgzkEZ7)",
+          "engine": "Bilibili Video",
+          "url": "https://www.bilibili.com/video/BV1pHSgzkEZ7",
+          "notes": "5-layer pipeline breakdown, petting and traveling-wave wind interaction, 4x MSAA A2C vs log-OIT ear-tip macro comparison, and Pixar-style monster switch."
+        }
+      ]
+    },
     "foliage/sliding-trails": {
       "summary": "Drag a rolling ball over grass. Compare history copies with a wrapped texture and inspect boundary behavior.",
       "mobileTier": "Check strip draw count",

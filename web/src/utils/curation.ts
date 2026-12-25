@@ -170,6 +170,8 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
     { label: '高度混合 vs 三平面悬崖', label_en: 'Height blend vs triplanar cliffs', leftId: 'terrain/height-blend-terrain', rightId: 'terrain/triplanar-cliff-terrain' },
   ],
   foliage: [
+    { label: '引导发丝柔丝毛发 vs 发光交互长绒', label_en: 'Groom fur (OIT) vs luminous fur', leftId: 'foliage/groom-fur', rightId: 'foliage/luminous-fur' },
+    { label: '引导发丝柔丝毛发 vs 壳层绒苔', label_en: 'Groom fur vs shell moss', leftId: 'foliage/groom-fur', rightId: 'foliage/shell-moss' },
     { label: '滑动窗口 vs 固定压痕', label_en: 'Sliding vs fixed trails', leftId: 'foliage/sliding-trails', rightId: 'foliage/interactive-trampling-wind' },
     { label: '像素草 · 原版 vs 6.3 Astra Remake', label_en: 'Pixel grass · Original vs 6.3 Astra Remake', leftId: 'foliage/pixel-art-grass', rightId: 'foliage/pixel-art-grass-astra' },
     { label: '白桦遮罩树冠 vs 实体叶片', label_en: 'Masked birch vs solid leaves', leftId: 'foliage/masked-leaf-tree', rightId: 'foliage/solid-leaf-tree' },

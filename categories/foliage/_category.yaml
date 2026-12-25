@@ -1,7 +1,7 @@
 id: foliage
 title: 植被与草海渲染
 title_en: Foliage & Grass Sea Rendering
-description: 收录植被渲染技术，覆盖裁剪草片、实例化草叶、吉卜力风格草坡、绒绒草、交互压草、像素草地原版与 6.3 Astra Remake、WebGPU 程序化草海、树冠法线迁移、实体叶片与暖色背光、白桦遮罩树冠、远景森林替身、交互压痕、GPU 植被笔刷和逐枝叶复苏交互。
+description: 收录植被与纤维毛发渲染技术，覆盖裁剪草片、实例化草叶、吉卜力风格草坡、绒绒草、交互压草、像素草地原版与 6.3 Astra Remake、WebGPU 程序化草海、树冠法线迁移、实体叶片与暖色背光、白桦遮罩树冠、远景森林替身、交互压痕、GPU 植被笔刷、逐枝叶复苏交互，以及发光交互长绒与零模型引导发丝对数 OIT 柔丝毛发。
 default_scene: foliage-meadow
 comparison_axes:
   - key: overdraw_and_early_z
@@ -59,3 +59,6 @@ decision_guide:
   - scenario: 编辑局部植被
     recommended_id: foliage/gpu-brush
     reason: 拖动绘制草、金色花或紫色花，擦除后查看 RGB 密度图与可见实例数。
+  - scenario: 角色绒毛/宠物近景展示，需要实时撸毛交互与零锯齿柔丝边缘
+    recommended_id: foliage/groom-fur
+    reason: 以解析 SDF 底模和 2,560 根 Verlet 物理引导丝驱动 65K–262K 根实例化丝带，结合 Marschner R+TRT 双层高光与 2-MRT 对数透射 OIT + TAA，可直观看对比 4× A2C 噪点与零锯齿柔丝。

@@ -4,6 +4,7 @@
     "vfx-decals/mesh-embers": ["Procedural Pixels","ProceduralPixels","Jan Mróz","GPU 三角形采样与间接绘制","模型粒子化溶解","粒子化","溶解","Mesh Dissolve","重心坐标","灰烬","Compute","Indirect Draw","模型瓦解"],
     "foliage/sliding-trails": ["Procedural Pixels","ProceduralPixels","Jan Mróz","世界空间滑动 RT 与环形寻址","持续交互压痕","Sliding RT","环形寻址","交互压草","踩踏","痕迹","脚印","移动窗口","世界空间","Texel Snap"],
     "foliage/shell-moss": ["Procedural Pixels","ProceduralPixels","Jan Mróz","Shell 壳层与射线步进","绒苔覆盖岩石","Shell Texturing","Raymarching","苔藓","毛绒","壳层","毛发","苔石"],
+    "foliage/groom-fur": ["绒狐","柔丝","毛怪","皮克斯毛怪","苏利文","引导丝","引导发丝","毛发","绒毛","撸毛","轻抚","大侠-TA","tateach","groom-fur","groom","fur","hair","Marschner","Kajiya-Kay","对数透射","对数OIT","OIT","WBOIT","A2C","TAA","Verlet","Catmull-Rom","SDF","丝绒背光","BV1pHSgzkEZ7"],
     "foliage/gpu-brush": ["Procedural Pixels","ProceduralPixels","Jan Mróz","Compute 局部生成与间接实例化","植被笔刷","实例化","GPU Driven","Indirect Draw","密度绘制","视锥裁剪","LOD","刷草"],
     "vfx-decals/stateless-vortex": ["Procedural Pixels","ProceduralPixels","Jan Mróz","Vertex ID 与无状态粒子","程序化龙卷风","龙卷风","Stateless Particles","Tornado","无状态粒子","Vertex ID","旋涡","交叉长带","螺旋带","Crossed Ribbons","Triangle Strip","加权 OIT","Weighted Blended OIT","顺序无关透明"],
     "terrain/slab-erosion": ["Procedural Pixels","ProceduralPixels","Jan Mróz","多阈值距离重建与 Compute","近似地形侵蚀","Terrain Erosion","地形侵蚀","阈值","距离场","Slab","Compute","程序化地形"],

@@ -24,6 +24,7 @@ export function scenePresetFor(scene: string, ...techniques: string[]): SceneCam
   if (techniques.some(id => closeViews.includes(id)) && techniques.every(id => !id || closeViews.includes(id))) return 'foliage-revival';
   if (scene === 'foliage-meadow' && techniques.includes('foliage/pixel-art-grass-astra') &&
     techniques.every(id => !id || id === 'foliage/pixel-art-grass' || id === 'foliage/pixel-art-grass-astra')) return 'pixel-ruins';
+  if (techniques.includes('foliage/groom-fur') && techniques.every(id => !id || id === 'foliage/groom-fur')) return 'groom-fur';
   if (techniques.includes('foliage/revival') && techniques.every(id => !id || id === 'foliage/revival')) return 'foliage-revival';
   if (techniques.includes('terrain/slab-erosion') && techniques.every(id => !id || id === 'terrain/slab-erosion')) return 'erosion-range';
   const treeViews = ['foliage/solid-leaf-tree', 'foliage/masked-leaf-tree'];

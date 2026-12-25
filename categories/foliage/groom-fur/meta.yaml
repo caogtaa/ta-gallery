@@ -1,0 +1,117 @@
+id: foliage/groom-fur
+title: 引导发丝与对数 OIT · 零模型交互柔丝毛发
+title_en: Guide Strands & Log-Transmission OIT · Procedural Interactive Groom Fur
+category: foliage
+order: 20
+tags:
+  - fur
+  - groom
+  - hair
+  - sdf
+  - verlet
+  - marschner
+  - kajiya-kay
+  - oit
+  - taa
+  - instancing
+  - webgl2
+summary: 零外部模型、零外部贴图的纯代码 WebGL2 实时毛发管线：由解析 SDF 雕塑角色底模与 2,560 根 5 节点 Verlet 物理引导丝驱动 65K–262K 根 GPU 实例化丝带发丝，结合 Catmull-Rom 样条与簇心收束、Marschner R+TRT 双层各向异性高光与丝绒背光透射，以及 2-MRT Beer-Lambert 对数透射 OIT + Halton-8 YCoCg TAA，实现可轻抚拨毛与 3D 行波吹风的零锯齿柔丝毛发。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    [
+      vertex_texture_fetch,
+      multiple_render_targets,
+      color_buffer_half_float,
+      texture_float
+    ]
+  precision:
+    strands: highp
+    lighting: highp
+mobile:
+  suitability: conditional
+  tier_guidance: 移动端可将毛发根数降至 65,536（低档自动配置）并缩减为 1,536 根物理引导丝；桌面与旗舰移动 GPU 可开启 131K–262K 根高密发丝配合 2-MRT 对数 OIT + TAA。
+  tbdr_notes: 2-MRT 对数透射 OIT 在顶点阶段先做背面半球与视锥外早退（零 texelFetch 剔除 40%–75% 不可见发丝），片元阶段经 texelFetch 软深度遮蔽早退 discard 跳过头壳后方发丝光照与 2-MRT 半浮点混合，配合默认 1.0× 渲染分辨率 + TAA 兼顾丝滑边缘与帧率；可切至 4× A2C 抖动模式直观看耳尖微距的噪点对比。
+  early_z_impact: depth_write_break
+  overdraw_risk: high
+cost_profile:
+  extra_passes: 7
+  render_targets:
+    - {
+        name: soft_base_depth,
+        scale: "1.0x",
+        format: RGBA16F,
+        bytes_per_pixel: 8
+      }
+    - {
+        name: opaque_scene,
+        scale: "1.0x",
+        format: RGBA16F,
+        bytes_per_pixel: 8
+      }
+    - {
+        name: log_oit_mrt,
+        scale: "2 × 1.0x",
+        format: RGBA16F,
+        bytes_per_pixel: 8
+      }
+    - {
+        name: resolved_and_taa,
+        scale: "3 × 1.0x",
+        format: RGBA16F,
+        bytes_per_pixel: 8
+      }
+    - {
+        name: bloom_quarter_pair,
+        scale: "2 × 0.25x",
+        format: RGBA16F,
+        bytes_per_pixel: 8
+      }
+  texture_taps_per_pixel: 顶点阶段经 texelFetch 采样 3 根邻近引导丝与 1 根簇引导丝的 RGBA32F 曲线纹理；片元阶段仅采样 1 次软遮蔽深度缓冲；Resolve/TAA/Bloom 后处理按分辨率执行标准全屏采样。
+  alu_level: high
+  bandwidth_level: high
+  memory_notes: 2,560 引导丝 RGBA32F 曲线纹理仅 204 KiB；131,072 根实例化子发丝缓冲约 8.9 MiB（262,144 根约 17.8 MiB），零外部网格与贴图资产。
+tradeoffs:
+  gains: 用 2,560 根 CPU Verlet 引导丝撬动数十万根 GPU 几何毛发，兼具轻抚拨开与 3D 风场波浪交互；2-MRT 对数透射 OIT 以可加和光学深度精确还原 Beer-Lambert 乘积透射率，配合亚像素保宽覆盖率补偿与 TAA 彻底消除耳尖微距锯齿与 A2C 噪点。
+  sacrifices: 高密发丝叠加混合对填充率与 MRT 带宽要求较高；加权平均 OIT 在极厚交叠处存在轻微深度权重近似，且 TAA 在快速旋转镜头时需靠 YCoCg 方差裁剪抑止残影。
+  best_for: 英雄角色、宠物/绒毛吉祥物近景展示、交互式 Groom 毛发管线与 OIT/A2C 抗锯齿对比研究
+  avoid_when: 同屏数十个中远景毛发单位或不支持多渲染目标半浮点混合的旧款 GLES 2.0 硬件
+  fallback_to: foliage/luminous-fur
+  upgrade_to: null
+porting_hazards:
+  - double_gamma_encoding_in_urp
+demo:
+  mode: webgl2
+  scene: foliage-meadow
+  entry: ./demo.ts
+  external_repos:
+    - engine: WebGL2 / Three.js
+      title: 大侠-TA · 绒狐 · 柔丝 (tateach.com groom-fur)
+      url: https://tateach.com/detail.html?id=groom-fur&from=all
+      notes: 交互与渲染效果参考：解析 SDF 底模、2560 引导丝 Verlet 物理、26 万根 Ribbon、Marschner R+TRT 与 2-MRT 对数 OIT + TAA。
+    - engine: Bilibili Video
+      title: 大侠-TA · 零模型仅 0.4MB 实时渲染 26 万根毛发全拆解 (BV1pHSgzkEZ7)
+      url: https://www.bilibili.com/video/BV1pHSgzkEZ7
+      notes: 5 层管线斜切拆解、轻抚/行波风场演示、4× MSAA A2C vs 对数 OIT 耳尖微距对比及皮克斯毛怪切换。
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/fur-ribbon.frag.glsl
+    work_registers: 32
+    uniform_registers: 128
+    stack_spilling: false
+    has_late_zs_update: true
+    shortest_path_cycles:
+      arithmetic: 0.02
+      load_store: 0
+      texture: 0
+      varying: 0.13
+      bound: varying
+    longest_path_cycles:
+      arithmetic: 4.72
+      load_store: 0
+      texture: 0.25
+      varying: 2.5
+      bound: arith_fma
