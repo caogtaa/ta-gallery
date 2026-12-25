@@ -194,6 +194,7 @@ function pickPrimaryFragmentShader(coreDir: string): string | null {
       f.includes('parallax-clouds') ||
       f.includes('cloud-raymarch') ||
       f.includes('soft-particles') ||
+      f === 'flame.frag.glsl' ||
       f.includes('flipbook-mv') ||
       f.includes('dissolve-burn') ||
       f.includes('heat-distortion') ||

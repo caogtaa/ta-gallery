@@ -1,0 +1,99 @@
+id: vfx-decals/pixel-campfire
+title: 3D 像素篝火 · 体积热力场、浮力粒子与像素抖动
+title_en: 3D Pixel Campfire · Raymarched Thermal Field, Buoyant Particles & Dithering
+category: vfx-decals
+order: 15
+tags:
+  - vfx
+  - fire
+  - campfire
+  - pixel-art
+  - raymarching
+  - volumetric
+  - dithering
+  - bayer
+  - heat-haze
+  - sparks
+  - toon-lighting
+  - webgl2
+summary: 在低分像素画布内用光线步进求值三维热力场与 40 个浮力粒子，结合最大热值三阶分色、Bayer 像素抖动、深度裁剪障碍阻挡、像素热浪折射与
+  1-2px 屏幕吸附火星，实现任意 360° 视角一致的 3D 像素篝火。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: [ depth_texture, render_to_texture ]
+  precision:
+    raymarch: highp
+    surface: mediump
+mobile:
+  suitability: conditional
+  tier_guidance: 因为主场景渲染在 480×270 等低分像素画布上，火焰包围盒仅占屏幕约 10% 像素；移动端可将步进次数降至 28
+    步并将点光立方体阴影降至 128²，单篝火帧耗时可控。
+  tbdr_notes: 低分离屏目标（约 480×270）体积很小，但光线步进内循环包含 7 束火舌 + 40 颗粒子 + 3D fBM 噪声，属于典型 ALU
+    密集型片元着色器，需严格收紧代理包围盒并避免全屏铺开。
+  early_z_impact: alpha_test_break
+  overdraw_risk: low
+cost_profile:
+  extra_passes: 4
+  render_targets:
+    - { name: opaque_lowres, scale: "480×270", format: RGBA8, bytes_per_pixel: 4 }
+    - { name: opaque_depth, scale: "480×270", format: D24, bytes_per_pixel: 4 }
+    - { name: compose_lowres, scale: "480×270", format: RGBA8, bytes_per_pixel: 4 }
+    - {
+        name: point_shadow_cube,
+        scale: "6 × 256²",
+        format: RGBA8,
+        bytes_per_pixel: 4
+      }
+  texture_taps_per_pixel: 火焰步进零噪声纹理采样（纯程序 3D 哈希噪声），每片元仅读 1 次硬件深度；热浪读 1 次背景色与 2
+    次前景深度校验；地表与石木各读 1 次点光立方体阴影。
+  alu_level: high
+  bandwidth_level: low
+  memory_notes: 480×270 的不透明色/深度与合成缓冲共约 1.5 MiB，6 面 256² 立方体阴影约 1.5 MiB；40
+    颗浮力粒子状态仅通过 Uniform 数组传入，无需额外存储缓冲。
+tradeoffs:
+  gains: 真正三维体积一致性，360° 绕看无穿片；天然支持木柴、石块与任意前景障碍物的逐像素深度遮挡；燃烧值连续联动体量、透明度、火星与点光摇曳。
+  sacrifices: 光线步进与 40 粒子循环在全分辨率下 ALU 成本偏高，高度依赖低分像素画布控制片元数量；仅模拟单源热力场，无二维流体那样的外力拖尾历史。
+  best_for: 3D 像素风游戏的篝火、火盆、火炬、魔法炉火与可交互遮挡火源
+  avoid_when: 原生 4K 全屏贴脸特写或同屏几十个重叠体积火源
+  fallback_to: vfx-decals/flipbook
+  upgrade_to: vfx-decals/fluid-fire
+porting_hazards:
+  - reversed_z_depth_linearization
+  - double_gamma_encoding_in_urp
+demo:
+  mode: webgl2
+  scene: vfx-arena
+  entry: ./demo.ts
+  external_repos:
+    - engine: Godot
+      title: Wayoung7 / 3D-Pixel-Campfire (MIT)
+      url: https://github.com/Wayoung7/3D-Pixel-Campfire
+      notes: 原作 Godot 4.7
+        项目源码（campfire.gd、flame.gdshader、sparks.gdshader、surface.gdshader），MIT
+        协议开源。
+    - engine: Video
+      title: timbercyke · 我的游戏里的篝火是怎么做的？我把它拆成了9步 (BV1iAHN6wEv2)
+      url: https://www.bilibili.com/video/BV1iAHN6wEv2
+      notes: 原作者 9 步拆解演示视频，包含热力场、粒子、融合、透明、热浪、火星、像素抖动、燃烧值与障碍物阻挡展示。
+static_analysis:
+  malioc:
+    gpu: Mali-G78
+    compiler_version: v7.6.0
+    shader_file: core/flame.frag.glsl
+    work_registers: 64
+    uniform_registers: 128
+    stack_spilling: true
+    has_late_zs_update: true
+    shortest_path_cycles:
+      arithmetic: 0.84
+      load_store: 9
+      texture: 0.25
+      varying: 0.38
+      bound: load_store
+    longest_path_cycles:
+      arithmetic: 17.69
+      load_store: 68
+      texture: 0.25
+      varying: 0.38
+      bound: load_store (dynamic-loop/iter)

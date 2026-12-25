@@ -36,6 +36,7 @@ export type SceneCameraPreset =
   | 'gi-gallery'
   | 'rain-court'
   | 'sky-vista'
+  | 'pixel-campfire'
   | 'vfx-arena';
 
 const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number]; target: [number, number, number] }> = {
@@ -118,6 +119,10 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
   'sky-vista': {
     pos: [0.0, 23.0, 42.0],
     target: [0.0, 20.5, -68.0],
+  },
+  'pixel-campfire': {
+    pos: [0.0, 4.35, 5.1],
+    target: [0.0, 1.25, -0.8],
   },
   'vfx-arena': {
     pos: [0.35, 4.65, 10.6],
@@ -255,6 +260,10 @@ export class CompareEngine {
     } else if (pixelRuins) {
       this.controls.minDistance = 3;
       this.controls.maxPolarAngle = THREE.MathUtils.degToRad(66);
+    } else if (this.cameraPreset === 'pixel-campfire') {
+      this.controls.minDistance = 2.0;
+      this.controls.maxDistance = 26.0;
+      this.controls.maxPolarAngle = Math.PI * 0.49;
     } else if (this.cameraPreset === 'water-cove' || this.cameraPreset === 'open-ocean') {
       // Allow all water scenes to orbit/dive smoothly below Y = 0 and look up toward Snell's Window
       this.controls.maxPolarAngle = Math.PI * 0.92;

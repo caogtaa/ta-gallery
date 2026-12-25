@@ -210,6 +210,7 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
     { label: 'GPU 实例化飞溅 vs 法线扰动涟漪', label_en: 'Instanced splashes vs ripple normals', leftId: 'rain/streak-splash', rightId: 'rain/wet-pavement' },
   ],
   'vfx-decals': [
+    { label: '3D 体积像素篝火 vs 2D 流体火把', label_en: '3D pixel campfire vs 2D fluid fire', leftId: 'vfx-decals/pixel-campfire', rightId: 'vfx-decals/fluid-fire' },
     { label: '网格粒子化 vs 材质溶解', label_en: 'Surface emission vs dissolve', leftId: 'vfx-decals/mesh-embers', rightId: 'vfx-decals/dissolve-burn-edge' },
     { label: '纯 Flipbook vs 运动向量插帧', label_en: 'Flipbook vs Flipbook + Motion Vectors', leftId: 'vfx-decals/flipbook', rightId: 'vfx-decals/flipbook-motion-vector' },
     { label: '噪声燃烧溶解 vs 热浪冲击波', label_en: 'Burn-edge dissolve vs heat shockwave', leftId: 'vfx-decals/dissolve-burn-edge', rightId: 'vfx-decals/heat-refraction-distortion' },

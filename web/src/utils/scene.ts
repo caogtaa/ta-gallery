@@ -33,6 +33,7 @@ export function scenePresetFor(scene: string, ...techniques: string[]): SceneCam
   if (scene === 'npr-stage' && techniques.some(id => landscapes.includes(id)) &&
     techniques.every(id => !id || landscapes.includes(id))) return 'ink-landscape';
   if (techniques.some(usesAoi) && techniques.every(id => !id || usesAoi(id))) return 'npr-portrait';
+  if (techniques.includes('vfx-decals/pixel-campfire') && techniques.every(id => !id || id === 'vfx-decals/pixel-campfire')) return 'pixel-campfire';
   if (techniques.includes('vfx-decals/domain-blend') && techniques.every(id=>!id || id==='vfx-decals/domain-blend')) return 'rain-court';
   if (techniques.includes('fog/tiled-spheres') && techniques.every(id => !id || id === 'fog/tiled-spheres')) return 'fog-garden';
   // Keep both sides on the same camera when inspecting the valley floor.

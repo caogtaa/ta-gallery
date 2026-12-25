@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-18T00:21:09.313Z",
+  "generated_at": "2026-12-25T15:15:01.088Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -506,6 +506,11 @@
       "title": "实时特效与屏幕交互",
       "title_en": "VFX, Particles & Decals",
       "decision_guide": [
+        {
+          "scenario": "3D 像素风篝火 / 火盆，要求 360° 视角一致、可被障碍物遮挡并带热浪与火星",
+          "recommended_id": "vfx-decals/pixel-campfire",
+          "reason": "在低分像素画布内对三维热力场与 40 颗浮力粒子做最大热值光线步进，结合三阶色带、Bayer 抖动、像素热浪与深度截断实现完整 3D 像素篝火。"
+        },
         {
           "scenario": "挥动火把产生拖尾，移动金属环让火焰分流",
           "recommended_id": "vfx-decals/fluid-fire",
@@ -5893,6 +5898,73 @@
         "spec": "categories/vfx-decals/surface-response/spec.md",
         "core_files": [
           "categories/vfx-decals/surface-response/core/ground.frag.glsl"
+        ]
+      }
+    },
+    {
+      "id": "vfx-decals/pixel-campfire",
+      "title": "3D 像素篝火 · 体积热力场、浮力粒子与像素抖动",
+      "title_en": "3D Pixel Campfire · Raymarched Thermal Field, Buoyant Particles & Dithering",
+      "category": "vfx-decals",
+      "tags": [
+        "vfx",
+        "fire",
+        "campfire",
+        "pixel-art",
+        "raymarching",
+        "volumetric",
+        "dithering",
+        "bayer",
+        "heat-haze",
+        "sparks",
+        "toon-lighting",
+        "webgl2"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "depth_texture",
+        "render_to_texture"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 4,
+      "texture_taps": "火焰步进零噪声纹理采样（纯程序 3D 哈希噪声），每片元仅读 1 次硬件深度；热浪读 1 次背景色与 2 次前景深度校验；地表与石木各读 1 次点光立方体阴影。",
+      "alu_level": "high",
+      "bandwidth_level": "low",
+      "malioc_gpu": "Mali-G78",
+      "malioc_longest_bound": "load_store (dynamic-loop/iter)",
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "真正三维体积一致性，360° 绕看无穿片；天然支持木柴、石块与任意前景障碍物的逐像素深度遮挡；燃烧值连续联动体量、透明度、火星与点光摇曳。",
+      "sacrifices": "光线步进与 40 粒子循环在全分辨率下 ALU 成本偏高，高度依赖低分像素画布控制片元数量；仅模拟单源热力场，无二维流体那样的外力拖尾历史。",
+      "fallback_to": "vfx-decals/flipbook",
+      "upgrade_to": "vfx-decals/fluid-fire",
+      "porting_hazards": [
+        "reversed_z_depth_linearization",
+        "double_gamma_encoding_in_urp"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/vfx-decals/pixel-campfire/meta.yaml",
+        "spec": "categories/vfx-decals/pixel-campfire/spec.md",
+        "core_files": [
+          "categories/vfx-decals/pixel-campfire/core/flame.frag.glsl",
+          "categories/vfx-decals/pixel-campfire/core/flame.vert.glsl",
+          "categories/vfx-decals/pixel-campfire/core/haze.frag.glsl",
+          "categories/vfx-decals/pixel-campfire/core/haze.vert.glsl",
+          "categories/vfx-decals/pixel-campfire/core/shadow.frag.glsl",
+          "categories/vfx-decals/pixel-campfire/core/shadow.vert.glsl",
+          "categories/vfx-decals/pixel-campfire/core/snow.frag.glsl",
+          "categories/vfx-decals/pixel-campfire/core/snow.vert.glsl",
+          "categories/vfx-decals/pixel-campfire/core/sparks.frag.glsl",
+          "categories/vfx-decals/pixel-campfire/core/sparks.vert.glsl",
+          "categories/vfx-decals/pixel-campfire/core/surface.frag.glsl",
+          "categories/vfx-decals/pixel-campfire/core/surface.vert.glsl",
+          "categories/vfx-decals/pixel-campfire/core/upscale.frag.glsl",
+          "categories/vfx-decals/pixel-campfire/core/upscale.vert.glsl"
         ]
       }
     },

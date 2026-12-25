@@ -19,6 +19,9 @@ comparison_axes:
     description: 片元 discard 触发 Late-ZS 隔离策略、Multi-GrabPass 爆炸合并、Reversed-Z 深度差反转与 GPU Compute 粒子 Additive 免排序取舍
 
 decision_guide:
+  - scenario: 3D 像素风篝火 / 火盆，要求 360° 视角一致、可被障碍物遮挡并带热浪与火星
+    recommended_id: vfx-decals/pixel-campfire
+    reason: 在低分像素画布内对三维热力场与 40 颗浮力粒子做最大热值光线步进，结合三阶色带、Bayer 抖动、像素热浪与深度截断实现完整 3D 像素篝火。
   - scenario: 挥动火把产生拖尾，移动金属环让火焰分流
     recommended_id: vfx-decals/fluid-fire
     reason: 用二维网格保留速度、热量和烟气，火源和环壁都能扰动流场。

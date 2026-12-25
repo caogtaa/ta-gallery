@@ -381,6 +381,10 @@ const DEMO_LOADERS: Record<string, (valley: ValleyLayout) => Promise<TechniqueFa
   'rain/streak-splash': async () => (await import('@categories/rain/streak-splash/demo')).createRuntime,
   'rain/wet-pavement': async () => (await import('@categories/rain/wet-pavement/demo')).createRuntime,
   'rain/pixel-rain': async () => (await import('@categories/rain/pixel-rain/demo')).createRuntime,
+  'vfx-decals/pixel-campfire': async () => {
+    const mod = await import('@categories/vfx-decals/pixel-campfire/demo');
+    return mod.createPixelCampfireRuntime;
+  },
   'vfx-decals/fluid-fire': async () => {
     const mod = await import('@categories/vfx-decals/fluid-fire/demo');
     return mod.createFluidFireRuntime;

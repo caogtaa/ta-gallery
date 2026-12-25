@@ -124,6 +124,31 @@
         }
       ]
     },
+    "vfx-decals/pixel-campfire": {
+      "summary": "Raymarches a 3D thermal field fused with 40 buoyant CPU particles inside a low-resolution pixel canvas, combining max-intensity 3-band cel quantization, Bayer pixel dithering, quantized heat haze, 1-2px screen-snapped sparks, and hardware-depth occlusion.",
+      "mobileTier": "Because the scene renders to a 480×270 low-res pixel canvas, the flame bounding box covers only ~10% of fragments. Lower march steps to 28 and cubemap point shadows to 128² on mobile.",
+      "tbdrNotes": "Low-res offscreen targets (~480×270) keep bandwidth tiny, while the raymarch inner loop (7 tongues + 40 particles + 3D fBM) is ALU-bound. Keep the proxy box tight and avoid full-screen native-res evaluation.",
+      "textureTaps": "Zero noise texture lookups in the flame raymarch (procedural 3D hash noise) plus 1 hardware depth read; heat haze samples 1 scene color and 2 depth guards; surfaces sample 1 cubemap shadow.",
+      "memoryNotes": "Opaque color/depth plus compose targets at 480×270 take ~1.5 MiB; 6×256² cubemap shadow takes ~1.5 MiB. The 40 particle spheres upload via uniform arrays with zero storage buffers.",
+      "gains": "True 360-degree 3D volumetric consistency without billboard clipping, exact per-pixel hardware depth occlusion by logs, stones, and draggable obstacles, and unified burn-level control over flame, sparks, and flickering light.",
+      "sacrifices": "Evaluating 40 particle metaballs per raymarch step is ALU-heavy at native high resolutions, relying on the low-res pixel buffer for fragment reduction; lacks advected fluid wake history from moving emitters.",
+      "bestFor": "3D pixel-art campfires, braziers, torches, and stylized volumetric fire with dynamic 3D occlusion.",
+      "avoidWhen": "Full-screen native 4K close-ups or dozens of overlapping volumetric fires in one frame.",
+      "externalRepos": [
+        {
+          "engine": "Godot",
+          "title": "Wayoung7 / 3D-Pixel-Campfire (MIT)",
+          "url": "https://github.com/Wayoung7/3D-Pixel-Campfire",
+          "notes": "Original MIT-licensed Godot 4.7 source shaders and campfire controller."
+        },
+        {
+          "engine": "Video",
+          "title": "timbercyke · How I Made My 3D Pixel Campfire in 9 Steps (BV1iAHN6wEv2)",
+          "url": "https://www.bilibili.com/video/BV1iAHN6wEv2",
+          "notes": "Creator's 9-step breakdown video covering thermal field, particles, fusion, alpha, heat haze, sparks, pixel dithering, burn value, and obstacle occlusion."
+        }
+      ]
+    },
     "vfx-decals/fluid-fire": {
       "summary": "Swing the torch or drag a metal ring through a burning barrel. A camera-facing sheet transports heat and smoke around the moving cross-section of the ring.",
       "mobileTier": "Start with a 128² grid and four pressure iterations for one close-up fire. Use flipbooks for distant crowds of flames.",
