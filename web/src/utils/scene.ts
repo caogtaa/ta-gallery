@@ -34,7 +34,13 @@ export function scenePresetFor(scene: string, ...techniques: string[]): SceneCam
   if (scene === 'npr-stage' && techniques.some(id => landscapes.includes(id)) &&
     techniques.every(id => !id || landscapes.includes(id))) return 'ink-landscape';
   if (techniques.some(usesAoi) && techniques.every(id => !id || usesAoi(id))) return 'npr-portrait';
+  const printStudios = ['npr/risograph-print', 'npr/copperplate-engraving'];
+  if (techniques.some(id => printStudios.includes(id)) && techniques.every(id => !id || printStudios.includes(id))) return 'print-studio';
+  if (techniques.includes('gi-reflections/thin-film-chrome') && techniques.every(id => !id || id === 'gi-reflections/thin-film-chrome')) return 'thin-film-chrome';
+  if (techniques.includes('3dgs/relight-soft-shadows') && techniques.every(id => !id || id === '3dgs/relight-soft-shadows')) return 'splat-relight';
   if (techniques.includes('vfx-decals/force-field-fire') && techniques.every(id => !id || id === 'vfx-decals/force-field-fire')) return 'force-field-fire';
+  if (techniques.includes('vfx-decals/silhouette-contour-ripples') && techniques.every(id => !id || id === 'vfx-decals/silhouette-contour-ripples')) return 'contour-ripples';
+  if (techniques.includes('vfx-decals/voxelized-particles') && techniques.every(id => !id || id === 'vfx-decals/voxelized-particles')) return 'voxel-particles';
   if (techniques.includes('vfx-decals/pixel-campfire') && techniques.every(id => !id || id === 'vfx-decals/pixel-campfire')) return 'pixel-campfire';
   if (techniques.includes('vfx-decals/domain-blend') && techniques.every(id=>!id || id==='vfx-decals/domain-blend')) return 'rain-court';
   if (techniques.includes('fog/tiled-spheres') && techniques.every(id => !id || id === 'fog/tiled-spheres')) return 'fog-garden';

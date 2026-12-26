@@ -4,6 +4,31 @@
     "description": "A Cornell-style archviz gallery (red and blue diffuse bleed walls, a metal sphere with a roughness gradient, polished marble floor, and a moving emissive orb) used to compare box-projected cubemaps, L2 spherical-harmonic probes, split-sum PBR IBL with multi-scattering compensation, linear and Hi-Z screen-space reflections, half-resolution SSGI, and flagship DDGI / UE5 Lumen hardware ray tracing."
   },
   "techniques": {
+    "gi-reflections/thin-film-chrome": {
+      "summary": "Zero texture taps and zero offscreen RTs: evaluates a procedural photography studio directly in ALU and compares Belcour-Barla physical multi-bounce Airy thin-film interference (nanometer thickness & IOR) against the awesome-ai-art stylized cosine phase model and a pure chrome baseline, with LMB studio rotation and coating ripples.",
+      "mobileTier": "Pure-ALU material with zero texture fetches and zero extra render passes. Entry-level mobile can run the stylized cosine phase model (~12 ALU), while mid-to-high-end mobile handles full 2nd-order Belcour-Barla Airy interference (~35 ALU) effortlessly.",
+      "tbdrNotes": "Zero RT switches and zero texture reads keep shading entirely inside on-chip TBDR registers, avoiding cubemap bandwidth and cache thrashing. Keep Belcour-Barla OPD and sensitivity terms in highp (or rescale constants) so 1e9 variance terms never overflow FP16.",
+      "textureTaps": "0 (pure ALU procedural studio softboxes, analytic roughness softening, and thin-film interference).",
+      "memoryNotes": "0 bytes of environment cubemaps or offscreen render targets; standard scene mesh vertex buffers only.",
+      "gains": "Eliminates HDRI cubemap VRAM and loading latency; physical Airy mode reproduces real Newton's ring color order, refractive index response, and natural thick-film desaturation (>900 nm); analytic softbox softening transitions smoothly from mirror chrome to satin.",
+      "sacrifices": "A procedural studio suits showcase pedestals, hero weapons, oil slicks, and stylized metals, but cannot reflect real level architecture or moving characters (pair with box-projected cubemaps or SSR for full environments).",
+      "bestFor": "Iridescent armor coatings, oil slicks, soap bubbles, beetle shells, sci-fi holographic chrome weapons, and zero-texture product turntables.",
+      "avoidWhen": "Realistic architectural mirrors that must reflect exact room geometry or dynamic characters.",
+      "externalRepos": [
+        {
+          "engine": "WebGL2 / GLSL",
+          "title": "s045pd / awesome-ai-art — Thin-film chrome (webgl-shaders-3d.glsl, MIT)",
+          "url": "https://github.com/s045pd/awesome-ai-art/blob/main/shaders/webgl-shaders-3d.glsl",
+          "notes": "Original MIT iridescent chrome Utah teapot shader and procedural studio lighting inspiration."
+        },
+        {
+          "engine": "Cross-Engine / Paper",
+          "title": "Belcour & Barla (SIGGRAPH 2017) — A Practical Extension to Microfacet Theory for the Modeling of Varying Iridescence",
+          "url": "https://belcour.github.io/blog/research/publication/2017/05/01/brdf-thin-film.html",
+          "notes": "Industry-standard physical thin-film interference formulation behind glTF KHR_materials_iridescence, UE5 Substrate, and Filament."
+        }
+      ]
+    },
     "gi-reflections/lightmap-cycle": {
       "summary": "Blend sunlit and moonlit floor maps and compare static floor details against moving objects.",
       "mobileTier": "Check distant detail and high-DPI fill.",

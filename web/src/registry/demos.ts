@@ -7,6 +7,10 @@ const DEMO_LOADERS: Record<string, (valley: ValleyLayout) => Promise<TechniqueFa
     const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
     return () => mod.createRuntime(adapter);
   },
+  '3dgs/relight-soft-shadows': async () => {
+    const mod = await import('@categories/3dgs/relight-soft-shadows/demo');
+    return mod.createRelightSoftShadowsRuntime;
+  },
   'water/sunlit-reef': async () => (await import('@categories/water/sunlit-reef/demo')).createRuntime,
   'foliage/kelp': async () => {
     const mod = await import('@categories/foliage/kelp/demo');
@@ -153,6 +157,14 @@ const DEMO_LOADERS: Record<string, (valley: ValleyLayout) => Promise<TechniqueFa
     const mod = await import('@categories/npr/kuwahara-painterly/demo');
     return mod.createKuwaharaPainterlyRuntime;
   },
+  'npr/risograph-print': async () => {
+    const mod = await import('@categories/npr/risograph-print/demo');
+    return mod.createRisographPrintRuntime;
+  },
+  'npr/copperplate-engraving': async () => {
+    const mod = await import('@categories/npr/copperplate-engraving/demo');
+    return mod.createCopperplateEngravingRuntime;
+  },
   'npr/surface-stable-fractal-dither': async () => {
     const mod = await import('@categories/npr/surface-stable-fractal-dither/demo');
     return mod.createSurfaceStableFractalDitherRuntime;
@@ -190,6 +202,14 @@ const DEMO_LOADERS: Record<string, (valley: ValleyLayout) => Promise<TechniqueFa
   'post-processing/vignette': async () => {
     const mod = await import('@categories/post-processing/vignette/demo');
     return mod.createVignetteRuntime;
+  },
+  'post-processing/xdog-flow-edges': async () => {
+    const mod = await import('@categories/post-processing/xdog-flow-edges/demo');
+    return mod.createXdogFlowEdgesRuntime;
+  },
+  'post-processing/ascii-and-bayer-dither': async () => {
+    const mod = await import('@categories/post-processing/ascii-and-bayer-dither/demo');
+    return mod.createAsciiAndBayerDitherRuntime;
   },
   'post-processing/fxaa-smaa-aa': async () => {
     const mod = await import('@categories/post-processing/fxaa-smaa-aa/demo');
@@ -339,6 +359,10 @@ const DEMO_LOADERS: Record<string, (valley: ValleyLayout) => Promise<TechniqueFa
   },
 
   // Reflections & Global Illumination
+  'gi-reflections/thin-film-chrome': async () => {
+    const mod = await import('@categories/gi-reflections/thin-film-chrome/demo');
+    return mod.createThinFilmChromeRuntime;
+  },
   'gi-reflections/box-projected-cubemap': async () => {
     const mod = await import('@categories/gi-reflections/box-projected-cubemap/demo');
     return mod.createBoxProjectedCubemapRuntime;
@@ -386,6 +410,15 @@ const DEMO_LOADERS: Record<string, (valley: ValleyLayout) => Promise<TechniqueFa
   'rain/streak-splash': async () => (await import('@categories/rain/streak-splash/demo')).createRuntime,
   'rain/wet-pavement': async () => (await import('@categories/rain/wet-pavement/demo')).createRuntime,
   'rain/pixel-rain': async () => (await import('@categories/rain/pixel-rain/demo')).createRuntime,
+  'vfx-decals/silhouette-contour-ripples': async () => {
+    const mod = await import('@categories/vfx-decals/silhouette-contour-ripples/demo');
+    return mod.createSilhouetteContourRipplesRuntime;
+  },
+  'vfx-decals/voxelized-particles': async () => {
+    const mod = await import('@categories/vfx-decals/voxelized-particles/demo');
+    const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
+    return () => mod.createRuntime(adapter);
+  },
   'vfx-decals/force-field-fire': async () => {
     const mod = await import('@categories/vfx-decals/force-field-fire/demo');
     const adapter = await navigator.gpu?.requestAdapter().catch(() => null);

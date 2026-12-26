@@ -56,3 +56,9 @@ decision_guide:
   - scenario: 服装面料与丝带
     recommended_id: npr/nylon-weave
     reason: 旋转纤维方向，在褶皱布样上对比定向高光、透色与远处织纹的摩尔纹。
+  - scenario: 三色孔版印刷 / 复古海报叠印 / 滚筒套印错位风格
+    recommended_id: npr/risograph-print
+    reason: 用离屏视空间法线与软投影缓冲对黄/荧光粉/联邦蓝三版施加 15°/75° 独立网角与可控套印错位，并支持减色叠印与底色镂空实时对照。
+  - scenario: 古典铜版画 / 木刻雕版 / 8 FPS 手绘拍三线抖动风格
+    recommended_id: npr/copperplate-engraving
+    reason: 仅用双色油墨以法线弯曲的变宽刻线连续编码立体明暗，配合暗部交叉刻刀、8 邻域折痕轮廓与 8/12 FPS 量化时间线抖动。

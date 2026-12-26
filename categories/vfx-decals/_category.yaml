@@ -19,6 +19,12 @@ comparison_axes:
     description: 片元 discard 触发 Late-ZS 隔离策略、Multi-GrabPass 爆炸合并、Reversed-Z 深度差反转与 GPU Compute 粒子 Additive 免排序取舍
 
 decision_guide:
+  - scenario: 十万级粒子需要真实立体厚度、方向太阳自阴影、三维环境遮蔽与地面体积投影
+    recommended_id: vfx-decals/voxelized-particles
+    reason: 在 WebGPU Compute 中以无锁 atomicAdd 将 26 万颗粒子暴力体素化到 96³ 三维网格，烘焙自阴影与 14 方向 3D AO，最终每颗球体替身粒子仅 1 次硬件三线性采样即可告别“平面纸屑感”。
+  - scenario: 围绕 3D 角色或道具生成向外扩散的等高线波纹、技能蓄力光环或战术声呐扫描（且不跑多轮 JFA）
+    recommended_id: vfx-decals/silhouette-contour-ripples
+    reason: 将抗锯齿剪影写入半分辨率硬件 Mipmap 金字塔，用 4 级粗 Mip 的 9-Tap 二项核重建光滑近似 2D SDF，零迭代模糊即可驱动 fwidth 抗锯齿等高线波纹与多物体自然融合。
   - scenario: PC/主机级电影化火焰冲击护盾、真实 3D 烟火流体卷绕与零传统光源体积照亮
     recommended_id: vfx-decals/force-field-fire
     reason: 用 WebGPU Compute 实时求解 3D 双网格欧拉流体（MacCormack 气体 + 半分辨率 32 位压力投影 + 柯氏湍流），火焰撞击护盾沿球面翻卷并经 3D 扩散火光体照亮烟雾与岩壁。

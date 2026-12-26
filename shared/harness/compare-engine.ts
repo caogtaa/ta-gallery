@@ -14,6 +14,7 @@ export type SceneCameraPreset =
   | 'fog-garden'
   | 'fog-basin'
   | 'npr-stage'
+  | 'print-studio'
   | 'ink-garden'
   | 'ink-pier'
   | 'ink-plum'
@@ -28,6 +29,7 @@ export type SceneCameraPreset =
   | 'groom-fur'
   | 'foliage-revival'
   | 'splat-workshop'
+  | 'splat-relight'
   | 'pixel-ruins'
   | 'foliage-tree'
   | 'nav-arena'
@@ -36,10 +38,13 @@ export type SceneCameraPreset =
   | 'water-cove'
   | 'open-ocean'
   | 'gi-gallery'
+  | 'thin-film-chrome'
   | 'rain-court'
   | 'sky-vista'
   | 'pixel-campfire'
   | 'force-field-fire'
+  | 'contour-ripples'
+  | 'voxel-particles'
   | 'vfx-arena';
 
 const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number]; target: [number, number, number] }> = {
@@ -66,6 +71,10 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
   'npr-stage': {
     pos: [0.8, 2.85, 8.8],
     target: [0.0, 1.05, -0.4],
+  },
+  'print-studio': {
+    pos: [0.0, 2.25, 7.2],
+    target: [-0.25, 1.25, 0.0],
   },
   'ink-landscape': {
     pos: [0, 1.96, 9],
@@ -95,6 +104,7 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
   'foliage-revival': { pos: [2.8, 3.9, 7.2], target: [0, 0, 1.3] },
   'groom-fur': { pos: [0.0, 1.22, 4.05], target: [0.0, 1.08, 0.0] },
   'splat-workshop': { pos: [5.95, 6.85, 9.24], target: [0, 0.86, 0] },
+  'splat-relight': { pos: [0.25, 2.05, 5.25], target: [0.0, 1.72, 0.0] },
   'foliage-meadow': {
     pos: [0.4, 4.4, 14.8],
     target: [0.0, 2.0, -4.5],
@@ -123,6 +133,10 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
     pos: [0.0, 3.05, 8.8],
     target: [0.0, 1.85, -1.6],
   },
+  'thin-film-chrome': {
+    pos: [0.0, 2.55, 8.2],
+    target: [0.0, 1.25, -0.15],
+  },
   'rain-court': { pos: [0.65, 1.82, 6], target: [0, 0.64, -2] },
   'sky-vista': {
     pos: [0.0, 23.0, 42.0],
@@ -135,6 +149,14 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
   'force-field-fire': {
     pos: [2.2, 4.4, 16.5],
     target: [1.2, 2.3, 0.0],
+  },
+  'contour-ripples': {
+    pos: [0.0, 2.2, 8.4],
+    target: [0.0, 1.28, 0.0],
+  },
+  'voxel-particles': {
+    pos: [0.0, 5.8, 17.5],
+    target: [0.0, 4.1, 0.0],
   },
   'vfx-arena': {
     pos: [0.35, 4.65, 10.6],
@@ -284,6 +306,26 @@ export class CompareEngine {
       this.controls.minDistance = 5.5;
       this.controls.maxDistance = 42.0;
       this.controls.maxPolarAngle = Math.PI * 0.49;
+    } else if (this.cameraPreset === 'contour-ripples') {
+      this.controls.minDistance = 3.0;
+      this.controls.maxDistance = 18.0;
+      this.controls.maxPolarAngle = Math.PI * 0.485;
+    } else if (this.cameraPreset === 'voxel-particles') {
+      this.controls.minDistance = 4.5;
+      this.controls.maxDistance = 34.0;
+      this.controls.maxPolarAngle = Math.PI * 0.485;
+    } else if (this.cameraPreset === 'splat-relight') {
+      this.controls.minDistance = 2.6;
+      this.controls.maxDistance = 24.0;
+      this.controls.maxPolarAngle = Math.PI * 0.485;
+    } else if (this.cameraPreset === 'thin-film-chrome') {
+      this.controls.minDistance = 2.8;
+      this.controls.maxDistance = 18.0;
+      this.controls.maxPolarAngle = Math.PI * 0.485;
+    } else if (this.cameraPreset === 'print-studio') {
+      this.controls.minDistance = 3.0;
+      this.controls.maxDistance = 16.0;
+      this.controls.maxPolarAngle = Math.PI * 0.485;
     } else if (this.cameraPreset === 'water-cove' || this.cameraPreset === 'open-ocean') {
       // Allow all water scenes to orbit/dive smoothly below Y = 0 and look up toward Snell's Window
       this.controls.maxPolarAngle = Math.PI * 0.92;

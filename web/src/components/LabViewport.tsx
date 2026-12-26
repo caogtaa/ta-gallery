@@ -460,13 +460,58 @@ export const LabViewport: React.FC<LabViewportProps> = ({
           />
           {/* 3D WebGL Canvas Stage */}
           <div className="relative min-h-[420px] w-full flex-1 overflow-hidden bg-[#17150f]">
-            <div ref={canvasHostRef} className={activeScene === 'pixel-ruins' || activeScene === 'pixel-campfire' || activeScene === 'force-field-fire' || activeScene === 'wet-foam' || activeScene === 'groom-fur' ? 'absolute inset-0' : 'h-full w-full'} />
+            <div ref={canvasHostRef} className={activeScene === 'pixel-ruins' || activeScene === 'pixel-campfire' || activeScene === 'force-field-fire' || activeScene === 'contour-ripples' || activeScene === 'voxel-particles' || activeScene === 'splat-relight' || activeScene === 'thin-film-chrome' || activeScene === 'print-studio' || activeScene === 'wet-foam' || activeScene === 'groom-fur' ? 'absolute inset-0' : 'h-full w-full'} />
+            {activeScene === 'print-studio' && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-3 z-40 flex justify-center xl:bottom-14">
+                <span className="rounded-lg bg-[#0d0b08]/90 px-3 py-1 text-xs text-amber-100/95">
+                  {lang === 'en'
+                    ? 'LMB drag to shift Risograph ink drums or move Copperplate loupe · Hold RMB to orbit · Try Split View between both prints'
+                    : '左键拖动偏移孔版油墨滚筒或启用铜版放大镜 · 按住右键旋转视角 · 支持与卷帘对比模式无缝对齐'}
+                </span>
+              </div>
+            )}
+            {activeScene === 'thin-film-chrome' && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-3 z-40 flex justify-center xl:bottom-14">
+                <span className="rounded-lg bg-[#0d0b08]/90 px-3 py-1 text-xs text-cyan-100/95">
+                  {lang === 'en'
+                    ? 'LMB drag to rotate procedural studio & ripple film · Hold RMB to orbit · Compare Physical Airy vs Cosine on right'
+                    : '左键拖动旋转程序化影棚并激起膜厚涟漪 · 按住右键旋转视角 · 右侧可对比物理 Airy 与艺术余弦模型'}
+                </span>
+              </div>
+            )}
             {activeScene === 'force-field-fire' && (
               <div className="pointer-events-none absolute inset-x-0 bottom-3 z-40 flex justify-center xl:bottom-14">
                 <span className="rounded-lg bg-[#0d0b08]/90 px-3 py-1 text-xs text-amber-100/95">
                   {lang === 'en'
                     ? 'LMB drag to move shield or aim flame jet · Hold RMB to orbit · Switch debug views on right'
                     : '左键拖动移动护盾或瞄准火焰喷流 · 按住右键旋转视角 · 右侧可切换 3D 光照与切面视图'}
+                </span>
+              </div>
+            )}
+            {activeScene === 'contour-ripples' && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-3 z-40 flex justify-center xl:bottom-14">
+                <span className="rounded-lg bg-[#0d0b08]/90 px-3 py-1 text-xs text-amber-100/95">
+                  {lang === 'en'
+                    ? 'LMB click for sonar pulse or drag to merge SDF contours · Hold RMB to orbit · Compare 9-Tap vs 1-Tap Mip on right'
+                    : '左键点击释放声呐脉冲或拖动融合等高线 · 按住右键旋转视角 · 右侧可对比 9-Tap 与 1-Tap Mip 伪影'}
+                </span>
+              </div>
+            )}
+            {activeScene === 'voxel-particles' && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-3 z-40 flex justify-center xl:bottom-14">
+                <span className="rounded-lg bg-[#0d0b08]/90 px-3 py-1 text-xs text-cyan-100/95">
+                  {lang === 'en'
+                    ? 'LMB drag to vortex/repulse 96K-262K voxelized particles · Hold RMB to orbit · Compare Trilinear ON vs OFF on right'
+                    : '左键拖动施加漩涡/冲击力场搅动体素化粒子云 · 按住右键旋转视角 · 右侧可一键分屏对比三线性自阴影开关'}
+                </span>
+              </div>
+            )}
+            {activeScene === 'splat-relight' && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-3 z-40 flex justify-center xl:bottom-14">
+                <span className="rounded-lg bg-[#0d0b08]/90 px-3 py-1 text-xs text-amber-100/95">
+                  {lang === 'en'
+                    ? 'LMB click/drag on any splat surface to move point lantern · Hold RMB to orbit · Split Relit vs Baked SH on right'
+                    : '左键点击/拖动高斯表面放置动态点光源 · 按住右键旋转视角 · 右侧可分屏对比动态重光照与静态烘焙 3DGS'}
                 </span>
               </div>
             )}

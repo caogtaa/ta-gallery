@@ -1,0 +1,73 @@
+id: post-processing/xdog-flow-edges
+title: 差分高斯与切线流轮廓 (DoG / XDoG / FDoG)
+title_en: Difference of Gaussians & Edge-Tangent-Flow XDoG (DoG / XDoG / FDoG)
+category: post-processing
+order: 12
+tags:
+  - post-processing
+  - edge-detection
+  - dog
+  - xdog
+  - fdog
+  - structure-tensor
+  - etf
+  - lic
+  - stylized
+  - comic-ink
+  - webgl2
+summary: 用结构张量提取平滑切线流（ETF），垂直边缘做差分高斯（DoG）后沿流线做曲率积分（LIC）并经 Winnemöller XDoG 双曲正切软截断，实时对比经典 DoG、各向同性 XDoG、FDoG 钢笔墨线、水彩漫画叠色与双阈值版画阴影。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - render_to_texture
+    - color_buffer_half_float
+  precision:
+    structure_tensor: highp
+    flow_lic: highp
+
+mobile:
+  suitability: conditional
+  tier_guidance: 多 Pass 全屏浮点滤波（结构张量 + 可分离高斯 + 正交 DoG + 切线流 LIC）更适合 PC/主机或旗舰手机；中端移动端建议降半分辨率跑结构张量与流线积分，或退化至各向同性两 Pass XDoG。
+  tbdr_notes: 完整 FDoG 管线需要 4 次全屏中间缓冲切换（TensorA/B + DoG），在移动 TBDR 上会显著增加主存往返带宽；生产中可复用各向异性 Kuwahara 的结构张量 Pass 摊薄成本。
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 5
+  render_targets:
+    - { name: scene_hdr, scale: "1", format: RGBA16F, bytes_per_pixel: 8 }
+    - { name: tensor_a, scale: "1", format: RGBA16F, bytes_per_pixel: 8 }
+    - { name: tensor_b, scale: "1", format: RGBA16F, bytes_per_pixel: 8 }
+    - { name: dog_bandpass, scale: "1", format: RGBA16F, bytes_per_pixel: 8 }
+  texture_taps_per_pixel: "Scharr 张量 8 + 张量双向模糊 2×11 + 正交差分高斯 15 + 切线流 LIC 双向积分 15（总计约 60 taps）"
+  alu_level: high
+  bandwidth_level: high
+  memory_notes: 1080p 下四张 RGBA16F 全屏缓冲约 64 MiB；移动端将张量平滑改为半分辨率 R16G16B16A16F 可节省约 40% 带宽。
+
+tradeoffs:
+  gains: 相比 Sobel/Scharr 硬梯度阈值，XDoG 的锐化项 p 与双曲正切软过渡产出极富手绘笔触质感的连续粗细墨线；FDoG 沿切线流积分将断续虚线无缝连通并自动滤除孤立噪点。
+  sacrifices: 需要 5 个额外全屏后处理 Pass 与多张浮点 RT，对移动端带宽与采样预算压力远高于单 Pass Sobel；纯颜色空间的差分高斯仍会对高频棋盘纹理产生线条响应。
+  best_for: 漫画/钢笔画/炭笔绘本风格化渲染、艺术过场镜头、与各向异性 Kuwahara 联合构成手绘后处理管线
+  avoid_when: 严格带宽受限的中低端手游常驻画面，或需要纯几何抗纹理干扰的 3D 轮廓（请用 Depth+Normal 描边）
+  fallback_to: post-processing/edge-detection
+  upgrade_to: npr/kuwahara-painterly
+
+porting_hazards:
+  - double_gamma_encoding_in_urp
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: post-stage
+  entry: ./demo.ts
+  external_repos:
+    - engine: Cross-Engine / Paper
+      title: "Winnemöller, Kyprianidis & Olsen (2012) — XDoG: An eXtended Difference-of-Gaussians Compendium"
+      url: https://users.cs.northwestern.edu/~ago820/color2gray/xdog.pdf
+      notes: XDoG 扩展差分高斯与软阈值风格化的奠基论文。
+    - engine: Unity / Video
+      title: Acerola — Difference of Gaussians & Flow-Based XDoG Breakdown
+      url: https://x.com/Acerola_t/status/1858735672611541301
+      notes: awesome-ai-art 站内收录的 Acerola 实时差分高斯与切线流墨线后处理技术拆解。

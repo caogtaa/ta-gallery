@@ -1,0 +1,73 @@
+id: vfx-decals/voxelized-particles
+title: WebGPU 体素化粒子与三线性自阴影遮蔽
+title_en: WebGPU Voxelized Particles & Trilinear Self-Occlusion
+category: vfx-decals
+order: 18
+tags:
+  - vfx
+  - particles
+  - voxel
+  - webgpu
+  - compute-shader
+  - self-shadowing
+  - ambient-occlusion
+  - trilinear
+  - volumetric
+  - acerola
+summary: "在 WebGPU Compute 中驱动 3.2 万至 26.2 万颗持久化 GPU 粒子，每帧以无锁 atomicAdd 暴力体素化写入 3D 网格，求解方向太阳自阴影透射率、14 方向三维体积环境遮蔽（AO）与内部余烬散射，最终每颗球体替身粒子仅需 1 次硬件三线性 3D 纹理采样即可获得丝滑立体体积光影。"
+
+backend:
+  min_api: WebGPU_Vulkan_Metal
+  webgl_support: webgpu
+  required_features:
+    - compute_shader
+    - 3d_texture_or_tiled_atlas
+    - storage_buffer_atomics
+  precision:
+    voxel_lighting: highp
+    particle_sim: highp
+
+mobile:
+  suitability: conditional
+  tier_guidance: 桌面独显/主机级粒子体积光照方案；移动端若引入，建议将体素网格压至 48³~64³、粒子池控制在 1.6 万~3.2 万，并采用帧间分摊（每两帧更新一次光照体）降低 Compute 带宽。
+  tbdr_notes: 粒子采用不透明球体替身（Opaque Sphere Impostor）并开启硬件深度写入，彻底免除 26 万颗透明粒子的 GPU 排序开销；核心带宽集中在 96³ 三维 RGBA16F 密度/光照体读写（约 21 MiB）与 22 步体素光照步进。
+  early_z_impact: alpha_test_break
+  overdraw_risk: medium
+
+cost_profile:
+  extra_passes: 4
+  render_targets:
+    - { name: voxel_atomic_buffer, scale: "96×96×96 × 2 u32", format: R32UI, bytes_per_pixel: 8 }
+    - { name: voxel_density_3d, scale: "96×96×96", format: RGBA16F, bytes_per_pixel: 8 }
+    - { name: voxel_lighting_3d, scale: "96×96×96", format: RGBA16F, bytes_per_pixel: 8 }
+    - { name: scene_depth, scale: 1.0x, format: D24, bytes_per_pixel: 4 }
+  texture_taps_per_pixel: "光照烘焙 Pass 每体素执行 22 次太阳光线步进 + 20 次双环 3D 邻域采样；粒子光栅化阶段每片元仅 1 次硬件三线性 3D 纹理采样（地面投影额外 18 步体素阴影步进）。"
+  alu_level: medium
+  bandwidth_level: high
+  memory_notes: 96³ 档体素原子缓冲 6.75 MiB + 双 3D RGBA16F 纹理 13.5 MiB + 262K 粒子池 8.0 MiB ≈ 28.3 MiB；64³ 档仅需约 14 MiB，128³ 档约 56 MiB。
+
+tradeoffs:
+  gains: 彻底打破大规模粒子“扁平如纸屑”的通病：单次硬件三线性 3D 采样同时交付方向自阴影、三维体积 AO 与内部余烬散射，零画面闪烁、零深度排序开销，且云团可向地面投下真实动态体积投影。
+  sacrifices: 受固定三维包围盒（12m³）与体素网格分辨率限制，移出网格的粒子失去自阴影；在高度稀疏的 64³ 网格下若不开启三线性或 6 邻域预滤波，可能隐约看到体素步阶；需要 WebGPU Compute（非 WebGPU 环境自动回退至 WebGL2 解析阴影预览）。
+  best_for: 火山烟灰柱、坍缩尘暴、沙尘暴、魔法孢子云、大规模爆炸碎屑云与需要厚重立体光影的 Stylized/写实 GPU 粒子群
+  avoid_when: 覆盖公里级大世界的超稀疏雨雪（固定 3D 包围盒空间浪费严重，应改用相机跟随 Froxel 或屏幕空间光照）。
+  fallback_to: vfx-decals/gpu-compute-particles
+  upgrade_to: null
+
+porting_hazards:
+  - webgpu_storage_texture_no_atomics_use_buffer
+  - wgsl_discard_use_texturesamplelevel
+
+demo:
+  mode: webgpu
+  scene: vfx-arena
+  entry: ./demo.ts
+  external_repos:
+    - engine: Unity / Compute Shader
+      title: "@Acerola_t — Brute-Force Voxelized Particles & Trilinear Occlusion"
+      url: https://x.com/Acerola_t/status/1840892424312553550
+      notes: Acerola 提出的暴力体素化粒子自阴影与三线性体积环境遮蔽思路，大幅提升海量粒子的体积层次感。
+    - engine: Web / Curation
+      title: s045pd / awesome-ai-art — Particle & Voxel Shading Index
+      url: https://s045pd.github.io/awesome-ai-art/
+      notes: awesome-ai-art 站点中对体素化粒子光照与风格化实时渲染案例的收录索引。

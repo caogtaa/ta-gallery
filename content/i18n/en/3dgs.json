@@ -1,9 +1,46 @@
 {
   "category": {
     "title": "3D Gaussian Splatting",
-    "description": "Explore Gaussian baking, projection and stylized reconstruction."
+    "description": "Explore SDF Gaussian baking, 2DGS surfel normal reconstruction, dynamic PBR relighting, soft splat shadows, and stylized screen-space resolves."
   },
   "techniques": {
+    "3dgs/relight-soft-shadows": {
+      "summary": "Loads and decodes a real SuperSplat 2.7.1 trained 3DGS capture (PlayCanvas guitar.compressed.ply, 90,854 splats in 1.41 MiB), performing full Zwicker/Kerbl EWA 3D covariance projection, 4096-bin back-to-front depth-sorted smooth alpha blending, shortest covariance axis normals, PCSS soft splat shadows, and interactive LMB point-lantern PBR relighting.",
+      "mobileTier": "SuperSplat chunk compression fits 90K real Gaussians in 1.41 MiB on disk (~5.8 MiB float data textures). On mobile, drop ShadowMap to 512², use 16-tap Vogel-Disk PCF, and reuse the cached depth sort and shadow map whenever camera or light is steady.",
+      "tbdrNotes": "Sorted alpha-blended Gaussians exhibit moderate-to-high overdraw on overlapping surfaces, but incremental 4096-bin sorting (0 ms when camera is stationary) and on-demand shadow-map re-baking keep bandwidth far lower than multi-MRT deferred G-buffers.",
+      "textureTaps": "Vertex stage fetches 4 RGBA32F data textures (512×178) via texelFetch; fragment stage evaluates 16-24 rotated Vogel-Disk/PCSS splat shadow samples.",
+      "memoryNotes": "1.41 MiB compressed PLY asset on disk; ~5.8 MiB for 4×512×178 RGBA32F data textures + 0.35 MiB sorted index buffer + 4 MiB for the 1024² shadow depth map.",
+      "gains": "Authentic SuperSplat-trained adaptive Gaussian density with silky alpha-feathered contours and zero hard-discard scalloping, combined with real-time dynamic sun/lantern PBR relighting, self-shadowing, floor PCSS shadows, and live split comparison against the raw unlit SuperSplat capture.",
+      "sacrifices": "Requires depth sorting when the camera rotates (~1.1 ms CPU 4096-bin sort for 90K splats), and raw real-world captures contain mild residual baked studio shading approximated via intrinsic luminance normalization.",
+      "bestFor": "Interactive dynamic relighting of real scanned 3DGS props/instruments, PlayCanvas/SuperSplat shadow integration, and inspecting real trained 3DGS shortest-axis normals.",
+      "avoidWhen": "Ultra-low-end GPUs lacking WebGL2 float textures or offline cinema relighting requiring full multi-view intrinsic inverse rendering.",
+      "externalRepos": [
+        {
+          "title": "PlayCanvas Engine — guitar.compressed.ply & SuperSplat Compressed PLY Decoder",
+          "engine": "PlayCanvas / MIT",
+          "url": "https://github.com/playcanvas/engine/blob/main/examples/assets/splats/guitar.compressed.ply",
+          "notes": "Real 90,854-splat SuperSplat 2.7.1 compressed PLY capture bundled directly from PlayCanvas Engine (MIT)."
+        },
+        {
+          "title": "PlayCanvas Official 3DGS + Physics + Dynamic Relighting & Shadows Demo",
+          "engine": "PlayCanvas / Live Demo",
+          "url": "https://playcanv.as/p/SooIwZE8/",
+          "notes": "Interactive PlayCanvas browser demo with real-time 3DGS relighting (N for night mode), shadows, and physics."
+        },
+        {
+          "title": "SuperSplat Editor (playcanvas/supersplat)",
+          "engine": "PlayCanvas / Tool",
+          "url": "https://superspl.at/editor",
+          "notes": "Open-source browser 3D Gaussian Splat inspector, editor, and .compressed.ply / .sog compressor."
+        },
+        {
+          "title": "Huang et al. — 2D Gaussian Splatting for Geometrically Accurate Radiance Fields (2DGS)",
+          "engine": "SIGGRAPH 2024 / Paper",
+          "url": "https://surfsplatting.github.io/",
+          "notes": "Surfel Gaussian shortest-axis normals and geometrically consistent radiance fields."
+        }
+      ]
+    },
     "3dgs/sdf-splat": {
       "summary": "Bake a pump house into Gaussians and inspect depth weighting, elliptical kernels and a 32-color resolve.",
       "mobileTier": "Start at 100k on WebGPU.",

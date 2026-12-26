@@ -1,7 +1,7 @@
 id: 3dgs
 title: 3DGS 高斯泼溅
 title_en: 3D Gaussian Splatting
-description: 从程序化几何到高斯表示，探索烘焙、屏幕空间重建与风格化合成。
+description: 从程序化几何到高斯表示，探索 SDF 实时烘焙、2DGS 表面法线重建、动态 PBR 重光照、高斯软阴影与风格化屏幕合成。
 default_scene: splat-workshop
 comparison_axes:
   - key: density
@@ -10,7 +10,13 @@ comparison_axes:
   - key: reconstruction
     label: 重建方式
     description: 深度筛选、加权累积和像素量化的取舍
+  - key: relighting_and_shadows
+    label: 动态重光照与软阴影
+    description: 静态烘焙 SH 辐射场 vs 协方差最短轴法线、延迟 PBR 重光照与高斯阴影贴图 PCSS 软影
 decision_guide:
+  - scenario: 需要让 3DGS 资产响应动态太阳光、点光源并投射实时接触硬化软阴影
+    recommended_id: 3dgs/relight-soft-shadows
+    reason: 以 2DGS 切平面面片与深度薄壳 EWA 延迟累积跳过排序，结合协方差最短主轴法线与高斯阴影贴图实现完整 PBR 重光照与 PCSS 软阴影。
   - scenario: 小型像素风工业场景
     recommended_id: 3dgs/sdf-splat
     reason: 仅保存 SDF 参数，浏览器现场烘焙高斯点。

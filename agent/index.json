@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-25T18:42:39.773Z",
+  "generated_at": "2026-12-26T04:56:54.805Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -182,6 +182,11 @@
           "scenario": "接收间接光的运动物体",
           "recommended_id": "gi-reflections/probe-cycle",
           "reason": "在六个时段间插值两处 L2 球谐探针，查看同一组移动物体如何接收左右墙面的色溢。"
+        },
+        {
+          "scenario": "零贴图虹彩镀膜 / 油膜 / 肥皂泡 / 科幻铬金属展示台",
+          "recommended_id": "gi-reflections/thin-film-chrome",
+          "reason": "零纹理采样与零离屏 RT，用纯 ALU 程序化摄影棚软箱结合 Belcour-Barla 物理薄膜干涉与艺术余弦相位模型实时对比。"
         }
       ]
     },
@@ -291,6 +296,16 @@
           "scenario": "服装面料与丝带",
           "recommended_id": "npr/nylon-weave",
           "reason": "旋转纤维方向，在褶皱布样上对比定向高光、透色与远处织纹的摩尔纹。"
+        },
+        {
+          "scenario": "三色孔版印刷 / 复古海报叠印 / 滚筒套印错位风格",
+          "recommended_id": "npr/risograph-print",
+          "reason": "用离屏视空间法线与软投影缓冲对黄/荧光粉/联邦蓝三版施加 15°/75° 独立网角与可控套印错位，并支持减色叠印与底色镂空实时对照。"
+        },
+        {
+          "scenario": "古典铜版画 / 木刻雕版 / 8 FPS 手绘拍三线抖动风格",
+          "recommended_id": "npr/copperplate-engraving",
+          "reason": "仅用双色油墨以法线弯曲的变宽刻线连续编码立体明暗，配合暗部交叉刻刀、8 邻域折痕轮廓与 8/12 FPS 量化时间线抖动。"
         }
       ]
     },
@@ -353,6 +368,16 @@
           "scenario": "定位片元和深度瓶颈",
           "recommended_id": "post-processing/depth-cost",
           "reason": "固定镜头和层数，切换提交顺序、深度预绘与材质路径，比较热力图和 GPU 时间。"
+        },
+        {
+          "scenario": "漫画/钢笔/炭笔手绘连续轮廓与水彩墨线（替代硬梯度 Sobel）",
+          "recommended_id": "post-processing/xdog-flow-edges",
+          "reason": "用结构张量切线流（ETF）引导垂直边缘差分高斯并沿流线 LIC 积分，结合 Winnemöller XDoG 软截断产出连贯手绘墨线。"
+        },
+        {
+          "scenario": "黑客 ASCII 字符终端、瑞士编辑风变字号排版与 1-bit Bayer 复古桌面",
+          "recommended_id": "post-processing/ascii-and-bayer-dither",
+          "reason": "单 Pass 零外部资产实现 Sobel 边缘感知方向 ASCII、变字号字母网格与 2×2/4×4/8×8 位运算 Bayer 抖动。"
         }
       ]
     },
@@ -512,6 +537,16 @@
       "title_en": "VFX, Particles & Decals",
       "decision_guide": [
         {
+          "scenario": "十万级粒子需要真实立体厚度、方向太阳自阴影、三维环境遮蔽与地面体积投影",
+          "recommended_id": "vfx-decals/voxelized-particles",
+          "reason": "在 WebGPU Compute 中以无锁 atomicAdd 将 26 万颗粒子暴力体素化到 96³ 三维网格，烘焙自阴影与 14 方向 3D AO，最终每颗球体替身粒子仅 1 次硬件三线性采样即可告别“平面纸屑感”。"
+        },
+        {
+          "scenario": "围绕 3D 角色或道具生成向外扩散的等高线波纹、技能蓄力光环或战术声呐扫描（且不跑多轮 JFA）",
+          "recommended_id": "vfx-decals/silhouette-contour-ripples",
+          "reason": "将抗锯齿剪影写入半分辨率硬件 Mipmap 金字塔，用 4 级粗 Mip 的 9-Tap 二项核重建光滑近似 2D SDF，零迭代模糊即可驱动 fwidth 抗锯齿等高线波纹与多物体自然融合。"
+        },
+        {
           "scenario": "PC/主机级电影化火焰冲击护盾、真实 3D 烟火流体卷绕与零传统光源体积照亮",
           "recommended_id": "vfx-decals/force-field-fire",
           "reason": "用 WebGPU Compute 实时求解 3D 双网格欧拉流体（MacCormack 气体 + 半分辨率 32 位压力投影 + 柯氏湍流），火焰撞击护盾沿球面翻卷并经 3D 扩散火光体照亮烟雾与岩壁。"
@@ -655,6 +690,11 @@
       "title": "3DGS 高斯泼溅",
       "title_en": "3D Gaussian Splatting",
       "decision_guide": [
+        {
+          "scenario": "需要让 3DGS 资产响应动态太阳光、点光源并投射实时接触硬化软阴影",
+          "recommended_id": "3dgs/relight-soft-shadows",
+          "reason": "以 2DGS 切平面面片与深度薄壳 EWA 延迟累积跳过排序，结合协方差最短主轴法线与高斯阴影贴图实现完整 PBR 重光照与 PCSS 软阴影。"
+        },
         {
           "scenario": "小型像素风工业场景",
           "recommended_id": "3dgs/sdf-splat",
@@ -2497,6 +2537,59 @@
       }
     },
     {
+      "id": "gi-reflections/thin-film-chrome",
+      "title": "薄膜干涉与程序化摄影棚铬金属 (Thin-Film Iridescence & Procedural Studio)",
+      "title_en": "Thin-Film Interference & Procedural Studio Chrome",
+      "category": "gi-reflections",
+      "tags": [
+        "gi",
+        "reflections",
+        "thin-film",
+        "iridescence",
+        "chrome",
+        "procedural-env",
+        "belcour-barla",
+        "airy",
+        "dispersion",
+        "mobile",
+        "webgl2"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [],
+      "mobile_suitability": "recommended",
+      "extra_passes": 0,
+      "texture_taps": "0（零贴图纯 ALU：程序化软箱环境 + 解析粗糙度柔化 + 解析薄膜干涉）",
+      "alu_level": "medium",
+      "bandwidth_level": "low",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "彻底摆脱 HDRI / CubeMap 显存与加载开销；物理模式精准还原不同介质折射率（肥皂泡/氟化镁/二氧化钛）随膜厚从彩环到高厚度自然退饱和的光学规律；解析软箱柔化可连续调节镜面到拉丝缎面。",
+      "sacrifices": "程序化影棚只适合展示台、兵器/载具检视、奇幻油膜或局部高光补充，无法反射真实复杂关卡建筑与动态角色（大场景需配合 Box Cubemap 或 SSR）。",
+      "fallback_to": "gi-reflections/box-projected-cubemap",
+      "upgrade_to": "gi-reflections/specular-ibl-splitsum",
+      "porting_hazards": [
+        "double_gamma_encoding_in_urp",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/gi-reflections/thin-film-chrome/meta.yaml",
+        "spec": "categories/gi-reflections/thin-film-chrome/spec.md",
+        "core_files": [
+          "categories/gi-reflections/thin-film-chrome/core/studio-dome.frag.glsl",
+          "categories/gi-reflections/thin-film-chrome/core/studio-floor.frag.glsl",
+          "categories/gi-reflections/thin-film-chrome/core/thin-film.frag.glsl",
+          "categories/gi-reflections/thin-film-chrome/core/thin-film.vert.glsl"
+        ]
+      }
+    },
+    {
       "id": "navigation/grid-astar-jps",
       "title": "网格 A* 与 JPS 跳点寻路 (Grid A* & JPS)",
       "title_en": "Zero-GC Flat Grid A*, Jump Point Search & LOS Smoothing",
@@ -3492,6 +3585,117 @@
       }
     },
     {
+      "id": "npr/risograph-print",
+      "title": "三色孔版印刷与套印错位 (Three-Ink Risograph Print)",
+      "title_en": "Three-Ink Risograph Print & Drum Misregistration",
+      "category": "npr",
+      "tags": [
+        "npr",
+        "risograph",
+        "halftone",
+        "print",
+        "subtractive-ink",
+        "misregistration",
+        "screen-angle",
+        "dithering",
+        "stylized",
+        "webgl2"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "render_to_texture",
+        "screen_space_derivatives"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 2,
+      "texture_taps": "11（2 次错位法线/剪影采样 + 9-tap Mipmap 软阴影采样）",
+      "alu_level": "low",
+      "bandwidth_level": "low",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "精准再现真实孔版印刷（Risograph）的滚筒套印错位、独立加网角避摩尔纹、半透明油墨减色叠印（黄+粉=烈橙、黄+蓝=深绿）及可控底色镂空（Knockout）。",
+      "sacrifices": "因为各色版需要在不同屏幕偏移坐标独立采样物体剪影，必须付出离屏法线/剪影缓冲的 RT 带宽，无法纯单 Pass 前向完成几何级套印错位；屏幕空间网点在镜头剧烈移动时存在一定纱窗感。",
+      "fallback_to": "npr/hatching-halftone",
+      "upgrade_to": "npr/surface-stable-fractal-dither",
+      "porting_hazards": [
+        "screen_space_shower_door_artifact",
+        "halftone_aliasing_fwidth_required",
+        "double_gamma_encoding_in_urp"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/npr/risograph-print/meta.yaml",
+        "spec": "categories/npr/risograph-print/spec.md",
+        "core_files": [
+          "categories/npr/risograph-print/core/fullscreen.vert.glsl",
+          "categories/npr/risograph-print/core/gbuf.frag.glsl",
+          "categories/npr/risograph-print/core/gbuf.vert.glsl",
+          "categories/npr/risograph-print/core/risograph.frag.glsl"
+        ]
+      }
+    },
+    {
+      "id": "npr/copperplate-engraving",
+      "title": "铜版雕刻变宽线纹与 8 FPS 线抖动 (Cobalt Copperplate Engraving)",
+      "title_en": "Copperplate Variable-Width Engraving & Quantized Line Boil",
+      "category": "npr",
+      "tags": [
+        "npr",
+        "engraving",
+        "copperplate",
+        "woodcut",
+        "hatching",
+        "line-boil",
+        "outline",
+        "stylized",
+        "webgl2"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "render_to_texture",
+        "screen_space_derivatives"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 2,
+      "texture_taps": "18（1 次主体采样 + 8 方向轮廓/深度跳变采样 + 9-tap Mipmap 软投影）",
+      "alu_level": "low",
+      "bandwidth_level": "low",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "仅靠双色（钴蓝/奶油或羊皮纸/墨黑）即可通过单线线宽与法线曲率弯曲还原高度立体的三维明暗体积；量化 8/12 FPS 线抖动同时扭曲剪影、刻线与外轮廓，还原传统逐帧动画拍二/拍三的活手绘质感。",
+      "sacrifices": "屏幕空间坐标级线抖动与刻线间距依赖离屏 G-Buffer 采样，高倍远景缩放时极细密刻线仍需配合 fwidth 抗锯齿抑制闪烁；相比多色油画，双色版画对材质固有色区分较弱。",
+      "fallback_to": "npr/hatching-halftone",
+      "upgrade_to": "npr/ink-wash",
+      "porting_hazards": [
+        "screen_space_shower_door_artifact",
+        "halftone_aliasing_fwidth_required",
+        "double_gamma_encoding_in_urp"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/npr/copperplate-engraving/meta.yaml",
+        "spec": "categories/npr/copperplate-engraving/spec.md",
+        "core_files": [
+          "categories/npr/copperplate-engraving/core/copperplate.frag.glsl",
+          "categories/npr/copperplate-engraving/core/fullscreen.vert.glsl",
+          "categories/npr/copperplate-engraving/core/gbuf.frag.glsl",
+          "categories/npr/copperplate-engraving/core/gbuf.vert.glsl"
+        ]
+      }
+    },
+    {
       "id": "post-processing/tonemapping-lut",
       "title": "色彩调整与色调映射 (Color Adjustment, Tonemapping & LUT)",
       "title_en": "Color Adjustment (XPL), HDR Tonemapping (ACES / AgX) & 3D LUT",
@@ -4074,6 +4278,117 @@
         "core_files": [
           "categories/post-processing/depth-cost/core/gate.frag.glsl",
           "categories/post-processing/depth-cost/core/gate.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "post-processing/xdog-flow-edges",
+      "title": "差分高斯与切线流轮廓 (DoG / XDoG / FDoG)",
+      "title_en": "Difference of Gaussians & Edge-Tangent-Flow XDoG (DoG / XDoG / FDoG)",
+      "category": "post-processing",
+      "tags": [
+        "post-processing",
+        "edge-detection",
+        "dog",
+        "xdog",
+        "fdog",
+        "structure-tensor",
+        "etf",
+        "lic",
+        "stylized",
+        "comic-ink",
+        "webgl2"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "render_to_texture",
+        "color_buffer_half_float"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 5,
+      "texture_taps": "Scharr 张量 8 + 张量双向模糊 2×11 + 正交差分高斯 15 + 切线流 LIC 双向积分 15（总计约 60 taps）",
+      "alu_level": "high",
+      "bandwidth_level": "high",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "相比 Sobel/Scharr 硬梯度阈值，XDoG 的锐化项 p 与双曲正切软过渡产出极富手绘笔触质感的连续粗细墨线；FDoG 沿切线流积分将断续虚线无缝连通并自动滤除孤立噪点。",
+      "sacrifices": "需要 5 个额外全屏后处理 Pass 与多张浮点 RT，对移动端带宽与采样预算压力远高于单 Pass Sobel；纯颜色空间的差分高斯仍会对高频棋盘纹理产生线条响应。",
+      "fallback_to": "post-processing/edge-detection",
+      "upgrade_to": "npr/kuwahara-painterly",
+      "porting_hazards": [
+        "double_gamma_encoding_in_urp",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/post-processing/xdog-flow-edges/meta.yaml",
+        "spec": "categories/post-processing/xdog-flow-edges/spec.md",
+        "core_files": [
+          "categories/post-processing/xdog-flow-edges/core/dog-pass.frag.glsl",
+          "categories/post-processing/xdog-flow-edges/core/fullscreen.vert.glsl",
+          "categories/post-processing/xdog-flow-edges/core/structure-tensor.frag.glsl",
+          "categories/post-processing/xdog-flow-edges/core/tensor-blur.frag.glsl",
+          "categories/post-processing/xdog-flow-edges/core/xdog-final.frag.glsl"
+        ]
+      }
+    },
+    {
+      "id": "post-processing/ascii-and-bayer-dither",
+      "title": "实时 ASCII 字符映射与 1-bit Bayer 抖动 (ASCII & Bayer Dither)",
+      "title_en": "Edge-Aware ASCII Typography & 1-Bit Ordered Bayer Dithering",
+      "category": "post-processing",
+      "tags": [
+        "post-processing",
+        "ascii",
+        "typography",
+        "bayer",
+        "dither",
+        "1-bit",
+        "retro",
+        "crt",
+        "stylized",
+        "webgl2"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "render_to_texture",
+        "depth_texture"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 1,
+      "texture_taps": "2（纯明度 ASCII / 变字号排版）| 5（1-bit Bayer + 4 邻域轮廓）| 10（边缘感知 ASCII：8 邻域 Sobel + 中心 + 字形图集）",
+      "alu_level": "low",
+      "bandwidth_level": "low",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "将边缘感知字符（| - / \\ 随 Sobel 切线方向自动替换轮廓）、瑞士编辑风变字号排版与位运算 1-bit Bayer 抖动整合于单 Pass 内，兼具极客终端美学与极低移动开销。",
+      "sacrifices": "屏幕空间晶格量化与 Bayer 矩阵在相机转动时会出现经典“纱窗滑移”感（可与 `npr/surface-stable-fractal-dither` 的 3D 表面稳定抖动直接对比这一本质差异）。",
+      "fallback_to": "post-processing/pixelize",
+      "upgrade_to": "npr/surface-stable-fractal-dither",
+      "porting_hazards": [
+        "screen_space_shower_door_artifact",
+        "double_gamma_encoding_in_urp",
+        "srp_batcher_cbuffer"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/post-processing/ascii-and-bayer-dither/meta.yaml",
+        "spec": "categories/post-processing/ascii-and-bayer-dither/spec.md",
+        "core_files": [
+          "categories/post-processing/ascii-and-bayer-dither/core/ascii-dither.frag.glsl",
+          "categories/post-processing/ascii-and-bayer-dither/core/fullscreen.vert.glsl"
         ]
       }
     },
@@ -6102,6 +6417,115 @@
       }
     },
     {
+      "id": "vfx-decals/silhouette-contour-ripples",
+      "title": "剪影 Mip 近似 2D SDF 与等高线扩散波",
+      "title_en": "Mip-Blurred Silhouette Approx-SDF & Contour Ripples",
+      "category": "vfx-decals",
+      "tags": [
+        "vfx",
+        "sdf",
+        "mipmap",
+        "contour",
+        "ripples",
+        "sonar",
+        "outline",
+        "screen-space",
+        "creative-coding",
+        "stylized"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "mipmap_lod_bias",
+        "derivatives"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 2,
+      "texture_taps": "合成 Pass 采样 1 次 G-Buffer + 4 个粗 Mip 级别 × 9-Tap 二项核 = 37 次纹理采样（粗 Mip 仅 16×9~64×36 像素，缓存命中率极高；极低端可降至 2 级 18 次）。",
+      "alu_level": "low",
+      "bandwidth_level": "low",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "无需多轮 JFA 或重型卷积即可在单次全屏 Pass 内实时生成光滑、无锯齿、随物体动态形变且支持多剪影自然融合的 2D 距离场等高线波纹；9-Tap 二项核彻底消除直接采样粗 Mip 的方块网格伪影。",
+      "sacrifices": "近似距离场本质上是多尺度低通模糊衰减而非严格欧氏 SDF，远距离等高线间距会随模糊衰减略微拉宽；受屏幕空间视口裁剪限制，移出画面的物体边界无法产生画面外扩散波。",
+      "fallback_to": "npr/screen-space-outline",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "mipmap_lod_clamping_and_square_artifacts",
+        "npot_mipmap_texel_aspect_drift"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/vfx-decals/silhouette-contour-ripples/meta.yaml",
+        "spec": "categories/vfx-decals/silhouette-contour-ripples/spec.md",
+        "core_files": [
+          "categories/vfx-decals/silhouette-contour-ripples/core/contour-ripples.frag.glsl",
+          "categories/vfx-decals/silhouette-contour-ripples/core/copy-mask.frag.glsl",
+          "categories/vfx-decals/silhouette-contour-ripples/core/fullscreen.vert.glsl",
+          "categories/vfx-decals/silhouette-contour-ripples/core/gbuf.frag.glsl",
+          "categories/vfx-decals/silhouette-contour-ripples/core/gbuf.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "vfx-decals/voxelized-particles",
+      "title": "WebGPU 体素化粒子与三线性自阴影遮蔽",
+      "title_en": "WebGPU Voxelized Particles & Trilinear Self-Occlusion",
+      "category": "vfx-decals",
+      "tags": [
+        "vfx",
+        "particles",
+        "voxel",
+        "webgpu",
+        "compute-shader",
+        "self-shadowing",
+        "ambient-occlusion",
+        "trilinear",
+        "volumetric",
+        "acerola"
+      ],
+      "min_api": "WebGPU_Vulkan_Metal",
+      "webgl_support": "webgpu",
+      "required_features": [
+        "compute_shader",
+        "3d_texture_or_tiled_atlas",
+        "storage_buffer_atomics"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 4,
+      "texture_taps": "光照烘焙 Pass 每体素执行 22 次太阳光线步进 + 20 次双环 3D 邻域采样；粒子光栅化阶段每片元仅 1 次硬件三线性 3D 纹理采样（地面投影额外 18 步体素阴影步进）。",
+      "alu_level": "medium",
+      "bandwidth_level": "high",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "彻底打破大规模粒子“扁平如纸屑”的通病：单次硬件三线性 3D 采样同时交付方向自阴影、三维体积 AO 与内部余烬散射，零画面闪烁、零深度排序开销，且云团可向地面投下真实动态体积投影。",
+      "sacrifices": "受固定三维包围盒（12m³）与体素网格分辨率限制，移出网格的粒子失去自阴影；在高度稀疏的 64³ 网格下若不开启三线性或 6 邻域预滤波，可能隐约看到体素步阶；需要 WebGPU Compute（非 WebGPU 环境自动回退至 WebGL2 解析阴影预览）。",
+      "fallback_to": "vfx-decals/gpu-compute-particles",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "webgpu_storage_texture_no_atomics_use_buffer",
+        "wgsl_discard_use_texturesamplelevel"
+      ],
+      "demo_mode": "webgpu",
+      "paths": {
+        "meta": "categories/vfx-decals/voxelized-particles/meta.yaml",
+        "spec": "categories/vfx-decals/voxelized-particles/spec.md",
+        "core_files": [
+          "categories/vfx-decals/voxelized-particles/core/voxel-particles.wgsl"
+        ]
+      }
+    },
+    {
       "id": "water/mobile-fresnel-water",
       "title": "移动端轻量双法线水体 (Mobile Fresnel & Flow-Map Water)",
       "title_en": "Zero-RT Forward Dual-Normal / Flow-Map Fresnel Water",
@@ -6920,6 +7344,65 @@
         "core_files": [
           "categories/3dgs/sdf-splat/core/scene.ts",
           "categories/3dgs/sdf-splat/core/splat.wgsl"
+        ]
+      }
+    },
+    {
+      "id": "3dgs/relight-soft-shadows",
+      "title": "3DGS 动态重光照与高斯软阴影（SuperSplat 真实训练资产）",
+      "title_en": "Relightable 3DGS & Soft Splat Shadows (SuperSplat Asset)",
+      "category": "3dgs",
+      "tags": [
+        "3dgs",
+        "gaussian-splatting",
+        "supersplat",
+        "playcanvas",
+        "relighting",
+        "soft-shadows",
+        "pcss",
+        "pbr",
+        "ewa",
+        "normals"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "float_texture_fetch",
+        "depth_texture"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 1,
+      "texture_taps": "顶点阶段对 4 张 512×178 RGBA32F 数据纹理做 texelFetch（免大缓冲重传）；片元阶段执行 16~24 次旋转 Vogel-Disk/PCSS 高斯软阴影采样。",
+      "alu_level": "high",
+      "bandwidth_level": "medium",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "采用真实 SuperSplat 训练的 3DGS 资产（自适应密化在琴弦、品丝、轮廓处天然收敛出精细扁平椭球），配合背前排序平滑 Alpha 混合彻底消除程序化采样圆盘越界与硬 discard 锯齿；支持与原始未打光 SuperSplat 画面实时分屏对比。",
+      "sacrifices": "半透明排序 Alpha 高斯需要按相机视角变化重排索引（9 万点约 1.1 ms CPU 计数排序），且真实拍摄的 3DGS 颜色里含有轻微原始摄影棚光照残留，重光照需借助本征反照率归一化近似解耦。",
+      "fallback_to": "3dgs/sdf-splat",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "colmap_y_down_rotation_and_covariance_flip",
+        "ewa_jacobian_frustum_tan_clamping",
+        "gaussian_shadow_acne_normal_offset"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/3dgs/relight-soft-shadows/meta.yaml",
+        "spec": "categories/3dgs/relight-soft-shadows/spec.md",
+        "core_files": [
+          "categories/3dgs/relight-soft-shadows/core/compressed-ply.ts",
+          "categories/3dgs/relight-soft-shadows/core/floor.frag.glsl",
+          "categories/3dgs/relight-soft-shadows/core/floor.vert.glsl",
+          "categories/3dgs/relight-soft-shadows/core/splat-ewa.frag.glsl",
+          "categories/3dgs/relight-soft-shadows/core/splat-ewa.vert.glsl",
+          "categories/3dgs/relight-soft-shadows/core/splat-shadow.frag.glsl",
+          "categories/3dgs/relight-soft-shadows/core/splat-shadow.vert.glsl"
         ]
       }
     }

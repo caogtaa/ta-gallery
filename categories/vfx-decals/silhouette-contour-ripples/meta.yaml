@@ -1,0 +1,66 @@
+id: vfx-decals/silhouette-contour-ripples
+title: 剪影 Mip 近似 2D SDF 与等高线扩散波
+title_en: Mip-Blurred Silhouette Approx-SDF & Contour Ripples
+category: vfx-decals
+order: 17
+tags:
+  - vfx
+  - sdf
+  - mipmap
+  - contour
+  - ripples
+  - sonar
+  - outline
+  - screen-space
+  - creative-coding
+  - stylized
+summary: "跳过耗时的 Jump Flooding 迭代，直接将 3D 物体剪影遮罩降采样写入硬件 Mipmap 金字塔，用 4 级粗 Mip 的 9-Tap 二项滤波低成本重建各向同性近似 2D 距离场，驱动屏幕空间 fwidth 抗锯齿等高线扩散波、多物体拓扑融合与内部法线条纹。"
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - mipmap_lod_bias
+    - derivatives
+  precision:
+    sdf_and_contours: mediump
+    normal_gbuffer: mediump
+
+mobile:
+  suitability: recommended
+  tier_guidance: 极适合移动端风格化战斗高亮、技能蓄力光环、声呐探测与 UI/3D 混合特效：Mip 金字塔基底取半分辨率仅占 25% 带宽，粗级别 4~7 级 Mip 体积仅有数千像素，9-Tap 采样几乎 100% 命中 L1 纹理缓存。
+  tbdr_notes: 仅需 1 张主视口法线/遮罩 G-Buffer 与 1 张半分辨率硬件 Mipmap 剪影链，免去 8~12 Pass 的 Jump Flooding (JFA) 或大半径分离高斯模糊；移动端还可把半分辨率遮罩改为 R8 单通道格式再省 75% 显存。
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 2
+  render_targets:
+    - { name: gbuf_normal_part_mask, scale: 1.0x, format: RGBA8, bytes_per_pixel: 4 }
+    - { name: silhouette_mip_pyramid, scale: 0.5x, format: RGBA8, bytes_per_pixel: 4 }
+  texture_taps_per_pixel: "合成 Pass 采样 1 次 G-Buffer + 4 个粗 Mip 级别 × 9-Tap 二项核 = 37 次纹理采样（粗 Mip 仅 16×9~64×36 像素，缓存命中率极高；极低端可降至 2 级 18 次）。"
+  alu_level: low
+  bandwidth_level: low
+  memory_notes: 1080p 下主 G-Buffer 约 8 MiB（若复用引擎已有法线/遮罩可零新增），半分辨率 Mip 金字塔（含全级链）仅约 2.7 MiB（改 R8 仅 0.67 MiB）。
+
+tradeoffs:
+  gains: 无需多轮 JFA 或重型卷积即可在单次全屏 Pass 内实时生成光滑、无锯齿、随物体动态形变且支持多剪影自然融合的 2D 距离场等高线波纹；9-Tap 二项核彻底消除直接采样粗 Mip 的方块网格伪影。
+  sacrifices: 近似距离场本质上是多尺度低通模糊衰减而非严格欧氏 SDF，远距离等高线间距会随模糊衰减略微拉宽；受屏幕空间视口裁剪限制，移出画面的物体边界无法产生画面外扩散波。
+  best_for: 风格化角色选定/受击光环、战术声呐/雷达扫描波纹、能量蓄力外扩波、品牌创意视觉与低开销 2D 轮廓光晕
+  avoid_when: 需要严格像素级欧氏距离测量的物理碰撞或需要超大屏幕外范围精确距离场的场合（应换用 Jump Flooding Algorithm）。
+  fallback_to: npr/screen-space-outline
+  upgrade_to: null
+
+porting_hazards:
+  - mipmap_lod_clamping_and_square_artifacts
+  - npot_mipmap_texel_aspect_drift
+
+demo:
+  mode: webgl2
+  scene: vfx-arena
+  entry: ./demo.ts
+  external_repos:
+    - engine: GLSL / WebGL2
+      title: s045pd / awesome-ai-art — icons-brand-creative-coding.glsl (MIT)
+      url: https://github.com/s045pd/awesome-ai-art/blob/main/shaders/icons-brand-creative-coding.glsl
+      notes: 原作 MIT 开源剪影等高线着色器，提出基于 Mipmap 9-Tap 二项滤波（softMask）低成本近似 2D 距离场并结合内部旋转法线条纹的巧妙管线。

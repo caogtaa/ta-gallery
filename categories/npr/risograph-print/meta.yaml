@@ -1,0 +1,67 @@
+id: npr/risograph-print
+title: 三色孔版印刷与套印错位 (Three-Ink Risograph Print)
+title_en: Three-Ink Risograph Print & Drum Misregistration
+category: npr
+order: 14
+tags:
+  - npr
+  - risograph
+  - halftone
+  - print
+  - subtractive-ink
+  - misregistration
+  - screen-angle
+  - dithering
+  - stylized
+  - webgl2
+summary: 用离屏视空间法线/剪影缓冲与 Mipmap 投影软阴影驱动三色半透明孔版印刷：日光黄、荧光粉、联邦蓝各自采用 15°/75° 防摩尔纹独立加网角，按滚筒套印错位偏移后经减色正片叠底与纸纹吸收合成，支持左键实时拖拽分色滚筒与底色镂空对照。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - render_to_texture
+    - screen_space_derivatives
+  precision:
+    gbuffer_uv: highp
+    halftone_screen: highp
+
+mobile:
+  suitability: recommended
+  tier_guidance: 仅需 2 张 RGBA8 离屏目标（视空间法线/剪影与 Mipmap 平面投影），后处理单 Pass 完成三色网点与减色叠印，中端及以上移动设备可流畅运行；低端机可将阴影缓冲降至半分辨率。
+  tbdr_notes: 离屏法线缓冲与后处理全屏采样需要一次 RT 写回与读取，但均采用轻量 4 字节 RGBA8 格式且无深度重建/大核模糊；9-tap softShadow 直接从 Mipmap 采样，纹理带宽极低。
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 2
+  render_targets:
+    - { name: gbuf_normal_mask, scale: "1", format: RGBA8, bytes_per_pixel: 4 }
+    - { name: planar_shadow_mip, scale: "1 + mip", format: RGBA8, bytes_per_pixel: 4 }
+  texture_taps_per_pixel: "11（2 次错位法线/剪影采样 + 9-tap Mipmap 软阴影采样）"
+  alu_level: low
+  bandwidth_level: low
+  memory_notes: 1080p 下两张 RGBA8 含 Mip 链约 18 MiB（移动端可降半分辨率投影至约 10 MiB），零外部贴图资产。
+
+tradeoffs:
+  gains: 精准再现真实孔版印刷（Risograph）的滚筒套印错位、独立加网角避摩尔纹、半透明油墨减色叠印（黄+粉=烈橙、黄+蓝=深绿）及可控底色镂空（Knockout）。
+  sacrifices: 因为各色版需要在不同屏幕偏移坐标独立采样物体剪影，必须付出离屏法线/剪影缓冲的 RT 带宽，无法纯单 Pass 前向完成几何级套印错位；屏幕空间网点在镜头剧烈移动时存在一定纱窗感。
+  best_for: 独立游戏绘本/海报过场、视觉小说 3D 静态道具展示、《蜘蛛侠：平行宇宙》系印刷风格化后处理
+  avoid_when: 要求网点严丝合缝贴合 3D 表面防滑移的高速第一人称动作镜头（建议改用表面稳定分形抖动）
+  fallback_to: npr/hatching-halftone
+  upgrade_to: npr/surface-stable-fractal-dither
+
+porting_hazards:
+  - screen_space_shower_door_artifact
+  - halftone_aliasing_fwidth_required
+  - double_gamma_encoding_in_urp
+
+demo:
+  mode: webgl2
+  scene: npr-stage
+  entry: ./demo.ts
+  external_repos:
+    - engine: WebGL2 / GLSL
+      title: s045pd / awesome-ai-art — Three-ink risograph (print-halftone-dither.glsl, MIT)
+      url: https://github.com/s045pd/awesome-ai-art/blob/main/shaders/print-halftone-dither.glsl
+      notes: 原作 MIT 三色孔版印刷茶壶着色器与离屏缓冲套印架构。

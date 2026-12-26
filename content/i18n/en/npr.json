@@ -4,6 +4,44 @@
     "description": "The full practical NPR stack: GLES 2.0 MatCap and cel ramps, inverted-hull outlines with smooth normals, hand-drawn hatching and halftone dots, depth-offset anime rim light, screen-space crease outlines, surface-stable 3D fractal dithering (Obra Dinn-style 1-bit and CMYK print), tonal ink landscapes, high-cost anisotropic Kuwahara painterly strokes, and a next-gen optical-flow stylization pipeline."
   },
   "techniques": {
+    "npr/risograph-print": {
+      "summary": "Deferred view-normal/mask and mipmapped planar-shadow buffers drive a three-ink Risograph print: Yellow, Fluorescent Pink, and Federal Blue use anti-moiré 15°/75° halftone screen angles, independent drum misregistration, subtractive multiply overprinting, cotton paper grain, and interactive LMB plate shifting.",
+      "mobileTier": "Uses only two lightweight RGBA8 offscreen targets (view-normal/mask + mipmapped planar shadow) and a single full-screen composite pass, running smoothly on mid-to-high-end mobile; lower the shadow target to half resolution on entry-level GPUs.",
+      "tbdrNotes": "Requires one offscreen write and read of RGBA8 buffers without depth reconstruction or wide blur kernels; the 9-tap soft shadow samples directly from hardware mipmaps for minimal bandwidth.",
+      "textureTaps": "11 (2 misregistered normal/mask lookups + 9-tap mipmapped soft shadow).",
+      "memoryNotes": "About 18 MiB at 1080p for both RGBA8 targets with mip chain (~10 MiB with half-res shadow); zero external textures.",
+      "gains": "Reproduces authentic Risograph drum misregistration, anti-moiré rotated screens, translucent subtractive overprint color mixing (pink+yellow=orange, blue+yellow=green), and tunable under-color knockout.",
+      "sacrifices": "True silhouette-level plate misregistration requires an offscreen G-buffer instead of a single forward pass; screen-space halftone dots show mild shower-door slip during fast camera motion.",
+      "bestFor": "Editorial 3D posters, illustrated indie-game cutscenes, and Spider-Verse-inspired graphic print stylization.",
+      "avoidWhen": "Fast first-person motion requiring surface-locked dots with zero screen-space slip (use Surface-Stable Fractal Dithering).",
+      "externalRepos": [
+        {
+          "engine": "WebGL2 / GLSL",
+          "title": "s045pd / awesome-ai-art — Three-ink risograph (print-halftone-dither.glsl, MIT)",
+          "url": "https://github.com/s045pd/awesome-ai-art/blob/main/shaders/print-halftone-dither.glsl",
+          "notes": "Original MIT three-ink Risograph teapot shader and deferred plate separation architecture."
+        }
+      ]
+    },
+    "npr/copperplate-engraving": {
+      "summary": "Deferred view-normal/depth/mask and mipmapped shadow buffers drive classical copperplate engraving: normal-bent variable-width burin lines carry tone in two inks, shadows receive secondary cross-hatching, 8-tap sampling carves silhouette and crease contours, and quantized 8 fps time produces hand-drawn line boil.",
+      "mobileTier": "Only two RGBA8 targets and one composite pass; zero external stroke textures. On low-end mobile, reduce contour sampling from 8 taps to 4 taps.",
+      "tbdrNotes": "Compact 4-byte RGBA8 buffers avoid floating-point bandwidth; all variable-width burin strokes evaluate analytically in ALU with fwidth anti-aliasing.",
+      "textureTaps": "18 (1 center normal/depth lookup + 8-tap contour ring + 9-tap mipmapped soft shadow).",
+      "memoryNotes": "About 18 MiB at 1080p with zero external texture assets.",
+      "gains": "Conveys rich 3D volume using just two flat ink colors via continuous line-width modulation and normal curvature bending; quantized 8/12 fps line boil coherently animates silhouettes, strokes, and shadows together.",
+      "sacrifices": "Screen-space burin pitch and wobble require a deferred G-buffer and careful fwidth anti-aliasing at far zoom; two-tone ink sacrifices full albedo color differentiation.",
+      "bestFor": "Engraved/woodcut indie games (Pentiment / Obra Dinn lineage), historical illustration cutscenes, and editorial 3D showcases.",
+      "avoidWhen": "Full-color PBR differentiation or rock-steady industrial CAD inspection.",
+      "externalRepos": [
+        {
+          "engine": "WebGL2 / GLSL",
+          "title": "s045pd / awesome-ai-art — Cobalt copperplate (landing-portfolio-showcase.glsl, MIT)",
+          "url": "https://github.com/s045pd/awesome-ai-art/blob/main/shaders/landing-portfolio-showcase.glsl",
+          "notes": "Original MIT cobalt copperplate teapot shader and 8 fps line boil study (inspired by Longgrass)."
+        }
+      ]
+    },
     "npr/toon-sss": {
       "summary": "Move the toon threshold to compare narrow and broad scattering bands, transmission and unmodified skin.",
       "mobileTier": "Reduce shadow resolution before checking close-ups.",

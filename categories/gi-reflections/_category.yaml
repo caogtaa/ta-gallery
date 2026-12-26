@@ -43,3 +43,6 @@ decision_guide:
   - scenario: 接收间接光的运动物体
     recommended_id: gi-reflections/probe-cycle
     reason: 在六个时段间插值两处 L2 球谐探针，查看同一组移动物体如何接收左右墙面的色溢。
+  - scenario: 零贴图虹彩镀膜 / 油膜 / 肥皂泡 / 科幻铬金属展示台
+    recommended_id: gi-reflections/thin-film-chrome
+    reason: 零纹理采样与零离屏 RT，用纯 ALU 程序化摄影棚软箱结合 Belcour-Barla 物理薄膜干涉与艺术余弦相位模型实时对比。

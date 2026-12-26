@@ -144,6 +144,9 @@ export interface QuickCompare {
 }
 
 export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
+  '3dgs': [
+    { label: '3DGS 动态重光照与软阴影 vs WebGPU 像素泵房烘焙', label_en: 'Relightable 3DGS & soft shadows vs WebGPU SDF splat bake', leftId: '3dgs/relight-soft-shadows', rightId: '3dgs/sdf-splat' },
+  ],
   shadows: [
     { label: '硬边 Planar vs 软边 PCF', label_en: 'Hard Planar vs soft PCF', leftId: 'shadows/planar-shadow', rightId: 'shadows/pcf-shadow' },
     { label: 'PCF vs 接触硬化 PCSS', label_en: 'PCF vs contact-hardening PCSS', leftId: 'shadows/pcf-shadow', rightId: 'shadows/pcss-shadow' },
@@ -155,12 +158,16 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
     { label: '光线步进 vs Froxel 体积雾', label_en: 'Raymarch vs froxel volumetrics', leftId: 'fog/raymarched-volumetric-fog', rightId: 'fog/froxel-volumetric-fog' },
   ],
   npr: [
+    { label: '三色 Risograph 孔版 vs 钴蓝铜版雕刻', label_en: 'Three-ink Risograph vs cobalt copperplate', leftId: 'npr/risograph-print', rightId: 'npr/copperplate-engraving' },
+    { label: '三色孔版印刷 vs 基础排线网点', label_en: 'Risograph print vs cross-hatching halftone', leftId: 'npr/risograph-print', rightId: 'npr/hatching-halftone' },
     { label: '双层散射 vs 原始控影', label_en: 'Dual-band scattering vs face shadows', leftId: 'npr/toon-sss', rightId: 'npr/face-shadow-lab' },
     { label: '面部投影 vs 深度边缘光', label_en: 'Face shadows vs depth rim', leftId: 'npr/face-shadow-lab', rightId: 'npr/anime-character-npr' },
     { label: '法线外扩 vs 屏幕空间描边', label_en: 'Inverted hull vs screen-space outline', leftId: 'npr/inverted-hull-outline', rightId: 'npr/screen-space-outline' },
     { label: '赛璐璐角色 vs 油画滤镜', label_en: 'Cel character vs painterly filter', leftId: 'npr/anime-character-npr', rightId: 'npr/kuwahara-painterly' },
   ],
   'post-processing': [
+    { label: 'FDoG / XDoG 切线流墨线 vs Sobel 边缘检测', label_en: 'FDoG / XDoG flow edges vs Sobel edge detection', leftId: 'post-processing/xdog-flow-edges', rightId: 'post-processing/edge-detection' },
+    { label: '边缘感知 ASCII / Bayer 抖动 vs 几何像素化', label_en: 'ASCII & Bayer dither vs geometric pixelize', leftId: 'post-processing/ascii-and-bayer-dither', rightId: 'post-processing/pixelize' },
     { label: '色彩映射 vs 双重 Kawase 辉光', label_en: 'Tonemapping vs dual Kawase bloom', leftId: 'post-processing/tonemapping-lut', rightId: 'post-processing/dual-kawase-bloom' },
     { label: 'SSAO/GTAO vs 图像模糊与景深', label_en: 'SSAO/GTAO vs image blur & DoF', leftId: 'post-processing/ssao-gtao', rightId: 'post-processing/image-blur' },
     { label: '故障艺术 vs 边缘检测霓虹', label_en: 'Glitch art vs neon edge detection', leftId: 'post-processing/glitch-art', rightId: 'post-processing/edge-detection' },
@@ -200,6 +207,7 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
     { label: '无限投影海面 vs 水下过渡', label_en: 'Projected ocean vs underwater split', leftId: 'water/projected-grid-ocean', rightId: 'water/underwater-transition' },
   ],
   'gi-reflections': [
+    { label: '零贴图薄膜干涉铬 vs Split-Sum PBR IBL', label_en: 'Thin-film procedural studio vs split-sum IBL', leftId: 'gi-reflections/thin-film-chrome', rightId: 'gi-reflections/specular-ibl-splitsum' },
     { label: '双光照贴图 vs 多时段 SH', label_en: 'Dual lightmaps vs SH cycle', leftId: 'gi-reflections/lightmap-cycle', rightId: 'gi-reflections/probe-cycle' },
     { label: '盒投影 CubeMap vs SSR', label_en: 'Box-projected cubemap vs SSR', leftId: 'gi-reflections/box-projected-cubemap', rightId: 'gi-reflections/screen-space-reflections' },
     { label: '球谐探针 vs 半分辨率 SSGI', label_en: 'SH probes vs half-res SSGI', leftId: 'gi-reflections/spherical-harmonics-gi', rightId: 'gi-reflections/screen-space-gi' },
@@ -214,6 +222,8 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
     { label: 'GPU 实例化飞溅 vs 法线扰动涟漪', label_en: 'Instanced splashes vs ripple normals', leftId: 'rain/streak-splash', rightId: 'rain/wet-pavement' },
   ],
   'vfx-decals': [
+    { label: 'WebGPU 体素化粒子自阴影 vs 百万粒子深度碰撞', label_en: 'WebGPU voxelized particle shadows vs 1M depth particles', leftId: 'vfx-decals/voxelized-particles', rightId: 'vfx-decals/gpu-compute-particles' },
+    { label: '剪影 Mip 等高线扩散波 vs 噪声燃烧溶解', label_en: 'Mip silhouette contour ripples vs burn-edge dissolve', leftId: 'vfx-decals/silhouette-contour-ripples', rightId: 'vfx-decals/dissolve-burn-edge' },
     { label: 'WebGPU 3D 力场火焰 vs 2D 流体火把', label_en: 'WebGPU 3D force-field fire vs 2D fluid fire', leftId: 'vfx-decals/force-field-fire', rightId: 'vfx-decals/fluid-fire' },
     { label: 'WebGPU 3D 力场火焰 vs 3D 像素篝火', label_en: 'WebGPU 3D force-field fire vs 3D pixel campfire', leftId: 'vfx-decals/force-field-fire', rightId: 'vfx-decals/pixel-campfire' },
     { label: '3D 体积像素篝火 vs 2D 流体火把', label_en: '3D pixel campfire vs 2D fluid fire', leftId: 'vfx-decals/pixel-campfire', rightId: 'vfx-decals/fluid-fire' },

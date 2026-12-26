@@ -50,3 +50,9 @@ decision_guide:
   - scenario: 定位片元和深度瓶颈
     recommended_id: post-processing/depth-cost
     reason: 固定镜头和层数，切换提交顺序、深度预绘与材质路径，比较热力图和 GPU 时间。
+  - scenario: 漫画/钢笔/炭笔手绘连续轮廓与水彩墨线（替代硬梯度 Sobel）
+    recommended_id: post-processing/xdog-flow-edges
+    reason: 用结构张量切线流（ETF）引导垂直边缘差分高斯并沿流线 LIC 积分，结合 Winnemöller XDoG 软截断产出连贯手绘墨线。
+  - scenario: 黑客 ASCII 字符终端、瑞士编辑风变字号排版与 1-bit Bayer 复古桌面
+    recommended_id: post-processing/ascii-and-bayer-dither
+    reason: 单 Pass 零外部资产实现 Sobel 边缘感知方向 ASCII、变字号字母网格与 2×2/4×4/8×8 位运算 Bayer 抖动。

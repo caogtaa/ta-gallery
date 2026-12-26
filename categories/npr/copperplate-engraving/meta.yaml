@@ -1,0 +1,66 @@
+id: npr/copperplate-engraving
+title: 铜版雕刻变宽线纹与 8 FPS 线抖动 (Cobalt Copperplate Engraving)
+title_en: Copperplate Variable-Width Engraving & Quantized Line Boil
+category: npr
+order: 15
+tags:
+  - npr
+  - engraving
+  - copperplate
+  - woodcut
+  - hatching
+  - line-boil
+  - outline
+  - stylized
+  - webgl2
+summary: 用离屏法线/深度/剪影缓冲驱动古典铜版雕刻：刻线沿表面法线曲率弯曲并以单线线宽连续编码明暗，暗部自动切入交叉刻刀，辅以 8 邻域剪影折痕勾线与 8 FPS（拍三）量化时间手绘线抖动（Line Boil）。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - render_to_texture
+    - screen_space_derivatives
+  precision:
+    gbuffer_uv: highp
+    line_phase: highp
+
+mobile:
+  suitability: recommended
+  tier_guidance: 仅需 2 张轻量 RGBA8 离屏缓冲，单全屏 Pass 完成变宽刻线、交叉排线、8 邻域轮廓与量化抖动；移动端可将轮廓采样从 8 方向缩减为 4 方向进一步节省采样带宽。
+  tbdr_notes: 离屏法线/深度缓冲与 Mipmap 投影均为 4 字节 RGBA8，无浮点高带宽 RT；刻线求值全在 ALU 内通过 fract + fwidth 完成，零外部笔触贴图。
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 2
+  render_targets:
+    - { name: gbuf_normal_depth_mask, scale: "1", format: RGBA8, bytes_per_pixel: 4 }
+    - { name: planar_shadow_mip, scale: "1 + mip", format: RGBA8, bytes_per_pixel: 4 }
+  texture_taps_per_pixel: "18（1 次主体采样 + 8 方向轮廓/深度跳变采样 + 9-tap Mipmap 软投影）"
+  alu_level: low
+  bandwidth_level: low
+  memory_notes: 1080p 下约 18 MiB（零贴图资产），支持任意缩放不变模糊的程序化刻刀线条。
+
+tradeoffs:
+  gains: 仅靠双色（钴蓝/奶油或羊皮纸/墨黑）即可通过单线线宽与法线曲率弯曲还原高度立体的三维明暗体积；量化 8/12 FPS 线抖动同时扭曲剪影、刻线与外轮廓，还原传统逐帧动画拍二/拍三的活手绘质感。
+  sacrifices: 屏幕空间坐标级线抖动与刻线间距依赖离屏 G-Buffer 采样，高倍远景缩放时极细密刻线仍需配合 fwidth 抗锯齿抑制闪烁；相比多色油画，双色版画对材质固有色区分较弱。
+  best_for: 版画/古籍插画风独立游戏（《Pentiment》《Return of the Obra Dinn》系）、叙事过场、历史/海洋题材 3D 展示页
+  avoid_when: 需要丰富彩色 PBR 纹理区分或严格静态无抖动的精密工业预览
+  fallback_to: npr/hatching-halftone
+  upgrade_to: npr/ink-wash
+
+porting_hazards:
+  - screen_space_shower_door_artifact
+  - halftone_aliasing_fwidth_required
+  - double_gamma_encoding_in_urp
+
+demo:
+  mode: webgl2
+  scene: npr-stage
+  entry: ./demo.ts
+  external_repos:
+    - engine: WebGL2 / GLSL
+      title: s045pd / awesome-ai-art — Cobalt copperplate (landing-portfolio-showcase.glsl, MIT)
+      url: https://github.com/s045pd/awesome-ai-art/blob/main/shaders/landing-portfolio-showcase.glsl
+      notes: 原作 MIT 钴蓝铜版雕刻茶壶着色器与 8 FPS 线抖动参考（灵感源自 Longgrass 铜版页脚）。

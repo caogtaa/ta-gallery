@@ -1,0 +1,70 @@
+id: post-processing/ascii-and-bayer-dither
+title: 实时 ASCII 字符映射与 1-bit Bayer 抖动 (ASCII & Bayer Dither)
+title_en: Edge-Aware ASCII Typography & 1-Bit Ordered Bayer Dithering
+category: post-processing
+order: 13
+tags:
+  - post-processing
+  - ascii
+  - typography
+  - bayer
+  - dither
+  - 1-bit
+  - retro
+  - crt
+  - stylized
+  - webgl2
+summary: 零外部字体与贴图资产：启动时程序化烘焙 10 阶明度 + 4 向矢量边缘字符图集与编辑风字母图集，实时切换 Sobel 边缘感知 ASCII 终端、纯明度 ASCII、awesome-ai-art 瑞士编辑风变字号排版及 2×2/4×4/8×8 位运算 1-bit Bayer 桌面抖动。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - render_to_texture
+    - depth_texture
+  precision:
+    cell_coords: highp
+    bayer_bitwise: highp
+
+mobile:
+  suitability: recommended
+  tier_guidance: 单全屏后处理 Pass、低纹理带宽、纯整数位运算 Bayer 矩阵，中低端移动设备均可满帧运行；低端机切换纯明度 ASCII（每像素 2 taps）或 1-bit Bayer 抖动开销最低。
+  tbdr_notes: 零中间多 Pass 缓冲，晶格量化采样使同一字符/粗像素块内所有片元命中完全相同的屏幕 UV，L1 Texture Cache 命中率极高；可并入 Uber-Post 消除额外拷贝。
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 1
+  render_targets:
+    - { name: scene_hdr_depth, scale: "1", format: RGBA16F + D24, bytes_per_pixel: 12 }
+  texture_taps_per_pixel: "2（纯明度 ASCII / 变字号排版）| 5（1-bit Bayer + 4 邻域轮廓）| 10（边缘感知 ASCII：8 邻域 Sobel + 中心 + 字形图集）"
+  alu_level: low
+  bandwidth_level: low
+  memory_notes: 启动一次性程序化生成 896×64 ASCII 字形图集（约 224 KB）与 512×64 字母图集（约 128 KB），零外部二进制文件。
+
+tradeoffs:
+  gains: 将边缘感知字符（| - / \ 随 Sobel 切线方向自动替换轮廓）、瑞士编辑风变字号排版与位运算 1-bit Bayer 抖动整合于单 Pass 内，兼具极客终端美学与极低移动开销。
+  sacrifices: 屏幕空间晶格量化与 Bayer 矩阵在相机转动时会出现经典“纱窗滑移”感（可与 `npr/surface-stable-fractal-dither` 的 3D 表面稳定抖动直接对比这一本质差异）。
+  best_for: 黑客/赛博终端视角、复古 Macintosh 1-bit 风格独立游戏、艺术化过场转场与交互式字符画展厅
+  avoid_when: 需要高清晰小字阅读或严禁镜头移动产生网点滑移的第一人称长时游玩画面
+  fallback_to: post-processing/pixelize
+  upgrade_to: npr/surface-stable-fractal-dither
+
+porting_hazards:
+  - screen_space_shower_door_artifact
+  - double_gamma_encoding_in_urp
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: post-stage
+  entry: ./demo.ts
+  external_repos:
+    - engine: WebGL2 / GLSL
+      title: s045pd / awesome-ai-art — Editorial typography & 1-bit desktop (MIT)
+      url: https://github.com/s045pd/awesome-ai-art/tree/main/shaders
+      notes: 站内原版 MIT 变字号排版（editorial-typography.glsl）与 8×8 位运算 Bayer 1-bit 桌面（retro-os-pixel.glsl）。
+    - engine: WebGL / Shader
+      title: CameronFoxly — Interactive Edge-Aware ASCII Shader Reference
+      url: https://x.com/CameronFoxly/status/1995549662997303693
+      notes: awesome-ai-art 站内收录的实时交互式 ASCII 字符着色器视觉线索。

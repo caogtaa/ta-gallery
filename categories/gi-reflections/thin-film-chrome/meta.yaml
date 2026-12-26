@@ -1,0 +1,67 @@
+id: gi-reflections/thin-film-chrome
+title: 薄膜干涉与程序化摄影棚铬金属 (Thin-Film Iridescence & Procedural Studio)
+title_en: Thin-Film Interference & Procedural Studio Chrome
+category: gi-reflections
+order: 9
+tags:
+  - gi
+  - reflections
+  - thin-film
+  - iridescence
+  - chrome
+  - procedural-env
+  - belcour-barla
+  - airy
+  - dispersion
+  - mobile
+  - webgl2
+summary: 零纹理采样、零离线 CubeMap：在纯 ALU 程序化摄影棚软箱环境中实时对比物理 Belcour-Barla 多重反射薄膜干涉（Airy 级数 + 真实纳米膜厚/折射率）、awesome-ai-art 艺术余弦相位模型与纯铬金属基线，并支持左键拖拽旋转影棚灯阵与膜厚涟漪。
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: []
+  precision:
+    world_pos_and_vectors: highp
+    thin_film_airy: highp
+
+mobile:
+  suitability: recommended
+  tier_guidance: 零纹理采样、零额外离屏 Pass、零显存占用的纯算术材质方案；移动端中低端机可一键切至艺术余弦相位模型（约 12 ALU），中高端机可直接跑完整 Belcour-Barla 二阶 Airy 物理干涉（约 35 ALU）。
+  tbdr_notes: 无任何 RT 切换与贴图采样，完全驻留 TBDR 片上寄存器，彻底避免 CubeMap 带宽与 L1 纹理缓存抖动；需注意 Belcour-Barla 高斯方差项量级达 1e9，在移动端务必对 phase 与 opd 保留 highp 避免 FP16 溢出。
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: "0（零贴图纯 ALU：程序化软箱环境 + 解析粗糙度柔化 + 解析薄膜干涉）"
+  alu_level: medium
+  bandwidth_level: low
+  memory_notes: 0 字节环境贴图与 0 字节离屏缓冲，仅需标准场景几何顶点缓冲。
+
+tradeoffs:
+  gains: 彻底摆脱 HDRI / CubeMap 显存与加载开销；物理模式精准还原不同介质折射率（肥皂泡/氟化镁/二氧化钛）随膜厚从彩环到高厚度自然退饱和的光学规律；解析软箱柔化可连续调节镜面到拉丝缎面。
+  sacrifices: 程序化影棚只适合展示台、兵器/载具检视、奇幻油膜或局部高光补充，无法反射真实复杂关卡建筑与动态角色（大场景需配合 Box Cubemap 或 SSR）。
+  best_for: 角色装甲虹彩镀膜、油膜水洼、肥皂泡、甲虫外壳、科幻全息兵器、零贴图产品展示台与移动高性价比金属材质
+  avoid_when: 需要精准反射真实室内建筑布局或动态移动物体的写实镜面地板
+  fallback_to: gi-reflections/box-projected-cubemap
+  upgrade_to: gi-reflections/specular-ibl-splitsum
+
+porting_hazards:
+  - double_gamma_encoding_in_urp
+  - srp_batcher_cbuffer
+
+demo:
+  mode: webgl2
+  scene: gi-gallery
+  entry: ./demo.ts
+  external_repos:
+    - engine: WebGL2 / GLSL
+      title: s045pd / awesome-ai-art — Thin-film chrome (webgl-shaders-3d.glsl, MIT)
+      url: https://github.com/s045pd/awesome-ai-art/blob/main/shaders/webgl-shaders-3d.glsl
+      notes: 站内原版 MIT 薄膜虹彩铬茶壶着色器与程序化影棚反射思路。
+    - engine: Cross-Engine / Paper
+      title: Belcour & Barla (SIGGRAPH 2017) — A Practical Extension to Microfacet Theory for the Modeling of Varying Iridescence
+      url: https://belcour.github.io/blog/research/publication/2017/05/01/brdf-thin-film.html
+      notes: 工业界标准物理薄膜干涉论文，glTF KHR_materials_iridescence、UE5 Substrate 与 Filament 的底层数学基础。

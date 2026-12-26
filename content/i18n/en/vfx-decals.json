@@ -124,6 +124,50 @@
         }
       ]
     },
+    "vfx-decals/silhouette-contour-ripples": {
+      "summary": "Skips multi-pass Jump Flooding by downsampling a 3D silhouette into a hardware mipmap pyramid and applying a 4-octave 9-tap binomial kernel to reconstruct a smooth approximate 2D SDF for outward-rippling fwidth-AA iso-contours, multi-object contour merging, and normal-guided interior stripes.",
+      "mobileTier": "Well suited for stylized mobile combat highlights, charging auras, sonar scans, and UI/3D overlays: the half-res mip base uses 25% bandwidth, and coarse LOD 4-7 textures fit entirely in L1 cache.",
+      "tbdrNotes": "Requires only one viewport normal/mask G-Buffer plus a half-res hardware mipmap chain (no 8-12 pass JFA or wide separable blurs). Converting the half-res mask to single-channel R8 cuts memory by another 75% on mobile.",
+      "textureTaps": "1 G-Buffer read + 4 coarse mip levels × 9-tap binomial kernel = 37 cached taps per pixel (reducible to 2 levels / 18 taps on low tiers).",
+      "memoryNotes": "~8 MiB for the main RGBA8 G-Buffer at 1080p (zero extra when reusing engine normals/masks) plus ~2.7 MiB for the half-res mip chain (0.67 MiB as R8).",
+      "gains": "Produces smooth, anti-aliased, organically merging 2D SDF contour ripples in a single fullscreen composite pass with zero JFA iterations; the 9-tap binomial tent eliminates blocky bilinear mip grid artifacts.",
+      "sacrifices": "The multi-scale blur field is an approximate distance field rather than exact Euclidean SDF, so far-field contour spacing widens gradually; clipped off-screen silhouettes cannot emit ripples back into frame.",
+      "bestFor": "Stylized target/hit auras, tactical sonar scans, spell charging pulses, creative-coding visualizers, and low-cost 2D silhouette halos.",
+      "avoidWhen": "Exact pixel-level Euclidean distance measurement or wide off-screen SDF reach is required (upgrade to Jump Flooding Algorithm).",
+      "externalRepos": [
+        {
+          "engine": "GLSL / WebGL2",
+          "title": "s045pd / awesome-ai-art — icons-brand-creative-coding.glsl (MIT)",
+          "url": "https://github.com/s045pd/awesome-ai-art/blob/main/shaders/icons-brand-creative-coding.glsl",
+          "notes": "Original MIT-licensed shader introducing the 9-tap mip-blurred silhouette distance field (softMask) with outward-rippling contours and rotating normal stripes."
+        }
+      ]
+    },
+    "vfx-decals/voxelized-particles": {
+      "summary": "Simulates 32K to 262K persistent GPU particles in WebGPU Compute, brute-force voxelizes them every frame with lock-free atomicAdd into a 3D grid, bakes directional sun self-shadowing, 14-direction 3D volumetric AO, and ember bounce, and shades opaque sphere-impostor particles with a single hardware trilinear 3D lookup.",
+      "mobileTier": "Desktop/console volumetric particle lighting architecture; for mobile, shrink the voxel grid to 48³-64³, cap particles at 16K-32K, and stagger lighting bake across alternate frames.",
+      "tbdrNotes": "Opaque depth-writing sphere impostors avoid sorting 262K translucent particles completely. Primary bandwidth sits in the 96³ 3D RGBA16F density and lighting volumes (~21 MiB) plus the 22-step sun transmittance march.",
+      "textureTaps": "Lighting bake runs 22 sun raymarch taps + 20 dual-ring 3D AO taps per voxel; particle shading needs only 1 hardware trilinear 3D texture sample per fragment (floor shadow adds 18 voxel taps).",
+      "memoryNotes": "At 96³: 6.75 MiB atomic voxel buffer + 13.5 MiB dual 3D RGBA16F volumes + 8.0 MiB 262K particle pool (~28.3 MiB total; ~14 MiB at 64³, ~56 MiB at 128³).",
+      "gains": "Eliminates flat confetti-like particle clouds in one shot: a single trilinear 3D lookup delivers flicker-free directional self-shadowing, deep 3D crevice AO, warm internal ember scatter, and real-time volumetric floor shadows with zero sorting.",
+      "sacrifices": "Bound to a fixed 3D voxel bounding box (12m³); coarse 64³ grids without trilinear filtering reveal visible voxel stepping; requires WebGPU Compute (falls back to an analytic WebGL2 preview).",
+      "bestFor": "Volcanic ash plumes, imploding dust storms, billowing debris clouds, bioluminescent spore swarms, and stylized or realistic volumetric GPU particle clouds.",
+      "avoidWhen": "Kilometer-scale sparse rain or snow covering huge open worlds (use camera-aligned froxels or screen-space lighting instead).",
+      "externalRepos": [
+        {
+          "engine": "Unity / Compute Shader",
+          "title": "@Acerola_t — Brute-Force Voxelized Particles & Trilinear Occlusion",
+          "url": "https://x.com/Acerola_t/status/1840892424312553550",
+          "notes": "Acerola's brute-force voxelized particle self-shadowing and trilinear volumetric occlusion technique."
+        },
+        {
+          "engine": "Web / Curation",
+          "title": "s045pd / awesome-ai-art — Particle & Voxel Shading Index",
+          "url": "https://s045pd.github.io/awesome-ai-art/",
+          "notes": "awesome-ai-art curated index linking to voxelized particle lighting references."
+        }
+      ]
+    },
     "vfx-decals/force-field-fire": {
       "summary": "Real-time WebGPU Compute 3D dual-grid Eulerian gas simulation: full-res MacCormack gas advection, half-res velocity and 32-bit float pressure projection, divergence-free Kolmogorov turbulence, smoke born from cooling fire, diffused 3D fire light volumes with zero traditional lights, and 1,000 GPU sparks wrapping a draggable spherical shield.",
       "mobileTier": "Desktop/console-class 3D volumetric fluid VFX; use 2D fluid fire or motion-vector flipbooks on mobile. Integrated GPUs can start at the 128×64×64 voxel preset.",

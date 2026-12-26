@@ -4,6 +4,56 @@
     "description": "Ten major post-processing families unifying modern HDR pipelines with QianMo's X-PostProcessing-Library (sub-algorithms switched via technique controls): Color Adjustment & Tonemapping/LUT, Dual Kawase Bloom, SSAO/GTAO, Image Blur & Bokeh DoF (11 modes), Glitch Art (10 cyberpunk modes), Geometric Pixelize (8 modes), Edge Detection & Neon Contours (7 modes), Vignette & CRT Framing (5 modes), FXAA 3.11, and TAA/FSR2."
   },
   "techniques": {
+    "post-processing/xdog-flow-edges": {
+      "summary": "Computes a smoothed Structure Tensor to extract the Edge Tangent Flow (ETF), evaluates orthogonal Difference of Gaussians across edges, integrates along curved streamlines (LIC), and applies Winnemöller's XDoG soft tanh threshold — comparing FDoG ink, isotropic XDoG, classic DoG, watercolor comic ink, and dual-tone engraving.",
+      "mobileTier": "Multi-pass full-screen floating-point filtering (Structure Tensor + separable blur + orthogonal DoG + LIC) fits PC, console, and flagship mobile; on mid-tier mobile, run the tensor and flow passes at half resolution or fall back to two-pass isotropic XDoG.",
+      "tbdrNotes": "The full FDoG pipeline writes and reads four intermediate FP16 targets; in production, share the smoothed structure tensor pass with Anisotropic Kuwahara to amortize TBDR bandwidth.",
+      "textureTaps": "8 (Scharr tensor) + 2x11 (separable tensor blur) + 15 (orthogonal DoG) + 15 (curved LIC streamline) (~60 taps total).",
+      "memoryNotes": "Four full-screen RGBA16F targets take ~64 MiB at 1080p; running the structure tensor at half resolution cuts ~40% of bandwidth.",
+      "gains": "Produces continuous, expressive pen-and-ink strokes far beyond hard Sobel thresholds; XDoG's sharpening term and soft tanh ramp preserve tonal thickness while FDoG streamline integration heals broken dashes and removes isolated pixel noise.",
+      "sacrifices": "Requires five extra full-screen passes and floating-point RTs, far heavier than single-pass Sobel; color-space DoG still reacts to high-contrast checkerboard textures.",
+      "bestFor": "Comic-book and pen-and-ink stylization, artistic cutscenes, and painterly pipelines paired with Anisotropic Kuwahara.",
+      "avoidWhen": "Bandwidth-constrained mid/low-end mobile gameplay or strictly texture-immune 3D outlines (use Depth+Normal outlines).",
+      "externalRepos": [
+        {
+          "engine": "Cross-Engine / Paper",
+          "title": "Winnemöller, Kyprianidis & Olsen (2012) — XDoG: An eXtended Difference-of-Gaussians Compendium",
+          "url": "https://users.cs.northwestern.edu/~ago820/color2gray/xdog.pdf",
+          "notes": "Foundational paper introducing extended Difference of Gaussians and soft-threshold stylization."
+        },
+        {
+          "engine": "Unity / Video",
+          "title": "Acerola — Difference of Gaussians & Flow-Based XDoG Breakdown",
+          "url": "https://x.com/Acerola_t/status/1858735672611541301",
+          "notes": "Real-time DoG and Flow-Based XDoG post-processing breakdown surfaced from awesome-ai-art."
+        }
+      ]
+    },
+    "post-processing/ascii-and-bayer-dither": {
+      "summary": "Zero external fonts or textures: bakes a 14-slot luminance + directional-edge ASCII atlas and bold editorial letter atlas at startup, switching live between Sobel edge-aware ASCII (| - / \\), classic luminance ASCII, awesome-ai-art Swiss scaled typography, and bitwise 2×2/4×4/8×8 1-bit Bayer dithering.",
+      "mobileTier": "Single full-screen pass with low bandwidth and bitwise Bayer math runs smoothly on all mobile tiers; pure luminance ASCII (2 taps) and 1-bit Bayer dithering are especially cheap on low-end GPUs.",
+      "tbdrNotes": "No intermediate passes; cell-quantized sampling gives high L1 texture cache coherence across every fragment inside a glyph or fat pixel, and can fold directly into Uber-Post.",
+      "textureTaps": "2 (luminance ASCII / scaled typography) | 5 (1-bit Bayer + 4-neighbor contour) | 10 (edge-aware ASCII: 8 Sobel taps + center + glyph atlas).",
+      "memoryNotes": "Startup procedural Canvas2D atlases take ~352 KB total with zero external binary assets.",
+      "gains": "Unifies directional edge-aligned ASCII silhouettes, Swiss editorial scaled-letter posters, and zero-LUT bitwise 1-bit Bayer dithering in one lightweight pass.",
+      "sacrifices": "Screen-space cell quantization and Bayer matrices exhibit classic shower-door slip during camera rotation (compare directly against npr/surface-stable-fractal-dither).",
+      "bestFor": "Hacker/CRT terminals, 1984 1-bit retro indie games, stylized transitions, and interactive typographic showcases.",
+      "avoidWhen": "Long-session first-person play requiring fine UI legibility or surface-locked dithering without screen slip.",
+      "externalRepos": [
+        {
+          "engine": "WebGL2 / GLSL",
+          "title": "s045pd / awesome-ai-art — Editorial typography & 1-bit desktop (MIT)",
+          "url": "https://github.com/s045pd/awesome-ai-art/tree/main/shaders",
+          "notes": "Original MIT scaled-letter typography (editorial-typography.glsl) and bitwise 8×8 Bayer 1-bit desktop (retro-os-pixel.glsl)."
+        },
+        {
+          "engine": "WebGL / Shader",
+          "title": "CameronFoxly — Interactive Edge-Aware ASCII Shader Reference",
+          "url": "https://x.com/CameronFoxly/status/1995549662997303693",
+          "notes": "Interactive ASCII shader reference surfaced from awesome-ai-art."
+        }
+      ]
+    },
     "post-processing/depth-cost": {
       "summary": "Fix the view and layer count. Change submission order, prepass and fragment work, then compare coverage with GPU time.",
       "mobileTier": "Fix the camera for comparisons",

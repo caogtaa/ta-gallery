@@ -1,0 +1,78 @@
+id: 3dgs/relight-soft-shadows
+title: 3DGS 动态重光照与高斯软阴影（SuperSplat 真实训练资产）
+title_en: Relightable 3DGS & Soft Splat Shadows (SuperSplat Asset)
+category: 3dgs
+order: 2
+tags:
+  - 3dgs
+  - gaussian-splatting
+  - supersplat
+  - playcanvas
+  - relighting
+  - soft-shadows
+  - pcss
+  - pbr
+  - ewa
+  - normals
+summary: "加载 PlayCanvas / SuperSplat 真实训练压缩的 90,854 个 3D 高斯资产（guitar.compressed.ply，1.41 MiB），执行完整 Zwicker/Kerbl EWA 3D 协方差投影与 4096 桶背前深度排序平滑 Alpha 混合，并以每个真实高斯的协方差最短主轴作为法线，实现动态太阳 PBR 重光照、自阴影与地面 PCSS 软阴影及左键交互点光源。"
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - float_texture_fetch
+    - depth_texture
+  precision:
+    ewa_projection: highp
+    relighting_pbr: mediump
+
+mobile:
+  suitability: conditional
+  tier_guidance: 9 万级真实 3DGS 经 SuperSplat 块量化压缩后仅占 1.41 MiB 磁盘与约 5.8 MiB 浮点数据纹理；移动端建议将 ShadowMap 设为 512²、切换 16-Tap Vogel-Disk PCF，并在静止相机下复用排序与阴影缓存。
+  tbdr_notes: 排序后的平滑 Alpha 高斯在重叠区域存在中等至偏高 Overdraw，但按相机朝向增量触发 4096 桶计数排序（静止相机 0 ms CPU 排序）且阴影图仅在光源变化时重绘，整体带宽远低于每帧全量延迟 MRT。
+  early_z_impact: none
+  overdraw_risk: high
+
+cost_profile:
+  extra_passes: 1
+  render_targets:
+    - { name: splat_shadow_depth, scale: "1024² (on light change)", format: D24, bytes_per_pixel: 4 }
+  texture_taps_per_pixel: "顶点阶段对 4 张 512×178 RGBA32F 数据纹理做 texelFetch（免大缓冲重传）；片元阶段执行 16~24 次旋转 Vogel-Disk/PCSS 高斯软阴影采样。"
+  alu_level: high
+  bandwidth_level: medium
+  memory_notes: 磁盘资产 guitar.compressed.ply 仅 1.41 MiB；运行时 4 张 512×178 RGBA32F 纹理约 5.8 MiB + 排序索引缓冲 0.35 MiB + 1024² 阴影深度图 4 MiB。
+
+tradeoffs:
+  gains: 采用真实 SuperSplat 训练的 3DGS 资产（自适应密化在琴弦、品丝、轮廓处天然收敛出精细扁平椭球），配合背前排序平滑 Alpha 混合彻底消除程序化采样圆盘越界与硬 discard 锯齿；支持与原始未打光 SuperSplat 画面实时分屏对比。
+  sacrifices: 半透明排序 Alpha 高斯需要按相机视角变化重排索引（9 万点约 1.1 ms CPU 计数排序），且真实拍摄的 3DGS 颜色里含有轻微原始摄影棚光照残留，重光照需借助本征反照率归一化近似解耦。
+  best_for: 真实扫描商品/乐器/文物 3DGS 资产的动态布光展示、PlayCanvas / SuperSplat 交互式重光照与阴影融合、真实 3DGS 协方差主轴法线诊断
+  avoid_when: 无 WebGL2 浮点纹理支持的极低端设备，或要求物理级精确本征材质分解的影视离线重照明。
+  fallback_to: 3dgs/sdf-splat
+  upgrade_to: null
+
+porting_hazards:
+  - colmap_y_down_rotation_and_covariance_flip
+  - ewa_jacobian_frustum_tan_clamping
+  - gaussian_shadow_acne_normal_offset
+
+demo:
+  mode: webgl2
+  scene: splat-workshop
+  entry: ./demo.ts
+  external_repos:
+    - engine: PlayCanvas / MIT
+      title: PlayCanvas Engine — guitar.compressed.ply & SuperSplat Compressed PLY Decoder
+      url: https://github.com/playcanvas/engine/blob/main/examples/assets/splats/guitar.compressed.ply
+      notes: 本演示直接内置并实时解码 PlayCanvas 官方 MIT 仓库中由 SuperSplat 2.7.1 生成的 90,854 高斯吉他压缩资产。
+    - engine: PlayCanvas / Live Demo
+      title: PlayCanvas Official 3DGS + Physics + Dynamic Relighting & Shadows Demo
+      url: https://playcanv.as/p/SooIwZE8/
+      notes: PlayCanvas 官方在线可交互 3DGS 动态重光照、夜景切换（N 键）与软阴影演示。
+    - engine: PlayCanvas / Tool
+      title: SuperSplat Editor (playcanvas/supersplat)
+      url: https://superspl.at/editor
+      notes: 浏览器端 3DGS 检查、剪辑与压缩工具（支持 .compressed.ply 与 .sog）。
+    - engine: SIGGRAPH 2024 / Paper
+      title: Huang et al. — 2D Gaussian Splatting for Geometrically Accurate Radiance Fields (2DGS)
+      url: https://surfsplatting.github.io/
+      notes: 解析扁平高斯面片最短协方差主轴与视角一致深度/法线重建的经典论文。
