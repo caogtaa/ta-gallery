@@ -900,6 +900,24 @@
   },
   {
     "kind": "technique",
+    "id": "gi-reflections/parallax-ice-and-frosted-glass",
+    "parent": "gi-reflections",
+    "title": "多层视差冰裂纹与夹丝磨砂折射玻璃",
+    "title_en": "Multi-Layer Parallax Ice Cracks & Wired Frosted Glass",
+    "keywords": [
+      "refraction",
+      "frosted-glass",
+      "wired-glass",
+      "ice",
+      "parallax",
+      "mip-blur",
+      "dispersion",
+      "architectural",
+      "interactive"
+    ]
+  },
+  {
+    "kind": "technique",
     "id": "navigation/grid-astar-jps",
     "parent": "navigation",
     "title": "网格 A* 与 JPS 跳点寻路 (Grid A* & JPS)",
@@ -1316,6 +1334,60 @@
       "outline",
       "stylized",
       "webgl2"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "npr/glitter-quicksand-card",
+    "parent": "npr",
+    "title": "多层视差流麻卡片与随机微闪片 BRDF",
+    "title_en": "Multi-Layer Parallax Quicksand Card & Micro-Flake Glitter BRDF",
+    "keywords": [
+      "glitter",
+      "micro-flake",
+      "iridescence",
+      "holographic",
+      "parallax",
+      "quicksand",
+      "tarot",
+      "card",
+      "interactive"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "npr/realistic-sssss-skin-hair",
+    "parent": "npr",
+    "title": "写实 5S 分离次表面皮肤与 Kajiya-Kay 双高光发丝",
+    "title_en": "Realistic 5S Separable SSS Skin & Dual-Lobe Anisotropic Hair",
+    "keywords": [
+      "sssss",
+      "skin",
+      "subsurface-scattering",
+      "hair",
+      "kajiya-kay",
+      "marschner",
+      "anisotropic",
+      "ggx",
+      "character",
+      "interactive"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "npr/silk-thin-shell-translucency",
+    "parent": "npr",
+    "title": "薄壳透光蚕茧与三维丝光纤维",
+    "title_en": "Thin-Shell Silk Translucency & 3D Micro-Fiber Shells",
+    "keywords": [
+      "translucency",
+      "thin-shell",
+      "silk",
+      "fibers",
+      "shell-fur",
+      "anisotropic",
+      "cocoon",
+      "interactive"
     ]
   },
   {
@@ -2678,6 +2750,24 @@
   },
   {
     "kind": "technique",
+    "id": "vfx-decals/metaball-slime-jelly",
+    "parent": "vfx-decals",
+    "title": "3D Smooth-Min 柔体史莱姆与内部气泡折射",
+    "title_en": "3D Smooth-Min Metaball Slime Jelly & Internal Bubbles",
+    "keywords": [
+      "metaball",
+      "sdf",
+      "smooth-min",
+      "refraction",
+      "beer-lambert",
+      "slime",
+      "soft-body",
+      "interactive",
+      "vfx"
+    ]
+  },
+  {
+    "kind": "technique",
     "id": "water/mobile-fresnel-water",
     "parent": "water",
     "title": "移动端轻量双法线水体 (Mobile Fresnel & Flow-Map Water)",
@@ -2971,6 +3061,24 @@
       "divergence",
       "multiscale",
       "gpu-particles",
+      "webgl2"
+    ]
+  },
+  {
+    "kind": "technique",
+    "id": "water/bioluminescent-wake",
+    "parent": "water",
+    "title": "蓝眼泪夜海 · 剪切激发荧光尾流",
+    "title_en": "Bioluminescent Ocean Wake (Blue Tears)",
+    "keywords": [
+      "water",
+      "bioluminescence",
+      "blue-tears",
+      "wake",
+      "ocean",
+      "kelvin-wake",
+      "night",
+      "interactive",
       "webgl2"
     ]
   },

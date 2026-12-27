@@ -1,0 +1,64 @@
+id: gi-reflections/parallax-ice-and-frosted-glass
+title: 多层视差冰裂纹与夹丝磨砂折射玻璃
+title_en: Multi-Layer Parallax Ice Cracks & Wired Frosted Glass
+category: gi-reflections
+order: 10
+tags:
+  - refraction
+  - frosted-glass
+  - wired-glass
+  - ice
+  - parallax
+  - mip-blur
+  - dispersion
+  - architectural
+  - interactive
+summary: 面向冰雪场景与现代建筑材质的高性价比透射渲染管线：单张 0.75× 硬件 Mipmap 抓屏缓冲（配合 7-Tap 黄金螺旋抖动采样消除方块感）同步驱动两类经典光学材质——左侧冰晶块按冰折射率 1.31 步进 4 层 Snell 视差 Voronoi 内部裂纹、气泡与 Beer-Lambert 冰蓝深浅吸收；右侧夹丝玻璃在玻璃夹层内嵌入 45° 菱形钢丝网并叠加磨砂微粒、RGB 色散、斜向高光带与可选长虹竖向压花波纹。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - render_to_texture
+  precision:
+    refraction: highp
+    lighting: mediump
+mobile:
+  suitability: recommended
+  tier_guidance: 仅 1 张 0.75×（低配可降至 0.5×）硬件 Mipmap RGBA8 抓屏目标，利用硬件三线性 Mip 链配合少量黄金角抖动即可取代多趟高斯模糊实现平滑磨砂散景；冰裂纹可按档位从 4 层缩减为 2 层。
+  tbdr_notes: 抓屏后立即生成硬件 Mip 金字塔，避免全屏多趟 Separable Blur 的多次 TBDR Tile 写回；务必勿在离屏 setRenderTarget 后调用画布级 setViewport 以免高 DPI 裁切。
+  early_z_impact: none
+  overdraw_risk: low
+cost_profile:
+  extra_passes: 1
+  render_targets:
+    - name: Opaque_Scene_Grab_Mip
+      scale: "0.75× (mipmapped)"
+      format: RGBA8
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: 透射片元 7-Tap 黄金螺旋 Mip 采样（支持 RGB 色散）；冰体 4 层程序化 Voronoi 视差裂纹零外部贴图
+  alu_level: medium
+  bandwidth_level: low
+  memory_notes: 单张 0.75× RGBA8 含 Mip 链显存占用约 2–4 MiB，零外部二进制纹理。
+tradeoffs:
+  gains: 一张硬件 Mip 抓屏同时优雅覆盖“清晰冰体深层视差裂纹”与“高粗糙度磨砂夹丝/长虹压花玻璃”两大高频材质需求，无需 4–6 趟后处理高斯模糊即可获得柔和羽化的磨砂散景。
+  sacrifices: 单次屏幕抓屏无法折射视锥外或物体背后的被遮挡几何；4 层实时 Voronoi 在极低端移动 GPU 上建议烘焙为 1 张单通道裂纹高度/边缘贴图以节省 ALU。
+  best_for: 冰雪场景水晶/冰块、建筑磨砂与夹丝/长虹玻璃隔断、药水瓶/冻结护盾与高质感透明 UI 面板
+  avoid_when: 不允许任何 CopyColor 抓屏带宽的超低端机（请降级为静态盒投影 CubeMap 假折射）
+  fallback_to: gi-reflections/box-projected-cubemap
+  upgrade_to: null
+porting_hazards:
+  - "磨砂玻璃采样高阶 Mip（LOD 3–5）时若只做单次双线性采样会出现明显块状格纹，务必叠加 5–7 次黄金螺旋微偏移混合消除块状伪影。"
+  - "离屏抓屏目标务必严格按原生 RT 像素尺寸渲染，不要重复乘以 DPR；主画面透射采样屏幕坐标须减去视口原点偏移 uVpOrigin 以兼容分屏模式。"
+demo:
+  mode: webgl2
+  scene: ice-glass-lab
+  entry: ./demo.ts
+  external_repos:
+    - title: HCD · Visual Worlds #71 夹丝玻璃 · 朦胧折射 (FROSTED MESH / LIVE · FX 04)
+      engine: WebGL2 · Shader Lab
+      url: https://hcd-visual-worlds.pages.dev/
+      notes: 45° 菱形嵌入钢丝网、磨砂微粒羽化光球与斜向高光带的参考来源。
+    - title: HCD · Visual Worlds #37 冰材质2 / #216 冰效果 (Benyful)
+      engine: Unity · URP / ASE
+      url: https://www.bilibili.com/video/BV1r48u6rEre/
+      notes: 冰块蓝青次表面渐变、圆角白边高光与多层视差内部冰裂纹的参考来源。

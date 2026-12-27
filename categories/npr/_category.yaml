@@ -62,3 +62,12 @@ decision_guide:
   - scenario: 古典铜版画 / 木刻雕版 / 8 FPS 手绘拍三线抖动风格
     recommended_id: npr/copperplate-engraving
     reason: 仅用双色油墨以法线弯曲的变宽刻线连续编码立体明暗，配合暗部交叉刻刀、8 邻域折痕轮廓与 8/12 FPS 量化时间线抖动。
+  - scenario: 抽卡 SSR 流麻卡片、金属闪粉车漆与视角闪烁微片材质
+    recommended_id: npr/glitter-quicksand-card
+    reason: 零离屏 RT 前向着色实现 PMMA 折射多层视差、全息彩虹衍射、离散随机微片 BRDF 及 1,600 颗黏性流沙闪粉颗粒。
+  - scenario: 写实/半写实次时代角色面部特写（5S 皮肤次表面 + 发丝双高光）
+    recommended_id: npr/realistic-sssss-skin-hair
+    reason: 用 WebGL2 MRT 分离漫反射与高光，对皮肤执行 2 趟 11-Tap 深度双边 Jimenez 5S 卷积同时保留锐利 GGX 毛孔与 Kajiya-Kay R/TRT 发丝双高光带。
+  - scenario: 蚕茧/丝绸灯笼/薄翼花瓣等薄壳背面透光与三维立体微纤维轮廓
+    recommended_id: npr/silk-thin-shell-translucency
+    reason: 零离屏 RT 前向渲染结合 Barré-Brisebois 薄壳透射、14 层同心交叉编织丝光微纤维壳与 460 根飞散游丝。

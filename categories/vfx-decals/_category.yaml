@@ -19,6 +19,9 @@ comparison_axes:
     description: 片元 discard 触发 Late-ZS 隔离策略、Multi-GrabPass 爆炸合并、Reversed-Z 深度差反转与 GPU Compute 粒子 Additive 免排序取舍
 
 decision_guide:
+  - scenario: 风格化果冻史莱姆、液态融合粘连颈、内部悬浮气泡/发光体与 Beer-Lambert 透光吸收
+    recommended_id: vfx-decals/metaball-slime-jelly
+    reason: 在零离屏 RT 单 Pass 中以紧凑包围球早退求解 3D 三次多项式 Smooth-Min 距离场，结合双界面 Snell 折射、Beer-Lambert 翡翠吸收与内部 3D 气泡/萤眼解析求交。
   - scenario: 数千至上万个动画角色、无双杂兵潮或刚体坍塌需要压榨至单个 GPU Instanced DrawCall 且零 CPU 骨骼开销
     recommended_id: vfx-decals/vat-instanced-animation
     reason: 将多套关节与刚体破碎动画的位置与法线烘焙进 324 KB 的双 216×96 RGBA16F 顶点动画纹理，以 texelFetch 帧间插值在 1 次 DrawCall 内驱动万级错峰动画军团。

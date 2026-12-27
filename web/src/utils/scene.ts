@@ -6,12 +6,17 @@ const SCENE_PRESETS: Record<string, SceneCameraPreset> = {
   'fog-valley': 'fog-valley',
   'ink-garden': 'ink-garden',
   'npr-stage': 'npr-stage',
+  'tarot-card': 'tarot-card',
+  'skin-hair-studio': 'skin-hair-studio',
+  'silk-cocoon': 'silk-cocoon',
   'post-stage': 'post-stage',
   'terrain-ridge': 'terrain-ridge',
   'foliage-meadow': 'foliage-meadow',
   'nav-arena': 'nav-arena',
   'water-cove': 'water-cove',
+  'biolum-bay': 'biolum-bay',
   'gi-gallery': 'gi-gallery',
+  'ice-glass-lab': 'ice-glass-lab',
   'rain-court': 'rain-court',
   'rain-glass': 'rain-glass',
   'sky-vista': 'sky-vista',
@@ -20,6 +25,7 @@ const SCENE_PRESETS: Record<string, SceneCameraPreset> = {
   'sakura-paint': 'sakura-paint',
   'jfa-water': 'jfa-water',
   'vat-legion': 'vat-legion',
+  'slime-garden': 'slime-garden',
 };
 
 export const usesAoi = (id: string) => ['npr/face-shadow-lab','rain/character-rain','npr/toon-sss'].includes(id);
@@ -41,7 +47,11 @@ export function scenePresetFor(scene: string, ...techniques: string[]): SceneCam
   if (techniques.some(usesAoi) && techniques.every(id => !id || usesAoi(id))) return 'npr-portrait';
   const printStudios = ['npr/risograph-print', 'npr/copperplate-engraving'];
   if (techniques.some(id => printStudios.includes(id)) && techniques.every(id => !id || printStudios.includes(id))) return 'print-studio';
+  if (techniques.includes('npr/glitter-quicksand-card') && techniques.every(id => !id || id === 'npr/glitter-quicksand-card')) return 'tarot-card';
+  if (techniques.includes('npr/realistic-sssss-skin-hair') && techniques.every(id => !id || id === 'npr/realistic-sssss-skin-hair')) return 'skin-hair-studio';
+  if (techniques.includes('npr/silk-thin-shell-translucency') && techniques.every(id => !id || id === 'npr/silk-thin-shell-translucency')) return 'silk-cocoon';
   if (techniques.includes('gi-reflections/thin-film-chrome') && techniques.every(id => !id || id === 'gi-reflections/thin-film-chrome')) return 'thin-film-chrome';
+  if (techniques.includes('gi-reflections/parallax-ice-and-frosted-glass') && techniques.every(id => !id || id === 'gi-reflections/parallax-ice-and-frosted-glass')) return 'ice-glass-lab';
   if (techniques.includes('3dgs/relight-soft-shadows') && techniques.every(id => !id || id === '3dgs/relight-soft-shadows')) return 'splat-relight';
   if (techniques.includes('vfx-decals/force-field-fire') && techniques.every(id => !id || id === 'vfx-decals/force-field-fire')) return 'force-field-fire';
   if (techniques.includes('vfx-decals/silhouette-contour-ripples') && techniques.every(id => !id || id === 'vfx-decals/silhouette-contour-ripples')) return 'contour-ripples';
@@ -49,6 +59,7 @@ export function scenePresetFor(scene: string, ...techniques: string[]): SceneCam
   if (techniques.includes('sky-clouds/sdf-localized-cloud') && techniques.every(id => !id || id === 'sky-clouds/sdf-localized-cloud')) return 'nimbus-cloud';
   if (techniques.includes('rain/rain-on-glass') && techniques.every(id => !id || id === 'rain/rain-on-glass')) return 'rain-glass';
   if (techniques.includes('vfx-decals/vat-instanced-animation') && techniques.every(id => !id || id === 'vfx-decals/vat-instanced-animation')) return 'vat-legion';
+  if (techniques.includes('vfx-decals/metaball-slime-jelly') && techniques.every(id => !id || id === 'vfx-decals/metaball-slime-jelly')) return 'slime-garden';
   if (techniques.includes('vfx-decals/jfa-exact-2d-sdf') && techniques.every(id => !id || id === 'vfx-decals/jfa-exact-2d-sdf')) return 'jfa-water';
   if (techniques.includes('vfx-decals/realtime-uv-mesh-painting') && techniques.every(id => !id || id === 'vfx-decals/realtime-uv-mesh-painting')) return 'sakura-paint';
   if (techniques.includes('vfx-decals/black-hole-lensing') && techniques.every(id => !id || id === 'vfx-decals/black-hole-lensing')) return 'black-hole';
@@ -59,6 +70,7 @@ export function scenePresetFor(scene: string, ...techniques: string[]): SceneCam
   if (scene === 'fog-valley' && techniques.includes('fog/interactive-ground-fog')) return 'fog-basin';
   if (scene === 'water-cove' && techniques.includes('water/cascaded-fft-ocean')) return 'open-ocean';
   if (scene === 'water-cove' && techniques.includes('water/wet-foam') && techniques.every(id => !id || id === 'water/wet-foam')) return 'wet-foam';
+  if (techniques.includes('water/bioluminescent-wake') && techniques.every(id => !id || id === 'water/bioluminescent-wake')) return 'biolum-bay';
   if (scene === 'water-cove' && techniques.includes('water/tidal-shallows')) return 'tidal-shallows';
   return SCENE_PRESETS[scene] ?? 'shadow-gym';
 }

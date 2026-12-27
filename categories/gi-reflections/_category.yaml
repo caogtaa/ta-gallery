@@ -46,3 +46,6 @@ decision_guide:
   - scenario: 零贴图虹彩镀膜 / 油膜 / 肥皂泡 / 科幻铬金属展示台
     recommended_id: gi-reflections/thin-film-chrome
     reason: 零纹理采样与零离屏 RT，用纯 ALU 程序化摄影棚软箱结合 Belcour-Barla 物理薄膜干涉与艺术余弦相位模型实时对比。
+  - scenario: 冰雪晶块深层裂纹视差 / 建筑磨砂、夹丝与长虹压花折射玻璃
+    recommended_id: gi-reflections/parallax-ice-and-frosted-glass
+    reason: 单张 0.75× 硬件 Mipmap 抓屏配合 7-Tap 黄金螺旋抖动同时驱动 4 层 Snell 冰裂纹视差与 45° 嵌入菱形夹丝磨砂玻璃折射。

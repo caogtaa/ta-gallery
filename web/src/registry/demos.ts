@@ -165,6 +165,18 @@ const DEMO_LOADERS: Record<string, (valley: ValleyLayout) => Promise<TechniqueFa
     const mod = await import('@categories/npr/copperplate-engraving/demo');
     return mod.createCopperplateEngravingRuntime;
   },
+  'npr/glitter-quicksand-card': async () => {
+    const mod = await import('@categories/npr/glitter-quicksand-card/demo');
+    return mod.createGlitterQuicksandCardRuntime;
+  },
+  'npr/realistic-sssss-skin-hair': async () => {
+    const mod = await import('@categories/npr/realistic-sssss-skin-hair/demo');
+    return mod.createRealisticSssssSkinHairRuntime;
+  },
+  'npr/silk-thin-shell-translucency': async () => {
+    const mod = await import('@categories/npr/silk-thin-shell-translucency/demo');
+    return mod.createSilkThinShellTranslucencyRuntime;
+  },
   'npr/surface-stable-fractal-dither': async () => {
     const mod = await import('@categories/npr/surface-stable-fractal-dither/demo');
     return mod.createSurfaceStableFractalDitherRuntime;
@@ -345,6 +357,10 @@ const DEMO_LOADERS: Record<string, (valley: ValleyLayout) => Promise<TechniqueFa
     const mod = await import('@categories/water/wet-foam/demo');
     return mod.createWetFoamRuntime;
   },
+  'water/bioluminescent-wake': async () => {
+    const mod = await import('@categories/water/bioluminescent-wake/demo');
+    return mod.createBioluminescentWakeRuntime;
+  },
   'water/tidal-shallows': async () => {
     const mod = await import('@categories/water/tidal-shallows/demo');
     return mod.createTidalShallows;
@@ -362,6 +378,10 @@ const DEMO_LOADERS: Record<string, (valley: ValleyLayout) => Promise<TechniqueFa
   'gi-reflections/thin-film-chrome': async () => {
     const mod = await import('@categories/gi-reflections/thin-film-chrome/demo');
     return mod.createThinFilmChromeRuntime;
+  },
+  'gi-reflections/parallax-ice-and-frosted-glass': async () => {
+    const mod = await import('@categories/gi-reflections/parallax-ice-and-frosted-glass/demo');
+    return mod.createParallaxIceAndFrostedGlassRuntime;
   },
   'gi-reflections/box-projected-cubemap': async () => {
     const mod = await import('@categories/gi-reflections/box-projected-cubemap/demo');
@@ -433,6 +453,10 @@ const DEMO_LOADERS: Record<string, (valley: ValleyLayout) => Promise<TechniqueFa
   'vfx-decals/vat-instanced-animation': async () => {
     const mod = await import('@categories/vfx-decals/vat-instanced-animation/demo');
     return mod.createVatInstancedAnimationRuntime;
+  },
+  'vfx-decals/metaball-slime-jelly': async () => {
+    const mod = await import('@categories/vfx-decals/metaball-slime-jelly/demo');
+    return mod.createMetaballSlimeJellyRuntime;
   },
   'vfx-decals/silhouette-contour-ripples': async () => {
     const mod = await import('@categories/vfx-decals/silhouette-contour-ripples/demo');

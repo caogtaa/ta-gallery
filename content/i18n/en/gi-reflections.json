@@ -147,6 +147,31 @@
           "notes": "Unity 6 URP's production APV supports brick streaming, virtual offsets against leaks, and day/night blending; HDRP provides native DXR/SSGI pipelines."
         }
       ]
+    },
+    "gi-reflections/parallax-ice-and-frosted-glass": {
+      "summary": "A single 0.75x hardware-mipmapped grab-pass refraction pipeline (with 7-tap golden-angle jitter to eliminate coarse mip blocking) unifying two architectural and crystal materials: a beveled glacial ice monolith with 4-layer Snell-refracted Voronoi internal cracks, frozen bubbles, and Beer-Lambert teal absorption, paired with an architectural frosted glass partition embedding a 45° parallax diamond wire-mesh lattice, RGB dispersion, diagonal glare streak, and optional fluted ribs.",
+      "mobileTier": "Uses only one 0.75x (or 0.5x on low-tier) mipmapped RGBA8 grab buffer, replacing expensive multi-pass Gaussian blurs with hardware trilinear mip levels plus lightweight golden-spiral jitter; ice cracks scale cleanly from 4 layers to 2.",
+      "tbdrNotes": "Generating hardware mips directly on the grab RT avoids multi-pass separable blur tile resolves; never call canvas-level setViewport after binding an offscreen RT on HiDPI screens.",
+      "textureTaps": "7 golden-spiral mip-filtered grab taps per transmissive pixel (with optional chromatic dispersion); 4 procedural Voronoi ice crack strata need zero external textures.",
+      "memoryNotes": "One 0.75x mipmapped RGBA8 target uses ~2-4 MiB VRAM with zero external binary assets.",
+      "gains": "One lean mip-grab pass covers both deep refractive glacial ice cracks and frosted wired/fluted architectural glass with soft feathered bokeh and crisp metallic wire highlights.",
+      "sacrifices": "Screen-space grab refraction cannot see occluded geometry behind the pane; ultra-low-end mobile GPUs should bake the 4-layer Voronoi cracks into a single-channel crack mask texture.",
+      "bestFor": "Glacial ice blocks & crystals, architectural frosted/wired/fluted glass partitions, potion bottles, ice shields, and frosted glass UI.",
+      "avoidWhen": "Ultra-budget mobile targets forbidding CopyColor grab bandwidth (fall back to gi-reflections/box-projected-cubemap).",
+      "externalRepos": [
+        {
+          "title": "HCD · Visual Worlds #71 Wired Frosted Glass (FROSTED MESH / LIVE · FX 04)",
+          "engine": "WebGL2 · Shader Lab",
+          "url": "https://hcd-visual-worlds.pages.dev/",
+          "notes": "Visual reference for the 45° embedded diamond wire lattice, stochastic frosted grain bokeh orbs, and diagonal glare sweep."
+        },
+        {
+          "title": "HCD · Visual Worlds #37 Ice Material 2 / #216 Ice Shader (Benyful)",
+          "engine": "Unity · URP / ASE",
+          "url": "https://www.bilibili.com/video/BV1r48u6rEre/",
+          "notes": "Visual reference for the translucent blue-cyan ice cube, bright beveled rim highlights, and layered internal parallax cracks."
+        }
+      ]
     }
   }
 }

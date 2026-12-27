@@ -235,6 +235,87 @@
           "notes": "Uses the Unity 6 URP motion-vector pass texture to temporally stabilize and bilaterally reproject screen-space strokes."
         }
       ]
+    },
+    "npr/glitter-quicksand-card": {
+      "summary": "A zero-offscreen-RT forward pipeline for 3D acrylic quicksand cards and micro-flake glitter BRDFs: refracts view rays through PMMA acrylic (IOR 1.49) across 3 physical parallax depth layers (starry backplate, golden astrolabe rings, foreground foil artwork), layered with view-dependent holographic rainbow diffraction, dual-scale stochastic micro-flake specular glints, and 1,600 Stokes-drag viscous quicksand particles stirred by LMB clicks/drags.",
+      "mobileTier": "Zero offscreen render targets, zero screen-grab bandwidth, and only 3 draw calls (backdrop, 3D acrylic slab, and 1,600 point-sprite micro-flakes), making it ideal for mobile gacha SSR cards, metallic flake car paint, and festive glitter costumes.",
+      "tbdrNotes": "No offscreen render-target switches; all parallax layers, holographic diffraction, and stochastic flake evaluations execute inside a single forward fragment pass.",
+      "textureTaps": "0 texture fetches (fully procedural micro-flake hash normals, celestial astrolabe SDFs, and spectral diffraction; production cards swap the foreground foil for 1 RGBA artwork map).",
+      "memoryNotes": "Zero offscreen RT VRAM; only a ~45 KB dynamic vertex buffer for 1,600 drifting quicksand glitter particles.",
+      "gains": "Delivers genuine 3D refracted parallax depth, rainbow holographic foil sweeping smoothly with tilt, sharp view-triggered micro-flake glints, and tactile viscous glitter settling with gravity inversion in 1 forward pass.",
+      "sacrifices": "Point-sprite particles clamp at hardware max point size in extreme close-ups; procedural tarot artwork demonstrates the shader math while production art plugs in hand-painted layers.",
+      "bestFor": "Gacha SSR & tarot acrylic quicksand cards, metallic flake paint, snow/cosmetic glitter BRDFs, and 3D collectible UI.",
+      "avoidWhen": "Large architectural glass refracting live 3D background geometry behind the pane (use gi-reflections/parallax-ice-and-frosted-glass).",
+      "externalRepos": [
+        {
+          "title": "HCD · Visual Worlds #16 Yuehua · Tarot Quicksand Acrylic Card (Arcana)",
+          "engine": "WebGL2 · Three.js",
+          "url": "https://hcd-visual-worlds.pages.dev/experiments/arcana/",
+          "notes": "Visual and interaction reference for the 3D smoky acrylic slab, THE MOON / THE STAR / THE ROSE presets, holographic foil sheen, and shakeable viscous glitter."
+        },
+        {
+          "title": "Discrete Stochastic Microfacet Models (Jakob et al., SIGGRAPH 2014)",
+          "engine": "SIGGRAPH Paper",
+          "url": "https://www.cs.cornell.edu/projects/stochastic-sg14/",
+          "notes": "Foundational discrete micro-flake normal distribution model behind view-dependent glitter and metallic flake glints."
+        }
+      ]
+    },
+    "npr/realistic-sssss-skin-hair": {
+      "summary": "An industrial portrait shader pipeline combining Jimenez 2015 2-pass Separable Subsurface Scattering (5S) with Kajiya-Kay/Marschner dual-lobe anisotropic hair: a WebGL2 MRT pass decouples diffuse skin irradiance from specular highlights so an 11-tap depth-bilateral RGB Gaussian kernel softens nose/cheek/lip shadow terminators with hemoglobin red-shift while preserving crisp dual-lobe GGX micro-pores and R + TRT dual hair sheen bands.",
+      "mobileTier": "Mobile targets can trim the 5S kernel to 7 taps at half resolution over stenciled skin pixels or fall back to Pre-Integrated Skin LUTs; Kajiya-Kay dual-lobe hair runs cleanly in a single forward pass.",
+      "tbdrNotes": "MRT RGBA16F attachments plus 2 separable full-screen blur passes carry high tile bandwidth; production character pipelines use stencil tests to restrict 5S passes strictly to skin pixels.",
+      "textureTaps": "11 color + 11 depth bilateral taps per horizontal/vertical 5S pass (non-skin pixels early-out after 2 taps).",
+      "memoryNotes": "Reuses the existing Mixamo Michelle.glb asset (0 KB added binaries); allocates viewport-sized MRT and H/V half-float blur targets.",
+      "gains": "Unlike stylized toon SSS or pre-integrated LUTs, screen-space 5S softens real geometric shadow edges around nostrils, eyelids, and lips while keeping oily skin pore specular sharp and hair specular bands distinctly shifted.",
+      "sacrifices": "Requires MRT diffuse/specular splitting and 2 separable blur passes; without depth-bilateral guards, facial features would bleed onto eyes or dark backgrounds.",
+      "bestFor": "Realistic character look-dev studios, close-up cutscenes, customization lobbies, and dual-lobe hair shading.",
+      "avoidWhen": "Large crowds of distant NPCs or non-MRT budget mobile devices (fall back to npr/toon-sss or pre-integrated skin LUTs).",
+      "externalRepos": [
+        {
+          "title": "HCD · Visual Worlds #57 5S Skin & Hair (LIVE · FX 02)",
+          "engine": "WebGL2 · Shader Lab",
+          "url": "https://hcd-visual-worlds.pages.dev/",
+          "notes": "Split-temperature amber/sapphire bokeh look-dev lighting, 5S skin translucency, and dual-lobe anisotropic hair reference."
+        },
+        {
+          "title": "Jimenez et al. (2015) — Separable Subsurface Scattering (5S)",
+          "engine": "CGF / SIGGRAPH",
+          "url": "https://www.iryoku.com/separable-sss/",
+          "notes": "Two-pass separable RGB Gaussian skin scattering kernel with depth-edge bilateral preservation."
+        },
+        {
+          "title": "Marschner et al. (2003) & Kajiya-Kay Dual-Lobe Hair Specular",
+          "engine": "SIGGRAPH Paper",
+          "url": "https://www.cs.cornell.edu/~srm/publications/SG03-hair.html",
+          "notes": "Tangent-shifted primary R and tinted internal-scattering TRT hair highlight bands."
+        }
+      ]
+    },
+    "npr/silk-thin-shell-translucency": {
+      "summary": "A zero-offscreen-RT forward pipeline for thin-shell translucent silk and 3D micro-fiber shells: pairs Barré-Brisebois backlit thin-shell transmission and non-uniform wall thickness with a 14-layer concentric woven micro-fiber shell (single DrawCall), dual-tangent anisotropic silk sheen, 460 curved stray 3D flyaway filaments, and damped spring-pendulum physics pushed or swung via LMB.",
+      "mobileTier": "Zero offscreen render targets and 3 draw calls per cocoon; mobile tiers can reduce concentric micro-fiber shells from 14 to 6–8 layers while preserving luminous backlit edges and anisotropic silk weave.",
+      "tbdrNotes": "Concentric semi-transparent fiber shells incur moderate alpha overdraw; outer layers discard sparse empty pixels early to control fill rate.",
+      "textureTaps": "0 texture fetches (fully procedural rotated figure-8 silk weave, non-uniform thickness field, and dual-tangent sheen).",
+      "memoryNotes": "Zero offscreen RT VRAM and zero external binary assets; all 14 concentric fiber shells and 460 curved 3D strands are procedurally generated.",
+      "gains": "Delivers luminous warm thin-shell backlighting, subtle internal pupa shadow depth, woven silk sheen, and wispy backlit stray filaments in one forward pass with tactile pendulum physics and Single/Cluster modes.",
+      "sacrifices": "14 overlapping alpha shells incur higher fragment overdraw than a solid opaque material; distant clusters should LOD down shell layers.",
+      "bestFor": "Silkworm cocoons, silk lanterns, translucent flower petals, insect wings, and fuzzy backlit woven textiles.",
+      "avoidWhen": "Thick solid skin requiring geometric shadow-edge blurring (use npr/realistic-sssss-skin-hair).",
+      "externalRepos": [
+        {
+          "title": "HCD · Visual Worlds #78 Silk Chrysalis (LIVE · FX 05)",
+          "engine": "WebGL2 · Shader Lab",
+          "url": "https://hcd-visual-worlds.pages.dev/",
+          "notes": "Visual and interaction reference for the suspended golden-ivory cocoon, warm backlit shell translucency, stray 3D silk halo, Single/Cluster modes, and pendulum drag."
+        },
+        {
+          "title": "Barré-Brisebois & Bouchard (GDC 2011) — Approximating Translucency",
+          "engine": "GDC Talk",
+          "url": "https://colinbarrebrisebois.com/2011/03/07/gdc-2011-approximating-translucency-for-a-fast-cheap-and-convincing-subsurface-scattering-look/",
+          "notes": "Standard thin-shell normal-distorted backlit translucency formulation."
+        }
+      ]
     }
   }
 }

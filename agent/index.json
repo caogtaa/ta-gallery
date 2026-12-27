@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-27T06:10:49.084Z",
+  "generated_at": "2026-12-27T08:13:36.242Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -187,6 +187,11 @@
           "scenario": "零贴图虹彩镀膜 / 油膜 / 肥皂泡 / 科幻铬金属展示台",
           "recommended_id": "gi-reflections/thin-film-chrome",
           "reason": "零纹理采样与零离屏 RT，用纯 ALU 程序化摄影棚软箱结合 Belcour-Barla 物理薄膜干涉与艺术余弦相位模型实时对比。"
+        },
+        {
+          "scenario": "冰雪晶块深层裂纹视差 / 建筑磨砂、夹丝与长虹压花折射玻璃",
+          "recommended_id": "gi-reflections/parallax-ice-and-frosted-glass",
+          "reason": "单张 0.75× 硬件 Mipmap 抓屏配合 7-Tap 黄金螺旋抖动同时驱动 4 层 Snell 冰裂纹视差与 45° 嵌入菱形夹丝磨砂玻璃折射。"
         }
       ]
     },
@@ -306,6 +311,21 @@
           "scenario": "古典铜版画 / 木刻雕版 / 8 FPS 手绘拍三线抖动风格",
           "recommended_id": "npr/copperplate-engraving",
           "reason": "仅用双色油墨以法线弯曲的变宽刻线连续编码立体明暗，配合暗部交叉刻刀、8 邻域折痕轮廓与 8/12 FPS 量化时间线抖动。"
+        },
+        {
+          "scenario": "抽卡 SSR 流麻卡片、金属闪粉车漆与视角闪烁微片材质",
+          "recommended_id": "npr/glitter-quicksand-card",
+          "reason": "零离屏 RT 前向着色实现 PMMA 折射多层视差、全息彩虹衍射、离散随机微片 BRDF 及 1,600 颗黏性流沙闪粉颗粒。"
+        },
+        {
+          "scenario": "写实/半写实次时代角色面部特写（5S 皮肤次表面 + 发丝双高光）",
+          "recommended_id": "npr/realistic-sssss-skin-hair",
+          "reason": "用 WebGL2 MRT 分离漫反射与高光，对皮肤执行 2 趟 11-Tap 深度双边 Jimenez 5S 卷积同时保留锐利 GGX 毛孔与 Kajiya-Kay R/TRT 发丝双高光带。"
+        },
+        {
+          "scenario": "蚕茧/丝绸灯笼/薄翼花瓣等薄壳背面透光与三维立体微纤维轮廓",
+          "recommended_id": "npr/silk-thin-shell-translucency",
+          "reason": "零离屏 RT 前向渲染结合 Barré-Brisebois 薄壳透射、14 层同心交叉编织丝光微纤维壳与 460 根飞散游丝。"
         }
       ]
     },
@@ -547,6 +567,11 @@
       "title_en": "VFX, Particles & Decals",
       "decision_guide": [
         {
+          "scenario": "风格化果冻史莱姆、液态融合粘连颈、内部悬浮气泡/发光体与 Beer-Lambert 透光吸收",
+          "recommended_id": "vfx-decals/metaball-slime-jelly",
+          "reason": "在零离屏 RT 单 Pass 中以紧凑包围球早退求解 3D 三次多项式 Smooth-Min 距离场，结合双界面 Snell 折射、Beer-Lambert 翡翠吸收与内部 3D 气泡/萤眼解析求交。"
+        },
+        {
           "scenario": "数千至上万个动画角色、无双杂兵潮或刚体坍塌需要压榨至单个 GPU Instanced DrawCall 且零 CPU 骨骼开销",
           "recommended_id": "vfx-decals/vat-instanced-animation",
           "reason": "将多套关节与刚体破碎动画的位置与法线烘焙进 324 KB 的双 216×96 RGBA16F 顶点动画纹理，以 texelFetch 帧间插值在 1 次 DrawCall 内驱动万级错峰动画军团。"
@@ -653,6 +678,11 @@
       "title": "水体与流体模拟",
       "title_en": "Water & Fluid Simulation",
       "decision_guide": [
+        {
+          "scenario": "夜海航行、蓝眼泪荧光尾流与低带宽交互划水发光特效",
+          "recommended_id": "water/bioluminescent-wake",
+          "reason": "单张 256² RGBA16F 剪切激发与双时间常数衰减缓冲即可驱动长尾荧光拖尾、19.47° 开尔文发散臂与水下海草鱼群反照，成本远低于完整 NS/粒子管线。"
+        },
         {
           "scenario": "船体尾迹、破浪与搅拌白沫，需要真实的海洋网状细丝、水下气泡上浮与孔洞演化",
           "recommended_id": "water/wet-foam",
@@ -2620,6 +2650,57 @@
       }
     },
     {
+      "id": "gi-reflections/parallax-ice-and-frosted-glass",
+      "title": "多层视差冰裂纹与夹丝磨砂折射玻璃",
+      "title_en": "Multi-Layer Parallax Ice Cracks & Wired Frosted Glass",
+      "category": "gi-reflections",
+      "tags": [
+        "refraction",
+        "frosted-glass",
+        "wired-glass",
+        "ice",
+        "parallax",
+        "mip-blur",
+        "dispersion",
+        "architectural",
+        "interactive"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "render_to_texture"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 1,
+      "texture_taps": "透射片元 7-Tap 黄金螺旋 Mip 采样（支持 RGB 色散）；冰体 4 层程序化 Voronoi 视差裂纹零外部贴图",
+      "alu_level": "medium",
+      "bandwidth_level": "low",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "一张硬件 Mip 抓屏同时优雅覆盖“清晰冰体深层视差裂纹”与“高粗糙度磨砂夹丝/长虹压花玻璃”两大高频材质需求，无需 4–6 趟后处理高斯模糊即可获得柔和羽化的磨砂散景。",
+      "sacrifices": "单次屏幕抓屏无法折射视锥外或物体背后的被遮挡几何；4 层实时 Voronoi 在极低端移动 GPU 上建议烘焙为 1 张单通道裂纹高度/边缘贴图以节省 ALU。",
+      "fallback_to": "gi-reflections/box-projected-cubemap",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "磨砂玻璃采样高阶 Mip（LOD 3–5）时若只做单次双线性采样会出现明显块状格纹，务必叠加 5–7 次黄金螺旋微偏移混合消除块状伪影。",
+        "离屏抓屏目标务必严格按原生 RT 像素尺寸渲染，不要重复乘以 DPR；主画面透射采样屏幕坐标须减去视口原点偏移 uVpOrigin 以兼容分屏模式。"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/gi-reflections/parallax-ice-and-frosted-glass/meta.yaml",
+        "spec": "categories/gi-reflections/parallax-ice-and-frosted-glass/spec.md",
+        "core_files": [
+          "categories/gi-reflections/parallax-ice-and-frosted-glass/core/transmissive.frag.glsl",
+          "categories/gi-reflections/parallax-ice-and-frosted-glass/core/transmissive.vert.glsl"
+        ]
+      }
+    },
+    {
       "id": "navigation/grid-astar-jps",
       "title": "网格 A* 与 JPS 跳点寻路 (Grid A* & JPS)",
       "title_en": "Zero-GC Flat Grid A*, Jump Point Search & LOS Smoothing",
@@ -3722,6 +3803,161 @@
           "categories/npr/copperplate-engraving/core/fullscreen.vert.glsl",
           "categories/npr/copperplate-engraving/core/gbuf.frag.glsl",
           "categories/npr/copperplate-engraving/core/gbuf.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "npr/glitter-quicksand-card",
+      "title": "多层视差流麻卡片与随机微闪片 BRDF",
+      "title_en": "Multi-Layer Parallax Quicksand Card & Micro-Flake Glitter BRDF",
+      "category": "npr",
+      "tags": [
+        "glitter",
+        "micro-flake",
+        "iridescence",
+        "holographic",
+        "parallax",
+        "quicksand",
+        "tarot",
+        "card",
+        "interactive"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [],
+      "mobile_suitability": "recommended",
+      "extra_passes": 0,
+      "texture_taps": "0（全程序化微片哈希法线、星盘 SDF 与光谱衍射；生产落地可将前景立绘替换为 1 张 RGBA 贴图）",
+      "alu_level": "medium",
+      "bandwidth_level": "low",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "无需复杂多层实体网格或离屏抓屏，单次前向片元即可实现真实亚克力折射视差、任意倾角扫过的彩虹全息衍射与视角触发闪烁的随机微片 BRDF；黏性流沙与重力倒置带来强实体收藏质感。",
+      "sacrifices": "屏幕空间颗粒点精灵在极近特写下会按最大像素尺寸截断；程序化立绘仅作算法演示，商业项目需替换为美术绘制的分层立绘与掩码贴图。",
+      "fallback_to": "npr/matcap-stylized",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "随机微片法线采样在高分屏或远景缩小时容易因网格混叠产生像素级高频噪点，生产环境应按屏幕导数 fwidth 衰减微片高光或采用多尺度滤波微片分布（Jakob 2014 / Wang 2020）。",
+        "多层视差必须先将视线向量严格转换到卡片切线空间并用 refract(..., 1.0/1.49) 折算折射斜率，否则大掠射角会出现视差过度撕裂。"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/npr/glitter-quicksand-card/meta.yaml",
+        "spec": "categories/npr/glitter-quicksand-card/spec.md",
+        "core_files": [
+          "categories/npr/glitter-quicksand-card/core/card.frag.glsl",
+          "categories/npr/glitter-quicksand-card/core/card.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "npr/realistic-sssss-skin-hair",
+      "title": "写实 5S 分离次表面皮肤与 Kajiya-Kay 双高光发丝",
+      "title_en": "Realistic 5S Separable SSS Skin & Dual-Lobe Anisotropic Hair",
+      "category": "npr",
+      "tags": [
+        "sssss",
+        "skin",
+        "subsurface-scattering",
+        "hair",
+        "kajiya-kay",
+        "marschner",
+        "anisotropic",
+        "ggx",
+        "character",
+        "interactive"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "multiple_render_targets",
+        "color_buffer_half_float",
+        "depth_texture"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 3,
+      "texture_taps": "水平/垂直两趟 5S 模糊各 11 次颜色 + 11 次深度双边采样（非皮肤像素首行早退仅 2 taps）",
+      "alu_level": "medium",
+      "bandwidth_level": "high",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "相比 npr/toon-sss（卡通硬边散射带）与预积分皮肤 LUT，屏幕空间 5S 能真实模糊高曲率鼻翼、眼角与微阴影边缘并严格保持毛孔 GGX 镜面反射锐利不糊；双波瓣切线偏移让发丝同时呈现纯净主高光与染色次高光。",
+      "sacrifices": "需要 MRT 漫反射/高光拆分与 2 趟分离模糊带宽；未启用深度双边权重或皮肤掩码时容易导致鼻影糊入眼球或背景黑边渗色。",
+      "fallback_to": "npr/toon-sss",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "绝不可将 GGX 镜面反射混入 5S 模糊输入，否则皮肤微毛孔与油光高光会被糊成蜡像；必须通过 MRT 将漫反射与高光彻底分离后再于合成阶段相加。",
+        "5S 采样步长必须除以线性视角深度 centerZ（scale = width * fovScale / centerZ），否则拉近特写镜头时散射半径会缩水，拉远镜头时全脸糊成一团。"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/npr/realistic-sssss-skin-hair/meta.yaml",
+        "spec": "categories/npr/realistic-sssss-skin-hair/spec.md",
+        "core_files": [
+          "categories/npr/realistic-sssss-skin-hair/core/bust.frag.glsl",
+          "categories/npr/realistic-sssss-skin-hair/core/bust.vert.glsl",
+          "categories/npr/realistic-sssss-skin-hair/core/composite.frag.glsl",
+          "categories/npr/realistic-sssss-skin-hair/core/fullscreen.vert.glsl",
+          "categories/npr/realistic-sssss-skin-hair/core/portrait-bust.ts",
+          "categories/npr/realistic-sssss-skin-hair/core/sssss-blur.frag.glsl"
+        ]
+      }
+    },
+    {
+      "id": "npr/silk-thin-shell-translucency",
+      "title": "薄壳透光蚕茧与三维丝光纤维",
+      "title_en": "Thin-Shell Silk Translucency & 3D Micro-Fiber Shells",
+      "category": "npr",
+      "tags": [
+        "translucency",
+        "thin-shell",
+        "silk",
+        "fibers",
+        "shell-fur",
+        "anisotropic",
+        "cocoon",
+        "interactive"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [],
+      "mobile_suitability": "recommended",
+      "extra_passes": 0,
+      "texture_taps": "0（全程序化交叉旋转编织蚕丝函数、非均匀薄壳厚度场与双切线丝光高光）",
+      "alu_level": "medium",
+      "bandwidth_level": "low",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "无需光线追踪或离线烘焙厚度图，单 Pass 前向着色即可同时呈现薄壳透光暖晕、编织丝光各向异性反射与真实立体毛绒飞丝边缘；与仅覆盖皮肤的 5S 不同，极适合薄壁有机织物与植物/昆虫薄壳。",
+      "sacrifices": "14 层半透明壳存在一定片元 Overdraw；大群茧满屏叠加时需按距离 LOD 减少壳层数。",
+      "fallback_to": "npr/nylon-weave",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "薄壳内层（Layer 0）必须开启 depthWrite=true 写入实心深度，外层半透明微纤维壳按从内到外顺序渲染，避免背面壳层穿透正面产生排序翻转。",
+        "编织丝光纹理须在周期性柱面角坐标（u*2π）上求值，避免球体经线接缝处出现明显竖直断纹。"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/npr/silk-thin-shell-translucency/meta.yaml",
+        "spec": "categories/npr/silk-thin-shell-translucency/spec.md",
+        "core_files": [
+          "categories/npr/silk-thin-shell-translucency/core/cocoon.frag.glsl",
+          "categories/npr/silk-thin-shell-translucency/core/cocoon.vert.glsl"
         ]
       }
     },
@@ -6881,6 +7117,55 @@
       }
     },
     {
+      "id": "vfx-decals/metaball-slime-jelly",
+      "title": "3D Smooth-Min 柔体史莱姆与内部气泡折射",
+      "title_en": "3D Smooth-Min Metaball Slime Jelly & Internal Bubbles",
+      "category": "vfx-decals",
+      "tags": [
+        "metaball",
+        "sdf",
+        "smooth-min",
+        "refraction",
+        "beer-lambert",
+        "slime",
+        "soft-body",
+        "interactive",
+        "vfx"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [],
+      "mobile_suitability": "conditional",
+      "extra_passes": 0,
+      "texture_taps": "0（全程序化解析距离场与折射/焦散计算，零贴图带宽）",
+      "alu_level": "high",
+      "bandwidth_level": "low",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "任意团块分裂与合并均保持严格 C² 连续光滑液态融合颈，无网格拓扑穿插或重剖分开销；解析内部光程精准驱动 Beer-Lambert 厚度变色与 3D 悬浮内含物（萤眼、上升微气泡）真景深折射。",
+      "sacrifices": "团块数量增加会线性抬高单步 SDF 求值成本（生产中通常控制在 4–12 个球/胶囊以内），且全屏光线步进的屏幕占比过大时 ALU 消耗高于传统网格前向渲染（大屏特写需配合包围盒网格裁剪或半分辨率合成）。",
+      "fallback_to": "vfx-decals/heat-refraction-distortion",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "对 SDF 做非均匀挤压缩放（如体积守恒的 xzScale / yScale）会破坏梯度单位长度；务必在最终返回距离乘以保守 Lipschitz 系数（如 0.76）防止球面追踪过冲撕裂边缘。",
+        "内部悬浮气泡与发光眼体必须严格裁剪在 mapSlime(p) < -0.04 且 t < pathLen 范围内，否则大折射率掠射角下悬浮物会穿出果冻外轮廓产生穿帮。"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/vfx-decals/metaball-slime-jelly/meta.yaml",
+        "spec": "categories/vfx-decals/metaball-slime-jelly/spec.md",
+        "core_files": [
+          "categories/vfx-decals/metaball-slime-jelly/core/fullscreen.vert.glsl",
+          "categories/vfx-decals/metaball-slime-jelly/core/slime-jelly.frag.glsl"
+        ]
+      }
+    },
+    {
       "id": "water/mobile-fresnel-water",
       "title": "移动端轻量双法线水体 (Mobile Fresnel & Flow-Map Water)",
       "title_en": "Zero-RT Forward Dual-Normal / Flow-Map Fresnel Water",
@@ -7649,6 +7934,62 @@
           "categories/water/wet-foam/core/quad.vert.glsl",
           "categories/water/wet-foam/core/water.frag.glsl",
           "categories/water/wet-foam/core/water.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "water/bioluminescent-wake",
+      "title": "蓝眼泪夜海 · 剪切激发荧光尾流",
+      "title_en": "Bioluminescent Ocean Wake (Blue Tears)",
+      "category": "water",
+      "tags": [
+        "water",
+        "bioluminescence",
+        "blue-tears",
+        "wake",
+        "ocean",
+        "kelvin-wake",
+        "night",
+        "interactive",
+        "webgl2"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "render_to_texture",
+        "color_buffer_half_float"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 1,
+      "texture_taps": "尾流仿真 Pass 5 次采样（平流+4邻域扩散）；主海面仅 1 次尾流缓冲采样 + 解析毛细波法线",
+      "alu_level": "low",
+      "bandwidth_level": "low",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "用单 Pass 剪切激发+双时间常数衰减缓冲即可高效呈现船体尾迹长拖尾、开尔文 19.47° V 形扩散与星点夜光藻闪烁，无需 16 轮 Jacobi 压力求解或数万粒子 MRT；半透明水体同时让荧光尾流照亮水下海草与鱼群。",
+      "sacrifices": "相比 water/wet-foam 缺少严格的不可压缩涡量与 3D 气泡浮力交互，属于面向视觉与低带宽优化的剪切激发尾流场模型。",
+      "fallback_to": "water/mobile-fresnel-water",
+      "upgrade_to": "water/wet-foam",
+      "porting_hazards": [
+        "离屏 256² RGBA16F 尾流缓冲必须保留完整浮光动态范围，绝不可退化为 RGBA8，否则慢衰减尾流在低亮度区间会出现明显色阶断层与拖尾截断。",
+        "在 Three.js 等引擎中切换离屏 RenderTarget 后切勿调用画布级 setViewport()（否则高分屏 DPR 缩放会导致尾流 RT 偏移与象限裁切）。"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/water/bioluminescent-wake/meta.yaml",
+        "spec": "categories/water/bioluminescent-wake/spec.md",
+        "core_files": [
+          "categories/water/bioluminescent-wake/core/fullscreen.vert.glsl",
+          "categories/water/bioluminescent-wake/core/ocean.frag.glsl",
+          "categories/water/bioluminescent-wake/core/ocean.vert.glsl",
+          "categories/water/bioluminescent-wake/core/sky-bay.frag.glsl",
+          "categories/water/bioluminescent-wake/core/wake-sim.frag.glsl",
+          "categories/water/bioluminescent-wake/core/yacht-and-life.ts"
         ]
       }
     },

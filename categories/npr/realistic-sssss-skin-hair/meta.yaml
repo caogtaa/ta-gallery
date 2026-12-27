@@ -1,0 +1,75 @@
+id: npr/realistic-sssss-skin-hair
+title: 写实 5S 分离次表面皮肤与 Kajiya-Kay 双高光发丝
+title_en: Realistic 5S Separable SSS Skin & Dual-Lobe Anisotropic Hair
+category: npr
+order: 17
+tags:
+  - sssss
+  - skin
+  - subsurface-scattering
+  - hair
+  - kajiya-kay
+  - marschner
+  - anisotropic
+  - ggx
+  - character
+  - interactive
+summary: 面向写实角色特写的工业级 5S（Separable Subsurface Scattering）皮肤与各向异性双高光发丝管线：利用 WebGL2 MRT 将漫反射辐照度与镜面反射解耦，仅对皮肤漫反射执行 2 趟 11-Tap 深度双边 RGB 核卷积（红光宽散射软化鼻梁/面颊/唇缘明暗交界线，同时防深度越界串色），再叠加零模糊的双波瓣 GGX 微毛孔皮肤高光与 Kajiya-Kay / Marschner R（白金主高光）+ TRT（着色次高光）发丝双高光带。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - multiple_render_targets
+    - color_buffer_half_float
+    - depth_texture
+  precision:
+    sss_blur: highp
+    lighting: mediump
+mobile:
+  suitability: conditional
+  tier_guidance: 移动端可将 5S 卷积核缩减为 7-Tap 并在半分辨率皮肤区域执行，或退化为预积分皮肤 LUT（Pre-Integrated Skin BRDF）以省去 2 趟全屏分离模糊；发丝 Kajiya-Kay 双高光为纯前向 ALU，移动端开销极低。
+  tbdr_notes: MRT 双 RGBA16F 附件 + DepthTexture 与 2 趟分离模糊存在较高 Tile 读写带宽；生产级角色渲染常通过 Stencil 仅在皮肤像素执行 5S Pass，跳过背景与服装。
+  early_z_impact: none
+  overdraw_risk: low
+cost_profile:
+  extra_passes: 3
+  render_targets:
+    - name: MRT_Diffuse_Spec_Depth
+      scale: "1.0× (2×RGBA16F + Depth)"
+      format: RGBA16F × 2 + D32
+      bytes_per_pixel: 20
+    - name: SSSSS_PingPong_HV
+      scale: "1.0× × 2"
+      format: RGBA16F
+      bytes_per_pixel: 8
+  texture_taps_per_pixel: 水平/垂直两趟 5S 模糊各 11 次颜色 + 11 次深度双边采样（非皮肤像素首行早退仅 2 taps）
+  alu_level: medium
+  bandwidth_level: high
+  memory_notes: 程序化雕刻次表面皮肤 Shaderball 与 52 束精确切线长发垂瀑（0 KB 新增外部二进制），离屏 MRT 与双 5S 缓冲按视口分辨率动态分配。
+tradeoffs:
+  gains: 相比 npr/toon-sss（卡通硬边散射带）与预积分皮肤 LUT，屏幕空间 5S 能真实模糊高曲率鼻翼、眼角与微阴影边缘并严格保持毛孔 GGX 镜面反射锐利不糊；双波瓣切线偏移让发丝同时呈现纯净主高光与染色次高光。
+  sacrifices: 需要 MRT 漫反射/高光拆分与 2 趟分离模糊带宽；未启用深度双边权重或皮肤掩码时容易导致鼻影糊入眼球或背景黑边渗色。
+  best_for: 写实/半写实次时代角色展示界面、过场特写脸部渲染、换装捏脸灯光棚与皮肤/发丝 Look-Dev
+  avoid_when: 同屏数十名远景杂兵或严格零 MRT 的低端手机（请回退至预积分皮肤 LUT 或 npr/toon-sss）
+  fallback_to: npr/toon-sss
+  upgrade_to: null
+porting_hazards:
+  - "绝不可将 GGX 镜面反射混入 5S 模糊输入，否则皮肤微毛孔与油光高光会被糊成蜡像；必须通过 MRT 将漫反射与高光彻底分离后再于合成阶段相加。"
+  - "5S 采样步长必须除以线性视角深度 centerZ（scale = width * fovScale / centerZ），否则拉近特写镜头时散射半径会缩水，拉远镜头时全脸糊成一团。"
+demo:
+  mode: webgl2
+  scene: skin-hair-studio
+  entry: ./demo.ts
+  external_repos:
+    - title: HCD · Visual Worlds #57 5S 皮肤与发丝 (LIVE · FX 02)
+      engine: WebGL2 · Shader Lab
+      url: https://hcd-visual-worlds.pages.dev/
+      notes: 暖橙左主光 + 冷蓝右轮廓散景摄影棚、5S 皮肤次表面红移与发丝各向异性双高光对比的美术与交互参考。
+    - title: Jimenez et al. (2015) — Separable Subsurface Scattering (5S)
+      engine: Computer Graphics Forum / SIGGRAPH
+      url: https://www.iryoku.com/separable-sss/
+      notes: 工业界标准 2-Pass 分离高斯 RGB 皮肤核与深度双边防漏光算法原论文。
+    - title: Kajiya-Kay (1989) & Marschner (2003) Dual-Lobe Hair Specular
+      engine: SIGGRAPH Papers
+      url: https://www.cs.cornell.edu/~srm/publications/SG03-hair.html
+      notes: 基于切线偏移区分主反射（R）与内透射着色次反射（TRT）双高光带的发丝着色模型。

@@ -4,6 +4,31 @@
     "description": "From mobile zero-RT dual-normal, Valve flow-map, and tiled directional flow water, iconic Wind Waker cel-shaded toon ocean, through depth-buffer Beer-Lambert absorption, refraction, and underwater caustics, Gerstner physical waves with oblique planar reflection, infinite projected-grid oceans with Bruneton slope-variance BRDF and wave-overlay hull clipping, seamless above/below waterline meniscus transitions with Snell's Window, to GPU real-time 2D shallow-water PDE ripples, tidal shallows with wetting and drying, Eulerian Navier-Stokes vortices, and cascaded FFT oceans in WebGPU."
   },
   "techniques": {
+    "water/bioluminescent-wake": {
+      "summary": "A lean single-pass 256² RGBA16F shear-excitation and dual-time-constant decay wake buffer modeling nocturnal dinoflagellate bioluminescence (Blue Tears): bow wave, hull flank collars, twin propeller jets, Kelvin 19.47° diverging arms, and LMB hand-stirring swirls glow across animated Gerstner waves while illuminating swaying underwater kelp and swimming fish schools.",
+      "mobileTier": "Only one 256² RGBA16F ping-pong wake pass (~0.15 ms, 1.0 MiB VRAM) plus the main ocean draw, far lighter than full 2D Navier-Stokes or 65K particle whitewater solvers and well suited to mid/high-end mobile night bays.",
+      "tbdrNotes": "Each ping-pong buffer is 256² RGBA16F (512 KB) with only 1 offscreen render-target switch per frame; large open seas should wrap it in a texel-snapped hero-centered sliding window.",
+      "textureTaps": "5 taps in the wake advection/diffusion pass; 1 wake lookup plus analytical capillary ripples in the ocean shader.",
+      "memoryNotes": "Two 256² RGBA16F wake targets consume ~1.0 MiB VRAM; the yacht, kelp, and fish schools are 100% procedural zero-binary meshes.",
+      "gains": "Achieves rich long-trailing electric cyan bioluminescent wakes, Kelvin wedge dispersion, twinkling plankton micro-clusters, and underwater lighting in 1 offscreen pass without 16 Jacobi pressure iterations or particle MRTs.",
+      "sacrifices": "Lacks strict incompressible vorticity and 3D buoyant bubble clouds compared to water/wet-foam; optimized as a visual shear-stress luminescence field.",
+      "bestFor": "Nocturnal ocean voyages, Blue Tears bioluminescent bays, glowing ship/character wakes, and lean interactive water trails.",
+      "avoidWhen": "You need physically incompressible foam webs or two-way rigid-body fluid buoyancy (use water/wet-foam or water/eulerian-navier-stokes).",
+      "externalRepos": [
+        {
+          "title": "HCD · Visual Worlds #12 Blue Tears · Bioluminescent Wake (Tide Studies / 01)",
+          "engine": "WebGL2 · Three.js",
+          "url": "https://hcd-visual-worlds.pages.dev/experiments/plankton/",
+          "notes": "Artistic mood and visual reference for the moonlit nocturnal bay, warm-lit cruiser transom, electric cyan wake plume, and underwater kelp/fish schools."
+        },
+        {
+          "title": "Bioluminescent Dinoflagellate Shear-Stress Excitation (Noctiluca scintillans)",
+          "engine": "Cross-Engine · GLSL / HLSL",
+          "url": "https://en.wikipedia.org/wiki/Noctiluca_scintillans",
+          "notes": "Mechanical shear-stress luciferin-luciferase excitation and exponential afterglow decay model."
+        }
+      ]
+    },
     "water/wet-foam": {
       "summary": "Combines Weta Digital's SIGGRAPH 2022 Guided Bubbles and Wet Foam (airborne splash, buoyant underwater bubbles, and surface SPH pressure/cohesion) with a multi-scale compressible surface upwelling velocity (u_NS + grad phi) and independent L0/L1/L2 energy decay to form organic lacy ocean foam webs in real time.",
       "mobileTier": "On mobile, run the pure 2D RT continuous foam path at 192² with 4 pressure iterations and disable the 65K particle MRT; desktop and high-tier GPUs can layer 36K–65K GPU particles and submerged bubbles on top.",

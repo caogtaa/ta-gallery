@@ -524,12 +524,66 @@ export const LabViewport: React.FC<LabViewportProps> = ({
                 </span>
               </div>
             )}
+            {activeScene === 'biolum-bay' && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-3 z-40 flex justify-center xl:bottom-14">
+                <span className="rounded-lg bg-[#0d0b08]/90 px-3 py-1 text-xs text-cyan-100/95">
+                  {lang === 'en'
+                    ? 'LMB drag across the night sea to stir glowing Blue Tears swirls · Hold RMB + WASD to cruise the bay · Inspect Biolum vs White Foam split on right'
+                    : '左键在夜海划水实时激起蓝眼泪荧光漩涡 · 按住右键+WASD 巡游海湾 · 右侧可分屏对比荧光尾流与日间白沫、开尔文 19.47° 尾波夹角'}
+                </span>
+              </div>
+            )}
+            {activeScene === 'tarot-card' && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-3 z-40 flex justify-center xl:bottom-14">
+                <span className="rounded-lg bg-[#0d0b08]/90 px-3 py-1 text-xs text-fuchsia-100/95">
+                  {lang === 'en'
+                    ? 'LMB click/drag on the card to shake & swirl viscous glitter · Hold RMB to orbit 360° & inspect acrylic depth / tarot backplate · Switch 3 cards & gravity on right'
+                    : '左键轻点或拖动卡面摇晃搅动黏性流沙闪粉 · 按住右键 360° 环绕观察厚亚克力折射边与背面 · 右侧可切换 3 套塔罗卡面与倒置重力'}
+                </span>
+              </div>
+            )}
+            {activeScene === 'ice-glass-lab' && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-3 z-40 flex justify-center xl:bottom-14">
+                <span className="rounded-lg bg-[#0d0b08]/90 px-3 py-1 text-xs text-cyan-100/95">
+                  {lang === 'en'
+                    ? 'LMB drag to move the glowing orange & violet light orbs behind the parallax ice & wired glass · Hold RMB to orbit · Toggle Ice Focus / Wired Glass / Fluted Ribs on right'
+                    : '左键拖动背后炽橙与紫蓝彩光球穿过冰晶与夹丝玻璃 · 按住右键环绕观察 4 层冰裂视差 · 右侧可切换单品特写、长虹压花波纹与 Mip 磨砂分屏'}
+                </span>
+              </div>
+            )}
+            {activeScene === 'skin-hair-studio' && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-3 z-40 flex justify-center xl:bottom-14">
+                <span className="rounded-lg bg-[#0d0b08]/90 px-3 py-1 text-xs text-amber-100/95">
+                  {lang === 'en'
+                    ? 'LMB drag to orbit the warm key light across skin & hair · Hold RMB + wheel to zoom macro pores · Compare 5S SSSSS ON vs OFF & Dual Hair Lobes on right'
+                    : '左键拖动实时旋转暖金主光观察皮肤 5S 次表面透红与发丝双高光扫动 · 按住右键+滚轮拉近微距看毛孔 · 右侧可分屏对比 5S 开关与红移热图'}
+                </span>
+              </div>
+            )}
+            {activeScene === 'silk-cocoon' && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-3 z-40 flex justify-center xl:bottom-14">
+                <span className="rounded-lg bg-[#0d0b08]/90 px-3 py-1 text-xs text-amber-100/95">
+                  {lang === 'en'
+                    ? 'LMB click/drag to nudge or swing the suspended silk cocoon on its pendulum threads · Hold RMB to orbit backlit glow · Switch Single / Cluster & Bare Shell split on right'
+                    : '左键轻点或拖动推晃悬丝蚕茧并观察阻尼回摆 · 按住右键 360° 观察逆光薄壳透射与飞散游丝 · 右侧可切换单茧/群茧及裸茧分屏对比'}
+                </span>
+              </div>
+            )}
             {activeScene === 'sakura-paint' && (
               <div className="pointer-events-none absolute inset-x-0 bottom-3 z-40 flex justify-center xl:bottom-14">
                 <span className="rounded-lg bg-[#0d0b08]/90 px-3 py-1 text-xs text-rose-100/95">
                   {lang === 'en'
                     ? 'LMB drag on the moving 3D Kitsune to paint glowing runes in UV space · Hold RMB to orbit · Compare UV Seam Padding ON vs OFF on right'
                     : '左键直接在旋转的 3D 灵狐表面画符彩绘 · 按住右键 360° 环绕观察背面接缝 · 右侧可切换 2D UV 图集与接缝扩边分屏对比'}
+                </span>
+              </div>
+            )}
+            {activeScene === 'slime-garden' && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-3 z-40 flex justify-center xl:bottom-14">
+                <span className="rounded-lg bg-[#0d0b08]/90 px-3 py-1 text-xs text-emerald-100/95">
+                  {lang === 'en'
+                    ? 'LMB click slime to bounce/squish · LMB drag courtyard to stretch Smooth-Min bridges & collect Golden Dews · Hold RMB to orbit · Switch Soda Soft Mode & Split view on right'
+                    : '左键轻点史莱姆触发弹跳挤压 · 左键拖动庭院牵引拉丝融合并收集金露 · 按住右键环绕视角 · 右侧可切换汽水软弹模式与折射分屏对比'}
                 </span>
               </div>
             )}

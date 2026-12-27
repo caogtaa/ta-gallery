@@ -1,0 +1,63 @@
+id: vfx-decals/metaball-slime-jelly
+title: 3D Smooth-Min 柔体史莱姆与内部气泡折射
+title_en: 3D Smooth-Min Metaball Slime Jelly & Internal Bubbles
+category: vfx-decals
+order: 23
+tags:
+  - metaball
+  - sdf
+  - smooth-min
+  - refraction
+  - beer-lambert
+  - slime
+  - soft-body
+  - interactive
+  - vfx
+summary: 在零离屏 RT 的单 Pass 着色器中，以紧凑包围球早退裁剪 3D 三次多项式 Smooth-Min 柔体距离场，结合体积守恒弹簧挤压、双界面 Snell 折射（IOR 1.38）、Beer-Lambert 翡翠透光吸收、内部 3D 悬浮气泡/萤眼解析求交与地面透射焦散，重现晶莹软弹的果冻史莱姆分裂融合质感。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: []
+  precision:
+    raymarch_sdf: highp
+    bubbles_shading: mediump
+mobile:
+  suitability: conditional
+  tier_guidance: 依靠 CPU 实时紧包围球早退，屏幕约 75%–80% 非史莱姆像素跳过全部光线步进（0 步开销），中高端移动 GPU 在全屏单 Pass 下即可稳定运行；低端机建议通过 QualityTier 将步数上限压至 36 步，或将光线步进局部限定在包围盒网格片元内执行。
+  tbdr_notes: 零离屏 RenderTarget、零 GrabPass 拷贝与零额外贴图采样，彻底规避移动端 TBDR 多 Pass 带宽开销；主要瓶颈集中在史莱姆屏幕占比内的 ALU 步进与内部折射求厚循环。
+  early_z_impact: none
+  overdraw_risk: low
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: 0（全程序化解析距离场与折射/焦散计算，零贴图带宽）
+  alu_level: high
+  bandwidth_level: low
+  memory_notes: 零离屏 RT 与零外部贴图资产（0 MB 纹理显存），仅由 4 个 Metaball 团块与 6 枚金露 Uniform 驱动。
+tradeoffs:
+  gains: 任意团块分裂与合并均保持严格 C² 连续光滑液态融合颈，无网格拓扑穿插或重剖分开销；解析内部光程精准驱动 Beer-Lambert 厚度变色与 3D 悬浮内含物（萤眼、上升微气泡）真景深折射。
+  sacrifices: 团块数量增加会线性抬高单步 SDF 求值成本（生产中通常控制在 4–12 个球/胶囊以内），且全屏光线步进的屏幕占比过大时 ALU 消耗高于传统网格前向渲染（大屏特写需配合包围盒网格裁剪或半分辨率合成）。
+  best_for: 风格化果冻史莱姆、液态金属/水银聚合、药水瓶/琥珀内部气泡与悬浮物渲染、弹性软体融合特效与次表面凝胶材质
+  avoid_when: 同屏需要上百个独立史莱姆角色（此时应改用顶点变形网格 + 屏幕空间折射或 Marching Cubes / GPU Metaball 网格化方案）
+  fallback_to: vfx-decals/heat-refraction-distortion
+  upgrade_to: null
+porting_hazards:
+  - "对 SDF 做非均匀挤压缩放（如体积守恒的 xzScale / yScale）会破坏梯度单位长度；务必在最终返回距离乘以保守 Lipschitz 系数（如 0.76）防止球面追踪过冲撕裂边缘。"
+  - "内部悬浮气泡与发光眼体必须严格裁剪在 mapSlime(p) < -0.04 且 t < pathLen 范围内，否则大折射率掠射角下悬浮物会穿出果冻外轮廓产生穿帮。"
+demo:
+  mode: webgl2
+  scene: slime-garden
+  entry: ./demo.ts
+  external_repos:
+    - title: HCD · Visual Worlds #20 露团 · 萤庭（在线可玩史莱姆柔体融合原型）
+      engine: WebGL · Three.js · GLSL
+      url: https://hcd-visual-worlds.pages.dev/experiments/slime/
+      notes: 翡翠半透明果冻质地、内部悬浮萤眼与气泡、汽水软弹模式以及苔石庭院与金露氛围的直接参考。
+    - title: HCD · Visual Worlds #38 史莱姆材质（Unity 着色器展示）
+      engine: Unity · URP · HLSL
+      url: https://www.bilibili.com/video/BV1r48u66E7B/
+      notes: 史莱姆果冻表面湿润高光、次表面透光与果冻抖动形态参考。
+    - title: Inigo Quilez — Smooth Minimum (Polynomial Cubic smin)
+      engine: Cross-Engine · GLSL / HLSL
+      url: https://iquilezles.org/articles/smin/
+      notes: C² 连续三次多项式 Smooth-Min 解析公式与融合权重导数推导。

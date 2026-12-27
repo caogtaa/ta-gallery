@@ -1,0 +1,58 @@
+id: npr/silk-thin-shell-translucency
+title: 薄壳透光蚕茧与三维丝光纤维
+title_en: Thin-Shell Silk Translucency & 3D Micro-Fiber Shells
+category: npr
+order: 18
+tags:
+  - translucency
+  - thin-shell
+  - silk
+  - fibers
+  - shell-fur
+  - anisotropic
+  - cocoon
+  - interactive
+summary: 零离屏 RT、零外部纹理的薄壳透光与三维丝纤维前向渲染管线：以 Barré-Brisebois 背面透射近似结合非均匀薄壳壁厚场还原蚕茧内暖琥珀微光与蛹影层次；外覆单 DrawCall 14 层同心三维交叉编织蚕丝微纤维壳、双切线各向异性丝光高光与 460 根立体飞散游丝轮廓晕；支持左键轻推/拖摆悬垂阻尼钟摆物理，以及「单茧 / 群茧」与「三维纤维 vs 裸茧」实时对比。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: []
+  precision:
+    fiber_shells: highp
+    lighting: mediump
+mobile:
+  suitability: recommended
+  tier_guidance: 零离屏 RT、单茧仅 3 次 DrawCall；移动端可按档位将同心丝纤维壳从 14 层降至 6–8 层，即可在极低带宽下保持柔和透光轮廓与编织丝光。
+  tbdr_notes: 同心半透明微纤维壳会产生一定 Alpha Overdraw，利用外层高阈值早退 discard 裁剪空白像素并严格控制屏幕占比可保持流畅帧率。
+  early_z_impact: alpha_test_break
+  overdraw_risk: medium
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: 0（全程序化交叉旋转编织蚕丝函数、非均匀薄壳厚度场与双切线丝光高光）
+  alu_level: medium
+  bandwidth_level: low
+  memory_notes: 零离屏 RT 与零外部纹理资产，14 层同心微纤维网格与 460 根 3D 游丝全部程序化生成。
+tradeoffs:
+  gains: 无需光线追踪或离线烘焙厚度图，单 Pass 前向着色即可同时呈现薄壳透光暖晕、编织丝光各向异性反射与真实立体毛绒飞丝边缘；与仅覆盖皮肤的 5S 不同，极适合薄壁有机织物与植物/昆虫薄壳。
+  sacrifices: 14 层半透明壳存在一定片元 Overdraw；大群茧满屏叠加时需按距离 LOD 减少壳层数。
+  best_for: 蚕茧/丝绸灯笼、纸灯/薄翼/花瓣背面透光、毛绒织物轮廓晕与低成本有机半透明材质
+  avoid_when: 厚实致密实体人像皮肤（此类请使用 npr/realistic-sssss-skin-hair 的 5S 屏幕空间核卷积）
+  fallback_to: npr/nylon-weave
+  upgrade_to: null
+porting_hazards:
+  - "薄壳内层（Layer 0）必须开启 depthWrite=true 写入实心深度，外层半透明微纤维壳按从内到外顺序渲染，避免背面壳层穿透正面产生排序翻转。"
+  - "编织丝光纹理须在周期性柱面角坐标（u*2π）上求值，避免球体经线接缝处出现明显竖直断纹。"
+demo:
+  mode: webgl2
+  scene: silk-cocoon
+  entry: ./demo.ts
+  external_repos:
+    - title: HCD · Visual Worlds #78 丝光 · 茧中微光 (SILK CHRYSALIS / LIVE · FX 05)
+      engine: WebGL2 · Shader Lab
+      url: https://hcd-visual-worlds.pages.dev/
+      notes: 纯黑背景悬丝单茧/群茧、薄壳内暖透光、三维飞散游丝轮廓与轻推悬摆交互的美术与交互参考。
+    - title: Barré-Brisebois & Bouchard (GDC 2011) — Approximating Translucency for a Fast, Cheap and Convincing Subsurface Scattering Look
+      engine: GDC Talk
+      url: https://colinbarrebrisebois.com/2011/03/07/gdc-2011-approximating-translucency-for-a-fast-cheap-and-convincing-subsurface-scattering-look/
+      notes: 基于法线扭曲背光向量 dot(V, -(L + N*distortion)) 与厚度贴图的实时薄壳透光工业标准公式。

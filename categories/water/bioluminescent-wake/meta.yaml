@@ -1,0 +1,65 @@
+id: water/bioluminescent-wake
+title: 蓝眼泪夜海 · 剪切激发荧光尾流
+title_en: Bioluminescent Ocean Wake (Blue Tears)
+category: water
+order: 16
+tags:
+  - water
+  - bioluminescence
+  - blue-tears
+  - wake
+  - ocean
+  - kelvin-wake
+  - night
+  - interactive
+  - webgl2
+summary: 面向夜海航行、奇幻荧光海域与交互式划水特效的轻量级 GPU 荧光尾流管线：单张 256² RGBA16F Ping-Pong 缓冲并行演化船体首波/双螺旋桨剪切激发的夜光藻荧光、高能白沫、星点闪烁集群与水下散射晕，配合 4 波 Gerstner 海浪、满月破镜高光与水下透射海草鱼群；左键划水可实时激起蓝眼泪荧光漩涡，并内置与日间白沫及开尔文 19.47° 尾波夹角的同屏诊断。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - render_to_texture
+    - color_buffer_half_float
+  precision:
+    wake_sim: highp
+    ocean_shading: mediump
+mobile:
+  suitability: recommended
+  tier_guidance: 仅 1 趟 256² RGBA16F 尾流平流衰减 Pass（约 0.15 ms，显存仅 1.0 MB）+ 主海面渲染，显著轻于完整 2D Navier-Stokes 或湿泡沫粒子管线，非常适合中高端手游夜海与海岸特效。
+  tbdr_notes: 尾流双缓冲仅 256² RGBA16F（单张 512 KB），每帧仅 1 次离屏切换；生产级超大海域应以主角/船体为中心按整纹素步进滑动窗口（Texel-Snapped Clipmap）。
+  early_z_impact: none
+  overdraw_risk: low
+cost_profile:
+  extra_passes: 1
+  render_targets:
+    - name: Biolum_Wake_PingPong
+      scale: "256×256 × 2"
+      format: RGBA16F (R=Glow, G=Foam, B=Sparkles, A=Scatter)
+      bytes_per_pixel: 8
+  texture_taps_per_pixel: 尾流仿真 Pass 5 次采样（平流+4邻域扩散）；主海面仅 1 次尾流缓冲采样 + 解析毛细波法线
+  alu_level: low
+  bandwidth_level: low
+  memory_notes: 两张 256² RGBA16F 尾流双缓冲仅占约 1.0 MiB 显存，游艇、海草与鱼群均为零外部二进制的程序化网格与 InstancedMesh。
+tradeoffs:
+  gains: 用单 Pass 剪切激发+双时间常数衰减缓冲即可高效呈现船体尾迹长拖尾、开尔文 19.47° V 形扩散与星点夜光藻闪烁，无需 16 轮 Jacobi 压力求解或数万粒子 MRT；半透明水体同时让荧光尾流照亮水下海草与鱼群。
+  sacrifices: 相比 water/wet-foam 缺少严格的不可压缩涡量与 3D 气泡浮力交互，属于面向视觉与低带宽优化的剪切激发尾流场模型。
+  best_for: 夜海荧光尾流、蓝眼泪海岸、船只/角色夜间涉水发光特效与轻量级实时尾迹管线
+  avoid_when: 需要严格物理白沫网孔开裂或刚体双向流体推力（此类需求请选用 water/wet-foam 或 water/eulerian-navier-stokes）
+  fallback_to: water/mobile-fresnel-water
+  upgrade_to: water/wet-foam
+porting_hazards:
+  - "离屏 256² RGBA16F 尾流缓冲必须保留完整浮光动态范围，绝不可退化为 RGBA8，否则慢衰减尾流在低亮度区间会出现明显色阶断层与拖尾截断。"
+  - "在 Three.js 等引擎中切换离屏 RenderTarget 后切勿调用画布级 setViewport()（否则高分屏 DPR 缩放会导致尾流 RT 偏移与象限裁切）。"
+demo:
+  mode: webgl2
+  scene: biolum-bay
+  entry: ./demo.ts
+  external_repos:
+    - title: HCD · Visual Worlds #12 蓝眼泪 · 荧光尾流 (Tide Studies / 01)
+      engine: WebGL2 · Three.js
+      url: https://hcd-visual-worlds.pages.dev/experiments/plankton/
+      notes: 夜海满月海湾、白艇暖光尾梯、青蓝荧光尾迹与水下海草鱼群的美术氛围与交互参考来源。
+    - title: Bioluminescent Dinoflagellate Shear-Stress Excitation (Latz et al. / Real-Time Fluid Trails)
+      engine: Cross-Engine · GLSL / HLSL
+      url: https://en.wikipedia.org/wiki/Noctiluca_scintillans
+      notes: 夜光藻受机械剪切应力触发荧光素-荧光素酶发光并呈指数余辉衰减的物理启发模型。

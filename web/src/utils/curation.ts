@@ -158,6 +158,9 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
     { label: '光线步进 vs Froxel 体积雾', label_en: 'Raymarch vs froxel volumetrics', leftId: 'fog/raymarched-volumetric-fog', rightId: 'fog/froxel-volumetric-fog' },
   ],
   npr: [
+    { label: '薄壳透光蚕茧微纤维 vs 尼龙各向异性织物', label_en: 'Thin-shell silk cocoon vs nylon weave', leftId: 'npr/silk-thin-shell-translucency', rightId: 'npr/nylon-weave' },
+    { label: '写实 5S 次表面皮肤与发丝 vs 卡通 Toon SSS 皮肤', label_en: 'Realistic 5S skin & hair vs stylized toon SSS', leftId: 'npr/realistic-sssss-skin-hair', rightId: 'npr/toon-sss' },
+    { label: '流麻微闪片全息卡 vs MatCap 风格化材质', label_en: 'Parallax glitter quicksand card vs stylized MatCap', leftId: 'npr/glitter-quicksand-card', rightId: 'npr/matcap-stylized' },
     { label: '三色 Risograph 孔版 vs 钴蓝铜版雕刻', label_en: 'Three-ink Risograph vs cobalt copperplate', leftId: 'npr/risograph-print', rightId: 'npr/copperplate-engraving' },
     { label: '三色孔版印刷 vs 基础排线网点', label_en: 'Risograph print vs cross-hatching halftone', leftId: 'npr/risograph-print', rightId: 'npr/hatching-halftone' },
     { label: '双层散射 vs 原始控影', label_en: 'Dual-band scattering vs face shadows', leftId: 'npr/toon-sss', rightId: 'npr/face-shadow-lab' },
@@ -195,6 +198,7 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
     { label: '流场 vs ORCA 避障', label_en: 'Flow field vs ORCA avoidance', leftId: 'navigation/flow-field-crowd', rightId: 'navigation/orca-rvo2-avoidance' },
   ],
   water: [
+    { label: '蓝眼泪夜海荧光尾流 vs 引导气泡湿泡沫', label_en: 'Bioluminescent wake vs guided wet foam', leftId: 'water/bioluminescent-wake', rightId: 'water/wet-foam' },
     { label: '引导气泡湿泡沫 vs 欧拉 NS 漩涡', label_en: 'Guided wet foam vs Eulerian NS', leftId: 'water/wet-foam', rightId: 'water/eulerian-navier-stokes' },
     { label: '引导气泡湿泡沫 vs 浅水礁滩', label_en: 'Guided wet foam vs tidal shallows', leftId: 'water/wet-foam', rightId: 'water/tidal-shallows' },
     { label: '河道输运 vs 礁滩推水', label_en: 'River vs tidal shallows', leftId: 'water/river-transport', rightId: 'water/tidal-shallows' },
@@ -207,6 +211,7 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
     { label: '无限投影海面 vs 水下过渡', label_en: 'Projected ocean vs underwater split', leftId: 'water/projected-grid-ocean', rightId: 'water/underwater-transition' },
   ],
   'gi-reflections': [
+    { label: '多层视差冰晶与夹丝磨砂玻璃 vs 零贴图薄膜干涉铬', label_en: 'Parallax ice & frosted glass vs thin-film chrome', leftId: 'gi-reflections/parallax-ice-and-frosted-glass', rightId: 'gi-reflections/thin-film-chrome' },
     { label: '零贴图薄膜干涉铬 vs Split-Sum PBR IBL', label_en: 'Thin-film procedural studio vs split-sum IBL', leftId: 'gi-reflections/thin-film-chrome', rightId: 'gi-reflections/specular-ibl-splitsum' },
     { label: '双光照贴图 vs 多时段 SH', label_en: 'Dual lightmaps vs SH cycle', leftId: 'gi-reflections/lightmap-cycle', rightId: 'gi-reflections/probe-cycle' },
     { label: '盒投影 CubeMap vs SSR', label_en: 'Box-projected cubemap vs SSR', leftId: 'gi-reflections/box-projected-cubemap', rightId: 'gi-reflections/screen-space-reflections' },
@@ -225,6 +230,7 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
     { label: 'GPU 实例化飞溅 vs 法线扰动涟漪', label_en: 'Instanced splashes vs ripple normals', leftId: 'rain/streak-splash', rightId: 'rain/wet-pavement' },
   ],
   'vfx-decals': [
+    { label: '3D Smooth-Min 柔体果冻史莱姆 vs 热浪折射扭曲', label_en: '3D Smooth-Min metaball slime vs screen-space refraction', leftId: 'vfx-decals/metaball-slime-jelly', rightId: 'vfx-decals/heat-refraction-distortion' },
     { label: 'GPU+VAT 万级动画合批 vs Compute 方块重组', label_en: 'GPU+VAT 10K instanced crowd vs compute blocks', leftId: 'vfx-decals/vat-instanced-animation', rightId: 'vfx-decals/compute-blocks' },
     { label: 'JFA+1 精确 2D 欧氏 SDF 水波 vs Mip 模糊近似 SDF 波纹', label_en: 'Exact JFA+1 Euclidean SDF vs Mip-blur approx SDF', leftId: 'vfx-decals/jfa-exact-2d-sdf', rightId: 'vfx-decals/silhouette-contour-ripples' },
     { label: 'GPU UV 空间实时网格彩绘 vs 屏幕空间延迟贴花', label_en: 'UV-space mesh painting vs screen-space decals', leftId: 'vfx-decals/realtime-uv-mesh-painting', rightId: 'vfx-decals/screen-space-decals' },

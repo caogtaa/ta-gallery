@@ -15,6 +15,9 @@ export type SceneCameraPreset =
   | 'fog-basin'
   | 'npr-stage'
   | 'print-studio'
+  | 'tarot-card'
+  | 'skin-hair-studio'
+  | 'silk-cocoon'
   | 'ink-garden'
   | 'ink-pier'
   | 'ink-plum'
@@ -34,11 +37,13 @@ export type SceneCameraPreset =
   | 'foliage-tree'
   | 'nav-arena'
   | 'wet-foam'
+  | 'biolum-bay'
   | 'tidal-shallows'
   | 'water-cove'
   | 'open-ocean'
   | 'gi-gallery'
   | 'thin-film-chrome'
+  | 'ice-glass-lab'
   | 'rain-court'
   | 'rain-glass'
   | 'sky-vista'
@@ -51,6 +56,7 @@ export type SceneCameraPreset =
   | 'sakura-paint'
   | 'jfa-water'
   | 'vat-legion'
+  | 'slime-garden'
   | 'vfx-arena';
 
 const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number]; target: [number, number, number] }> = {
@@ -81,6 +87,18 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
   'print-studio': {
     pos: [0.0, 2.25, 7.2],
     target: [-0.25, 1.25, 0.0],
+  },
+  'tarot-card': {
+    pos: [0.0, 0.05, 6.2],
+    target: [0.0, 0.0, 0.0],
+  },
+  'skin-hair-studio': {
+    pos: [0.0, 0.14, 2.38],
+    target: [0.0, 0.02, 0.0],
+  },
+  'silk-cocoon': {
+    pos: [0.0, 0.05, 4.35],
+    target: [0.0, 0.0, 0.0],
   },
   'ink-landscape': {
     pos: [0, 1.96, 9],
@@ -127,6 +145,10 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
     pos: [0.0, 15.2, 11.4],
     target: [0.0, 0.0, -0.5],
   },
+  'biolum-bay': {
+    pos: [0.0, 4.2, 10.6],
+    target: [0.0, 1.1, -3.5],
+  },
   'tidal-shallows': {
     pos: [-1.55, 10.6, 8.35],
     target: [0, 0, -1.85],
@@ -142,6 +164,10 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
   'thin-film-chrome': {
     pos: [0.0, 2.55, 8.2],
     target: [0.0, 1.25, -0.15],
+  },
+  'ice-glass-lab': {
+    pos: [0.0, 0.28, 6.2],
+    target: [0.0, 0.0, 0.0],
   },
   'rain-court': { pos: [0.65, 1.82, 6], target: [0, 0.64, -2] },
   'rain-glass': { pos: [0.0, 0.0, 4.0], target: [0.0, 0.0, 0.0] },
@@ -184,6 +210,10 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
   'vat-legion': {
     pos: [14.5, 11.2, 22.5],
     target: [-1.5, 0.4, -4.5],
+  },
+  'slime-garden': {
+    pos: [0.0, 3.85, 5.15],
+    target: [0.0, 0.42, -0.25],
   },
   'vfx-arena': {
     pos: [0.35, 4.65, 10.6],

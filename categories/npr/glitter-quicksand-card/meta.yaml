@@ -1,0 +1,59 @@
+id: npr/glitter-quicksand-card
+title: 多层视差流麻卡片与随机微闪片 BRDF
+title_en: Multi-Layer Parallax Quicksand Card & Micro-Flake Glitter BRDF
+category: npr
+order: 16
+tags:
+  - glitter
+  - micro-flake
+  - iridescence
+  - holographic
+  - parallax
+  - quicksand
+  - tarot
+  - card
+  - interactive
+summary: 零离屏 RT、零外部纹理的工业级微闪片（Glitter / Flake BRDF）与多层折射视差流麻卡管线：以 PMMA 亚克力折射率（1.49）驱动 3 层物理纵深视差映射（星空背板/金色星盘环/前景主图），结合视角相关的全息镭射光谱衍射、双尺度随机微片法线半球高光以及 1,600 颗受重力与斯托克斯黏滞阻力驱动的实时流沙闪粉颗粒；左键点击或拖动卡面可实时摇晃并搅动内部流沙漩涡。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features: []
+  precision:
+    flake_brdf: highp
+    lighting: mediump
+mobile:
+  suitability: recommended
+  tier_guidance: 全流程零离屏 RT、零抓屏带宽、仅 3 次 DrawCall（背景 + 3D 亚克力卡砖 + 1,600 流沙闪片点精灵），非常适合手游抽卡展示界面、SSR 闪卡、车漆金属微片与节日闪粉服饰材质。
+  tbdr_notes: 零离屏 RenderTarget 切换，全部多层视差与双尺度微片 BRDF 在单次前向片元内完成，移动端显存与带宽开销极低。
+  early_z_impact: none
+  overdraw_risk: low
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: 0（全程序化微片哈希法线、星盘 SDF 与光谱衍射；生产落地可将前景立绘替换为 1 张 RGBA 贴图）
+  alu_level: medium
+  bandwidth_level: low
+  memory_notes: 零离屏 RT 显存占用，仅 1,600 颗流沙闪片动态顶点缓冲（约 45 KB）。
+tradeoffs:
+  gains: 无需复杂多层实体网格或离屏抓屏，单次前向片元即可实现真实亚克力折射视差、任意倾角扫过的彩虹全息衍射与视角触发闪烁的随机微片 BRDF；黏性流沙与重力倒置带来强实体收藏质感。
+  sacrifices: 屏幕空间颗粒点精灵在极近特写下会按最大像素尺寸截断；程序化立绘仅作算法演示，商业项目需替换为美术绘制的分层立绘与掩码贴图。
+  best_for: 抽卡 SSR/塔罗流麻卡展示、金属闪粉车漆、冰雪/化妆品微闪片 BRDF、全息防伪标与 UI 3D 收藏品
+  avoid_when: 大面积铺满屏幕且需要严格物理光学折射背后 3D 场景物体的玻璃墙（请改用 gi-reflections/parallax-ice-and-frosted-glass）
+  fallback_to: npr/matcap-stylized
+  upgrade_to: null
+porting_hazards:
+  - "随机微片法线采样在高分屏或远景缩小时容易因网格混叠产生像素级高频噪点，生产环境应按屏幕导数 fwidth 衰减微片高光或采用多尺度滤波微片分布（Jakob 2014 / Wang 2020）。"
+  - "多层视差必须先将视线向量严格转换到卡片切线空间并用 refract(..., 1.0/1.49) 折算折射斜率，否则大掠射角会出现视差过度撕裂。"
+demo:
+  mode: webgl2
+  scene: tarot-card
+  entry: ./demo.ts
+  external_repos:
+    - title: HCD · Visual Worlds #16 月华 · 塔罗流麻 (Arcana)
+      engine: WebGL2 · Three.js
+      url: https://hcd-visual-worlds.pages.dev/experiments/arcana/
+      notes: 3D 厚亚克力流麻卡砖、THE MOON / THE STAR / THE ROSE 三套主题、多层星盘视差、全息彩虹箔与黏性流沙摇晃沉降的美术与交互参考。
+    - title: Discrete Stochastic Microfacet Models (Jakob et al., SIGGRAPH 2014)
+      engine: SIGGRAPH Paper
+      url: https://www.cs.cornell.edu/projects/stochastic-sg14/
+      notes: 离散随机微片法线分布驱动视角相关闪烁高光（Glitter / Metallic Flake BRDF）的理论基础。

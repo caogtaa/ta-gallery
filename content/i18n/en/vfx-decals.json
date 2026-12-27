@@ -452,6 +452,37 @@
           "notes": "Industry-standard VAT 3.0 specification for baking soft-body, skeletal, and rigid-body animations into textures."
         }
       ]
+    },
+    "vfx-decals/metaball-slime-jelly": {
+      "summary": "Evaluates a zero-RT single-pass 3D cubic-polynomial Smooth-Min metaball SDF clipped by a dynamic tight bounding-sphere early-out, combining volume-preserving spring-damper squash, dual-surface Snell refraction (IOR 1.38), Beer-Lambert emerald volumetric absorption, analytic 3D internal micro-bubbles & glowing oval eyes, and transmitted emerald courtyard floor caustics.",
+      "mobileTier": "A tight CPU-updated bounding-sphere early-out skips raymarching completely on ~75-80% of background pixels (0 steps), keeping single-pass performance smooth on modern mobile GPUs; low tier caps raymarch steps at 36, and production mobile titles can mount the shader on a tight 3D proxy box.",
+      "tbdrNotes": "Zero offscreen render targets, zero GrabPass copies, and zero texture bandwidth overhead on TBDR GPUs; performance is purely ALU-bound within the slime's screen coverage.",
+      "textureTaps": "0 (fully procedural analytic SDF, refraction, bubbles, and courtyard stone caustics).",
+      "memoryNotes": "0 MB offscreen RT VRAM and zero external texture or mesh binaries; driven solely by 4 metaball lobe uniforms and 6 golden dew uniforms.",
+      "gains": "Yields silky C2-continuous liquid fusion bridges during arbitrary splitting and merging with zero mesh intersection artifacts, plus true chord-length Beer-Lambert color grading and depth-sorted 3D internal eyes and rising bubbles without transparent mesh sorting.",
+      "sacrifices": "Per-step SDF evaluation scales linearly with lobe count (practical sweet spot is 4-12 primitives) and screen-filling close-ups incur higher ALU cost than standard rasterized meshes unless proxy-box clipped.",
+      "bestFor": "Stylized translucent jelly slimes, liquid mercury/water coalescing, potion flasks or amber with suspended bubbles, and interactive elastic soft-body VFX",
+      "avoidWhen": "Crowds of hundreds of independent slimes on screen simultaneously (prefer vertex-deformed meshes with screen-space refraction or GPU metaball meshing)",
+      "externalRepos": [
+        {
+          "title": "HCD · Visual Worlds #20 Dewdrop Slime Courtyard (Interactive WebGL Prototype)",
+          "engine": "WebGL · Three.js · GLSL",
+          "url": "https://hcd-visual-worlds.pages.dev/experiments/slime/",
+          "notes": "Direct visual inspiration for the emerald translucent gel, suspended glowing eyes & bubbles, fizzy soda soft mode, and sunlit mossy stone courtyard with golden dews."
+        },
+        {
+          "title": "HCD · Visual Worlds #38 Slime Material (Unity Shader Showcase)",
+          "engine": "Unity · URP · HLSL",
+          "url": "https://www.bilibili.com/video/BV1r48u66E7B/",
+          "notes": "Reference for glossy wet specular lobes, translucent jelly scattering, and elastic jelly oscillation."
+        },
+        {
+          "title": "Inigo Quilez — Smooth Minimum (Polynomial Cubic smin)",
+          "engine": "Cross-Engine · GLSL / HLSL",
+          "url": "https://iquilezles.org/articles/smin/",
+          "notes": "Analytic C2-continuous polynomial smooth-minimum derivation and blend weight analysis."
+        }
+      ]
     }
   }
 }
