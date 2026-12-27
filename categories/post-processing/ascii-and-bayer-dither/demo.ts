@@ -307,7 +307,6 @@ export function createAsciiAndBayerDitherRuntime(): TechniqueRuntime {
       const prevScissor = renderer.getScissorTest();
       renderer.setScissorTest(false);
       renderer.setRenderTarget(hdrTarget);
-      renderer.setViewport(0, 0, w, h);
       renderer.clear(true, true, false);
       renderer.render(mainScene, camera);
 

@@ -19,6 +19,18 @@ comparison_axes:
     description: 片元 discard 触发 Late-ZS 隔离策略、Multi-GrabPass 爆炸合并、Reversed-Z 深度差反转与 GPU Compute 粒子 Additive 免排序取舍
 
 decision_guide:
+  - scenario: 数千至上万个动画角色、无双杂兵潮或刚体坍塌需要压榨至单个 GPU Instanced DrawCall 且零 CPU 骨骼开销
+    recommended_id: vfx-decals/vat-instanced-animation
+    reason: 将多套关节与刚体破碎动画的位置与法线烘焙进 324 KB 的双 216×96 RGBA16F 顶点动画纹理，以 texelFetch 帧间插值在 1 次 DrawCall 内驱动万级错峰动画军团。
+  - scenario: 动态 3D 障碍物水面岸线水波、精确欧氏 2D 有符号距离场与实时 Voronoi 剖分（大半径等距不形变）
+    recommended_id: vfx-decals/jfa-exact-2d-sdf
+    reason: 以 256² RGBA16F 9 趟跳洪（JFA+1）实时求出严格像素级精确的 2D 欧氏距离与外推法向梯度，驱动障碍交汇融合水波，并内置与 Mip 近似 SDF 的同屏分屏对照。
+  - scenario: 可动角色表面实时彩绘、泼墨占地、战损焦痕或贴花永久附着于旋转/形变网格
+    recommended_id: vfx-decals/realtime-uv-mesh-painting
+    reason: 利用 UV 展开顶点着色器把 3D 物体空间胶囊笔刷直接光栅化进持久 512² 贴图，并经 8 邻域孤岛扩边消除 Mipmap 接缝黑边；事件驱动写入，闲置零离屏开销。
+  - scenario: 黑洞引力透镜、科幻空间扭曲或非线性光线弯曲（吸积盘上下拱形弯曲、多阶光子环与相对论多普勒增亮）
+    recommended_id: vfx-decals/black-hole-lensing
+    reason: 利用史瓦西时空角动量守恒实时积分三维零测地线，配合自适应步长、赤道面解析求交与四分之一分辨率 Bloom，零贴图呈现精准引力透镜与极区喷流。
   - scenario: 十万级粒子需要真实立体厚度、方向太阳自阴影、三维环境遮蔽与地面体积投影
     recommended_id: vfx-decals/voxelized-particles
     reason: 在 WebGPU Compute 中以无锁 atomicAdd 将 26 万颗粒子暴力体素化到 96³ 三维网格，烘焙自阴影与 14 方向 3D AO，最终每颗球体替身粒子仅 1 次硬件三线性采样即可告别“平面纸屑感”。

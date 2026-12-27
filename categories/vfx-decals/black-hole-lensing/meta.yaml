@@ -1,0 +1,69 @@
+id: vfx-decals/black-hole-lensing
+title: 史瓦西黑洞引力透镜与吸积盘光线弯曲
+title_en: Schwarzschild Black Hole Gravitational Lensing & Accretion Disk
+category: vfx-decals
+order: 19
+tags:
+  - vfx
+  - raymarching
+  - black-hole
+  - gravitational-lensing
+  - schwarzschild
+  - geodesic
+  - doppler
+  - accretion-disk
+  - bloom
+  - relativistic
+summary: "利用史瓦西时空角动量守恒在全屏片元中实时积分广义相对论零测地线，结合自适应步长与赤道面解析相交避免薄盘切片伪影，呈现真实光子球、上下拱形引力透镜吸积盘、相对论多普勒红蓝移增亮、背景星场爱因斯坦弧及左键激发的极区喷流。"
+
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - half_float_render_targets
+  precision:
+    geodesic_integrator: highp
+    disk_and_bloom: mediump
+
+mobile:
+  suitability: conditional
+  tier_guidance: 零外部贴图、零复杂几何，成本完全取决于光线步进像素数与步数；移动端建议开启 0.75× 分辨率缩放（低质量档，72 步），利用自适应步长让外围深空像素在 ~20 步内提前退出，或仅在黑洞屏幕包围球代理网格内执行步进以节省 65% 填充率。
+  tbdr_notes: 主步进输出 1 张 RGBA16F HDR 目标（低档 0.75× 带宽立减 44%），搭配 2 张四分之一分辨率 Bloom 缓冲（仅占 1/16 带宽）；属于典型 ALU 主导、带宽轻量的体积特效。
+  early_z_impact: none
+  overdraw_risk: low
+
+cost_profile:
+  extra_passes: 4
+  render_targets:
+    - { name: black_hole_hdr, scale: "1.0x (0.75x on low)", format: RGBA16F, bytes_per_pixel: 8 }
+    - { name: bloom_ping_pong, scale: "2 × 0.25x", format: RGBA16F, bytes_per_pixel: 8 }
+  texture_taps_per_pixel: "主测地线步进 Pass 为 0 次纹理采样（纯程序化 2D 极坐标 fBM 与 3D 单元哈希星场）；四分之一分辨率 Bloom 合计 22 次纹理采样；合成 Pass 2 次采样。"
+  alu_level: high
+  bandwidth_level: low
+  memory_notes: 零静态贴图与网格显存；1080p 下主 HDR 与双四分之一分 Bloom 缓冲合计约 17.8 MiB（低档 0.75× 约 10 MiB）。
+
+tradeoffs:
+  gains: 无需贴图资产即可呈现严格符合史瓦西度规的黑洞视界阴影（b_crit ≈ 2.598 R_s）、上下拱形吸积盘、多阶光子环、相对论多普勒增亮与星场爱因斯坦弧；赤道面解析求交以 72~96 自适应步即可消除薄盘切片条纹。
+  sacrifices: 光子球附近（b ≈ 2.6 R_s）的光线会发生大角度偏折，局部像素仍需消耗接近上限的步进 ALU（可在「自适应步数热图」中直观看到环形热点）；未模拟旋转克尔（Kerr）黑洞参考系拖拽的不对称阴影。
+  best_for: 科幻/宇宙场景地标、空间裂缝与引力大招演出、非线性光线步进与广义相对论光学教学对比
+  avoid_when: 低端移动机全屏 4K 原生分辨率或多颗黑洞同时全屏重叠（应改为屏幕代理球网格 + 半分辨率步进或 2D 近似屏幕空间折射）。
+  fallback_to: vfx-decals/heat-refraction-distortion
+  upgrade_to: null
+
+porting_hazards:
+  - geodesic_highp_r5_underflow
+  - thin_disk_slicing_without_plane_intersect
+
+demo:
+  mode: webgl2
+  scene: vfx-arena
+  entry: ./demo.ts
+  external_repos:
+    - engine: Three.js / WebGL
+      title: HCD Visual Worlds — LIMEN 引力之眼 (#13)
+      url: https://hcd-visual-worlds.pages.dev/experiments/limen/
+      notes: 视觉与交互灵感参考：史瓦西黑洞掠影构图、多普勒左右非对称吸积盘、星场引力弧与点击激发耀斑极区喷流。
+    - engine: Paper / Reference
+      title: James et al. (2015) — Gravitational Lensing by Spinning Black Holes in Astrophysics, and in the Movie Interstellar
+      url: https://iopscience.iop.org/article/10.1088/0264-9381/32/6/065001
+      notes: 电影《星际穿越》卡冈图雅黑洞光线追踪与相对论多普勒频移的经典物理参考论文。

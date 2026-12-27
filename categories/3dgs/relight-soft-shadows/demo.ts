@@ -428,7 +428,6 @@ export function createRelightSoftShadowsRuntime(): TechniqueRuntime {
         splatMesh.material = shadowMat;
         renderer.setScissorTest(false);
         renderer.setRenderTarget(shadowRT);
-        renderer.setViewport(0, 0, shadowSize, shadowSize);
         renderer.clear(false, true, false);
         renderer.render(splatScene, lightCam);
         renderer.setRenderTarget(prevTarget);

@@ -90,6 +90,31 @@
           "notes": "The foundational modern real-time volumetric cloud paper and slides: Perlin-Worley 3D modeling, Beer-Powder frosting, multiple-scattering approximations, and the full 16-frame checkerboard reprojection."
         }
       ]
+    },
+    "sky-clouds/sdf-localized-cloud": {
+      "summary": "A tight-AABB localized hero volumetric cloud pipeline inspired by rideable nimbus clouds: 8 animated Smooth-Min ellipsoid lobes morph seamlessly between buoyant hover cumulus and aerodynamic wind-stretched flight plumes, eroded by a 32-cubed 3D Perlin-Worley texture with SDF empty-space skipping, 4-step sun shadow cones, Oz 3-octave multi-scattering, and LMB hold acceleration.",
+      "mobileTier": "Tight AABB culling gives zero raymarch steps across 70%+ of sky/valley pixels; low tier halves cloud resolution to 0.5x with a 40-step budget for smooth mid-to-high-end mobile performance.",
+      "tbdrNotes": "The 32-cubed RGBA8 3D noise takes only 128 KB in GPU cache, and only a single 0.75x (low 0.5x) RGBA16F cloud buffer is written before full-res valley compositing.",
+      "textureTaps": "0 outside tight AABB; ~25-45 adaptive steps inside x (2 3D noise reads + 4-step shadow cone).",
+      "memoryNotes": "128 KB 3D Perlin-Worley texture + ~8.9 MB (0.75x) or ~4.0 MB (0.5x) RGBA16F cloud target at 1080p.",
+      "gains": "Full 360-degree sculptural localized volumetric cloud with art-directable hover/flight morphing, LMB boost wake, and zero marching cost outside the bounding box.",
+      "sacrifices": "Designed for discrete hero cloud objects rather than infinite horizon-to-horizon cloud seas; relies on IGN jitter and 5-tap upsampling to smooth low step counts.",
+      "bestFor": "Rideable nimbus clouds, floating-island mist, localized boss clouds, and close-up interactive hero volumes",
+      "avoidWhen": "Global horizon-spanning open-world cloudscapes (use volumetric-raymarched-clouds or billboard-parallax-clouds instead)",
+      "externalRepos": [
+        {
+          "title": "HCD · Visual Worlds #09 Nimbus Volumetric Cloud",
+          "engine": "WebGL2 · GLSL",
+          "url": "https://hcd-visual-worlds.pages.dev/experiments/nimbus/",
+          "notes": "Visual and interaction reference for karst dusk valley, hover/flight morphing, neutral studio toggle, and long-press boost."
+        },
+        {
+          "title": "Andrew Schneider — Nubis / Oz Multi-Scattering Cloud Lighting",
+          "engine": "SIGGRAPH Course",
+          "url": "https://www.guerrilla-games.com/read/the-real-time-volumetric-cloudscapes-of-horizon-zero-dawn",
+          "notes": "Reference for 3D Perlin-Worley erosion, Beer-Powder silver lining, and multi-octave multiple scattering."
+        }
+      ]
     }
   }
 }

@@ -273,9 +273,8 @@ export function createXdogFlowEdgesRuntime(): TechniqueRuntime {
       const prevScissor = renderer.getScissorTest();
       renderer.setScissorTest(false);
 
-      // Pass 1: Render shared HDR post-stage scene
+      // Pass 1: Render shared HDR post-stage scene (NO setViewport after setRenderTarget!)
       renderer.setRenderTarget(hdrTarget);
-      renderer.setViewport(0, 0, w, h);
       renderer.clear(true, true, false);
       renderer.render(mainScene, camera);
 

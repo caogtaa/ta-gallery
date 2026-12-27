@@ -1,0 +1,61 @@
+id: vfx-decals/vat-instanced-animation
+title: GPU 实例化与顶点动画纹理 (VAT) 万级军团合批
+title_en: GPU Instancing & Vertex Animation Texture (VAT) Crowd Batching
+category: vfx-decals
+order: 22
+tags:
+  - vat
+  - gpu-instancing
+  - crowd
+  - batching
+  - animation
+  - rigid-body
+  - half-float
+  - optimization
+  - vfx
+summary: 将 3 套完整动画（关节行军冲锋、跃起欢呼波浪、刚体震爆瓦解重组，共 96 帧）的位置与法线烘焙进仅 324 KB 的双 216×96 RGBA16F 顶点动画纹理，以单个 GPU Instanced DrawCall 同时驱动 4,096–10,000 个独立错峰动画角色，零 CPU 骨骼蒙皮开销；左键点击地面可发射冲击波在单 DrawCall 内跨片段动态切换刚体瓦解。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - instancing
+    - vertex_texture_fetch
+  precision:
+    vat_positions: highp
+    lighting: mediump
+mobile:
+  suitability: recommended
+  tier_guidance: 商业 SLG 战争手游、无双割草与鸟群虫潮的核心合批方案：零离屏 RT、零 CPU 骨骼更新，单 DrawCall 彻底消除主线程提交瓶颈；低档自动将实例数钳位至 1,024 保障片元与顶点预算。
+  tbdr_notes: 零离屏 Pass 与零外部 RenderTarget 带宽；使用 RGBA16F + NearestFilter + texelFetch 避免移动端不支持浮点线性过滤扩展导致的黑屏或回退，同时将两张 216×96 VAT 纹理总尺寸压缩在 324 KB 常驻 L2 缓存。
+  early_z_impact: none
+  overdraw_risk: low
+cost_profile:
+  extra_passes: 0
+  render_targets: []
+  texture_taps_per_pixel: 片元 0 次纹理采样；顶点着色器每次 texelFetch 采样 2 帧位置 + 2 帧法线做帧间线性插值
+  alu_level: low
+  bandwidth_level: low
+  memory_notes: 两张 216×96 RGBA16F VAT（位置 + 法线）总显存仅 324 KB；10,000 实例属性缓冲约 320 KB，零外部模型资产。
+tradeoffs:
+  gains: 把数千至上万个动画角色的 DrawCall 与 CPU 骨骼更新从 O(N) 压缩至 O(1) 单次实例化提交；一套 VAT 管线通吃骨骼蒙皮、软体布料与刚体破碎（RBD）；支持逐实例错峰相位与着色器内跨片段无痕融合。
+  sacrifices: 离线或启动烘焙需要固定顶点拓扑，且不适合任意复杂状态机融合或精细 IK 贴地；高顶点数主角的 VAT 贴图横向尺寸较大，须配合 LOD 减面。
+  best_for: SLG 万级军团大战、无双割草杂兵潮、大规模鸟群/鱼群/虫海、批量建筑刚体坍塌与移动端 DrawCall 压榨
+  avoid_when: 需实时物理布娃娃、双脚地形 IK 或高频武器挂点同步的近景主角（请保持传统 SkinnedMesh 骨骼动画）
+  fallback_to: null
+  upgrade_to: null
+porting_hazards:
+  - "顶点纹理采样（VTF）读取 RGBA16F VAT 时应优先使用 texelFetch + 手动 mix(frame0, frame1, frac)，避免移动端缺少 OES_texture_float_linear 扩展引发纹理采样全零。"
+  - "使用 VAT 变形顶点后必须同步读取烘焙的 VAT 法线贴图（视图 1 可直接左右分屏验证），否则刚体翻转或挥臂时光照高光会僵死在初始姿态。"
+demo:
+  mode: webgl2
+  scene: vat-legion
+  entry: ./demo.ts
+  external_repos:
+    - title: HCD · Visual Worlds #123 GPU+VAT 动画合批优化 (Benyful / BV1i9fPY8EFn)
+      engine: Unity · URP · HLSL
+      url: https://www.bilibili.com/video/BV1i9fPY8EFn/
+      notes: 万级 GPU 实例化品红军团方阵与 VAT 合批压测视觉参考来源。
+    - title: SideFX Houdini Labs — Vertex Animation Textures (VAT 3.0)
+      engine: Houdini · Unity / UE5
+      url: https://www.sidefx.com/tutorials/vertex-animation-textures-for-unreal/
+      notes: 工业界标准 VAT 3.0（Soft / Rigid / Fluid）烘焙与着色器解算规范。

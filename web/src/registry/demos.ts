@@ -405,11 +405,35 @@ const DEMO_LOADERS: Record<string, (valley: ValleyLayout) => Promise<TechniqueFa
     const mod = await import('@categories/sky-clouds/volumetric-raymarched-clouds/demo');
     return mod.createVolumetricRaymarchedCloudsRuntime;
   },
+  'sky-clouds/sdf-localized-cloud': async () => {
+    const mod = await import('@categories/sky-clouds/sdf-localized-cloud/demo');
+    return mod.createSdfLocalizedCloudRuntime;
+  },
 
   // VFX, Particles & Decals
   'rain/streak-splash': async () => (await import('@categories/rain/streak-splash/demo')).createRuntime,
   'rain/wet-pavement': async () => (await import('@categories/rain/wet-pavement/demo')).createRuntime,
   'rain/pixel-rain': async () => (await import('@categories/rain/pixel-rain/demo')).createRuntime,
+  'rain/rain-on-glass': async () => {
+    const mod = await import('@categories/rain/rain-on-glass/demo');
+    return mod.createRainOnGlassRuntime;
+  },
+  'vfx-decals/black-hole-lensing': async () => {
+    const mod = await import('@categories/vfx-decals/black-hole-lensing/demo');
+    return mod.createBlackHoleLensingRuntime;
+  },
+  'vfx-decals/realtime-uv-mesh-painting': async () => {
+    const mod = await import('@categories/vfx-decals/realtime-uv-mesh-painting/demo');
+    return mod.createRealtimeUvMeshPaintingRuntime;
+  },
+  'vfx-decals/jfa-exact-2d-sdf': async () => {
+    const mod = await import('@categories/vfx-decals/jfa-exact-2d-sdf/demo');
+    return mod.createJfaExact2dSdfRuntime;
+  },
+  'vfx-decals/vat-instanced-animation': async () => {
+    const mod = await import('@categories/vfx-decals/vat-instanced-animation/demo');
+    return mod.createVatInstancedAnimationRuntime;
+  },
   'vfx-decals/silhouette-contour-ripples': async () => {
     const mod = await import('@categories/vfx-decals/silhouette-contour-ripples/demo');
     return mod.createSilhouetteContourRipplesRuntime;

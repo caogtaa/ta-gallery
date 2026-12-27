@@ -1,0 +1,69 @@
+id: vfx-decals/jfa-exact-2d-sdf
+title: 跳洪算法 (JFA+1) 精确 2D 欧氏距离场与实时岸线水波
+title_en: Jump Flooding Algorithm (JFA+1) Exact 2D Euclidean SDF & Shoreline Ripples
+category: vfx-decals
+order: 21
+tags:
+  - jfa
+  - sdf
+  - jump-flooding
+  - shoreline
+  - ripples
+  - water
+  - voronoi
+  - interactive
+  - vfx
+summary: 以 O(log₂ N) 趟 GPU 跳洪迭代（256² RGBA16F 双通道内外种子，步长 128→1 再加 JFA+1 修正）实时重建严格精确的 2D 欧氏有符号距离场与岸线法向梯度，驱动动态 3D 障碍物交汇处的融合水波与发光白沫；内置与 Mip 模糊近似 SDF 的同屏分屏对照，直观量化精度与带宽取舍。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - color_buffer_half_float
+    - render_to_texture
+  precision:
+    jfa_coords: highp
+    water_ripples: mediump
+mobile:
+  suitability: conditional
+  tier_guidance: 256² RGBA16F 每趟仅 6.5 万像素，9 趟跳洪总开销在现代移动 GPU 上仍低于 1 ms；若移动端仅需局部短距离光环且带宽紧张，可降级为 vfx-decals/silhouette-contour-ripples 的 Mip 近似方案。
+  tbdr_notes: 每次 JFA 迭代需读写 Ping-Pong RT 导致 9 次 RenderPass 切换（TBDR tile load/store 次数较多）；保持网格尺寸在 256²–512² 并复用同一双缓冲是控制功耗的关键。
+  early_z_impact: none
+  overdraw_risk: low
+cost_profile:
+  extra_passes: 11
+  render_targets:
+    - name: Waterline_Mask_Mip
+      scale: "256×256"
+      format: RGBA8
+      bytes_per_pixel: 4
+    - name: JFA_PingPong_A_B
+      scale: "256×256 × 2"
+      format: RGBA16F (RG=outSeed, BA=inSeed)
+      bytes_per_pixel: 8
+  texture_taps_per_pixel: 每趟 JFA 3×3 采样（9 taps × 9 趟 @ 256²）；主水面着色仅 1 次 JFA 采样
+  alu_level: low
+  bandwidth_level: medium
+  memory_notes: 256² 掩码与双 RGBA16F 跳洪缓冲总显存仅约 1.33 MB，零外部纹理资产。
+tradeoffs:
+  gains: 任意复杂/动态移动 3D 障碍物都能在 O(log₂ N) 趟内得到严格像素级精确的欧氏 2D 有符号距离、准确的外推波浪法向梯度以及无变形的远程等高线间距；双通道内外种子同时支持正负符号距离。
+  sacrifices: 需要 log₂(N)+1 次离屏 Ping-Pong Pass 切换（256² 需 9 趟），移动端 TBDR RenderPass 切换成本高于单 Pass Mip 近似方案；顶视正交区域存在固定世界包围范围。
+  best_for: 动态水面岸线波纹、风格化水体障碍融合、2D 精确碰撞避障场、实时 Voronoi 剖分与大半径精准等高线
+  avoid_when: 仅需近距离柔和光环且严格限制 RenderPass 数量的超低端移动端（请回退至 vfx-decals/silhouette-contour-ripples）
+  fallback_to: vfx-decals/silhouette-contour-ripples
+  upgrade_to: null
+porting_hazards:
+  - "JFA 坐标缓冲必须使用 NearestFilter 且禁用 Mipmap，绝不可开启 LinearFilter，否则跨 Voronoi 边界的插值会把两个不同种子的坐标混合成错误中点。"
+  - "RGBA8 精度（8-bit 仅 256 级）在 ≥512² 分辨率下会引入明显阶梯量化误差；生产环境务必使用 RG16F / RGBA16F 或 RG16UNorm 存储最近种子坐标。"
+demo:
+  mode: webgl2
+  scene: jfa-water
+  entry: ./demo.ts
+  external_repos:
+    - title: HCD · Visual Worlds #34 SDF JFA 算法实时水波效果 (Benyful / BV1xwgp6iE4k)
+      engine: Unity · URP · HLSL
+      url: https://www.bilibili.com/video/BV1xwgp6iE4k/
+      notes: 岸线水波、球体/胶囊/方块动态交汇融合与多配色风格参考来源。
+    - title: Rong & Tan (2006) — Jump Flooding in GPU with Applications to Voronoi Diagram and Distance Transform
+      engine: I3D 2006 Paper
+      url: https://www.comp.nus.edu.sg/~tants/jfa.html
+      notes: 跳洪算法（JFA / JFA+1）原始论文与 O(log₂ N) 复杂度收敛证明。

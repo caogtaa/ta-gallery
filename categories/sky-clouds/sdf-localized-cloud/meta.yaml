@@ -1,0 +1,64 @@
+id: sky-clouds/sdf-localized-cloud
+title: 多球 Smooth-Min SDF 局部英雄体积云 · 筋斗云
+title_en: Localized Smooth-Min SDF Volumetric Cloud (Nimbus)
+category: sky-clouds
+order: 7
+tags:
+  - volumetric-clouds
+  - sdf
+  - raymarching
+  - smooth-min
+  - perlin-worley
+  - multi-scattering
+  - silver-lining
+  - interactive
+summary: 面向可骑乘云朵、Boss 迷雾与局域英雄云的紧包围盒 SDF 体积云管线：以 8 椭球 Smooth-Min 动态骨架平滑切换「悬停团云」与「腾云尾流」形态，结合 32³ Perlin-Worley 3D 纹理侵蚀、空域 SDF 自适应跳步、4 步向日阴影锥与 Oz 三八度多散射银边，长按左键即可触发气动加速与拉丝尾迹。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - texture_3d
+    - color_buffer_half_float
+  precision:
+    ray_and_sdf: highp
+    scattering: mediump
+mobile:
+  suitability: conditional
+  tier_guidance: 相比全天空体积云，紧包围盒 AABB 剔除使画面 70%+ 空白背景零步进；低档自动切 0.5× 半分辨率与 40 步预算，中高端手机可稳定运行。
+  tbdr_notes: 32³ RGBA8 体积噪声仅占 128 KB 常驻片上缓存；离屏仅一张 0.75×（低档 0.5×）RGBA16F 云缓冲，背景山岚与太阳在全屏合成阶段零延迟直出。
+  early_z_impact: none
+  overdraw_risk: low
+cost_profile:
+  extra_passes: 1
+  render_targets:
+    - name: LocalizedCloud_Vol
+      scale: "0.75 (low: 0.5)"
+      format: RGBA16F
+      bytes_per_pixel: 8
+  texture_taps_per_pixel: 包围盒外 0 次；盒内平均 25–45 步 × (2 次 3D 噪声 + 4 步阴影锥采样)
+  alu_level: medium
+  bandwidth_level: low
+  memory_notes: 32³ RGBA8 3D 纹理仅 128 KB；0.75× RGBA16F 离屏缓冲在 1080p 下约 8.9 MB（低档 0.5× 约 4.0 MB）。
+tradeoffs:
+  gains: 任意 360° 环绕观察的局部立体体积云，支持悬停/腾云气动形变、长按加速与精确艺术控形；包围盒外零步进，远轻于全局天穹体积云。
+  sacrifices: 仅服务单个或少量局域英雄云物体，不能替代全天候覆盖地平线的全局云海；低步数下依赖 IGN 抖动与 5-Tap 柔化上采样消除层带。
+  best_for: 英雄载具云（筋斗云）、局域悬浮云团、Boss 领域云雾与近景可交互立体云
+  avoid_when: 需要覆盖全天空地平线的开放世界大云海（请选用 sky-clouds/volumetric-raymarched-clouds 或 sky-clouds/billboard-parallax-clouds）
+  fallback_to: sky-clouds/billboard-parallax-clouds
+  upgrade_to: sky-clouds/volumetric-raymarched-clouds
+porting_hazards:
+  - "WebGL2 / GLES3 原生支持 sampler3D 与 Data3DTexture；移植至 Unity/UE 时可直接替换为 Asset 3D Texture 或 Compute 预烘焙 3D 体积图。"
+  - "局域体积云与场景 3D 几何体穿插时，需在主光线步进循环中读取线性深度截断 tFar，否则会出现穿帮硬边。"
+demo:
+  mode: webgl2
+  scene: nimbus-cloud
+  entry: ./demo.ts
+  external_repos:
+    - title: HCD · Visual Worlds #09 筋斗云 · 体积云 (Nimbus)
+      engine: WebGL2 · GLSL
+      url: https://hcd-visual-worlds.pages.dev/experiments/nimbus/
+      notes: 视觉与交互参考来源（山岚暮色谷地、悬停/腾云形态切换、纯色影棚对比与长按加速）。
+    - title: Andrew Schneider — Nubis / Oz Multi-Scattering Cloud Lighting
+      engine: SIGGRAPH Course
+      url: https://www.guerrilla-games.com/read/the-real-time-volumetric-cloudscapes-of-horizon-zero-dawn
+      notes: Perlin-Worley 3D 侵蚀、Beer-Powder 与多八度多散射光照近似参考。

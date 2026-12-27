@@ -85,6 +85,31 @@
           "notes": "Layered streaks, splashes, edge spatter and mist."
         }
       ]
+    },
+    "rain/rain-on-glass": {
+      "summary": "Four procedural droplet layers combine rotated static micro-condensation with meandering stick-slip teardrops and trailing micro-beads. Analytical dome normals drive sharp 180-degree inverted refraction and backlit Fresnel rims while hardware mipmaps render frosted neon bokeh with interactive LMB wiping and slow re-condensation.",
+      "mobileTier": "Low tier halves the mipmapped exterior target to 0.5x and avoids multi-pass Gaussian blur entirely for smooth mobile 60fps.",
+      "tbdrNotes": "Compact RGBA8 targets and closed-form analytical droplet normals eliminate both 2x2 dFdx block artifacts and 3x finite-difference ALU spikes.",
+      "textureTaps": "5-tap Vogel mip fetch outside drops; 3 dispersion LOD-0 taps inside drops + 1 wiper mask read.",
+      "memoryNotes": "0.75x mipmapped RGBA8 backdrop plus tiny 0.25x ping-pong fog-wipe buffer.",
+      "gains": "Frosted-to-clear continuous focus without separable Gaussian passes, pixel-smooth analytical normals at one-third ALU, and interactive LMB fog wiping.",
+      "sacrifices": "Grid-domain droplets do not merge physically; exterior refraction uses screen-space UV lensing and view parallax rather than dual-layer 3D depth peeling.",
+      "bestFor": "Car windows, cockpit glass, first-person visor rain, and cyberpunk night cutscenes",
+      "avoidWhen": "Physical droplet coalescence or near-field 3D occluders intersecting the focal plane",
+      "externalRepos": [
+        {
+          "title": "HCD · Visual Worlds #92 Night Window Neon Rain (RAIN ON GLASS)",
+          "engine": "WebGL2 · GLSL",
+          "url": "https://hcd-visual-worlds.pages.dev/",
+          "notes": "Visual and optical reference for neon bokeh, multi-scale teardrops, and crisp glass rims."
+        },
+        {
+          "title": "The Art of Code · Heartfelt / Rain on Glass",
+          "engine": "Shadertoy · GLSL",
+          "url": "https://www.shadertoy.com/view/ltffzl",
+          "notes": "Procedural stick-slip teardrop trajectory and trailing micro-bead math reference."
+        }
+      ]
     }
   }
 }

@@ -620,7 +620,6 @@ export function createForceFieldFireWebGL2Fallback(
       const prevScissorTest = r.getScissorTest();
       r.setScissorTest(false);
       r.setRenderTarget(rt);
-      r.setViewport(0, 0, w, h);
       r.clear(true, true, true);
       r.render(scene, cam);
 

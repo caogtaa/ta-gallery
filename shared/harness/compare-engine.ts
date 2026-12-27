@@ -40,11 +40,17 @@ export type SceneCameraPreset =
   | 'gi-gallery'
   | 'thin-film-chrome'
   | 'rain-court'
+  | 'rain-glass'
   | 'sky-vista'
+  | 'nimbus-cloud'
   | 'pixel-campfire'
   | 'force-field-fire'
   | 'contour-ripples'
   | 'voxel-particles'
+  | 'black-hole'
+  | 'sakura-paint'
+  | 'jfa-water'
+  | 'vat-legion'
   | 'vfx-arena';
 
 const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number]; target: [number, number, number] }> = {
@@ -138,9 +144,14 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
     target: [0.0, 1.25, -0.15],
   },
   'rain-court': { pos: [0.65, 1.82, 6], target: [0, 0.64, -2] },
+  'rain-glass': { pos: [0.0, 0.0, 4.0], target: [0.0, 0.0, 0.0] },
   'sky-vista': {
     pos: [0.0, 23.0, 42.0],
     target: [0.0, 20.5, -68.0],
+  },
+  'nimbus-cloud': {
+    pos: [-0.55, -0.25, 10.6],
+    target: [-0.75, 0.25, 0.0],
   },
   'pixel-campfire': {
     pos: [0.0, 4.35, 5.1],
@@ -157,6 +168,22 @@ const CAMERA_PRESETS: Record<SceneCameraPreset, { pos: [number, number, number];
   'voxel-particles': {
     pos: [0.0, 5.8, 17.5],
     target: [0.0, 4.1, 0.0],
+  },
+  'black-hole': {
+    pos: [0.0, 2.25, 13.8],
+    target: [0.0, 0.0, 0.0],
+  },
+  'sakura-paint': {
+    pos: [-0.22, 1.82, 5.05],
+    target: [0.06, 1.54, -0.05],
+  },
+  'jfa-water': {
+    pos: [-0.15, 9.6, 3.3],
+    target: [-0.15, 0.0, 0.0],
+  },
+  'vat-legion': {
+    pos: [14.5, 11.2, 22.5],
+    target: [-1.5, 0.4, -4.5],
   },
   'vfx-arena': {
     pos: [0.35, 4.65, 10.6],
@@ -314,6 +341,10 @@ export class CompareEngine {
       this.controls.minDistance = 4.5;
       this.controls.maxDistance = 34.0;
       this.controls.maxPolarAngle = Math.PI * 0.485;
+    } else if (this.cameraPreset === 'black-hole') {
+      this.controls.minDistance = 5.5;
+      this.controls.maxDistance = 36.0;
+      this.controls.maxPolarAngle = Math.PI * 0.94;
     } else if (this.cameraPreset === 'splat-relight') {
       this.controls.minDistance = 2.6;
       this.controls.maxDistance = 24.0;

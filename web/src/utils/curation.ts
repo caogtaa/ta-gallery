@@ -213,15 +213,22 @@ export const CATEGORY_QUICK_COMPARES: Record<string, QuickCompare[]> = {
     { label: '球谐探针 vs 半分辨率 SSGI', label_en: 'SH probes vs half-res SSGI', leftId: 'gi-reflections/spherical-harmonics-gi', rightId: 'gi-reflections/screen-space-gi' },
   ],
   'sky-clouds': [
+    { label: '局部 SDF 筋斗云 vs 全局 3D 体积云海', label_en: 'Localized SDF nimbus vs global volumetric clouds', leftId: 'sky-clouds/sdf-localized-cloud', rightId: 'sky-clouds/volumetric-raymarched-clouds' },
     { label: '艺术渐变 vs 物理散射天空', label_en: 'Artistic gradient vs scattering sky', leftId: 'sky-clouds/procedural-gradient-sky', rightId: 'sky-clouds/rayleigh-mie-sky' },
     { label: '单散射 vs Hillaire 2020 LUT', label_en: 'Single scattering vs Hillaire 2020 LUT', leftId: 'sky-clouds/rayleigh-mie-sky', rightId: 'sky-clouds/hillaire-atmosphere-lut' },
   ],
   rain: [
+    { label: '玻璃雨滴折射雾窗 vs 屏幕空间像素雨', label_en: 'Rain on glass refraction vs pixel rain', leftId: 'rain/rain-on-glass', rightId: 'rain/pixel-rain' },
+    { label: '玻璃雨滴折射雾窗 vs 角色水膜双平面投影', label_en: 'Rain on glass vs character rest-pose rain', leftId: 'rain/rain-on-glass', rightId: 'rain/character-rain' },
     { label: '角色水膜 vs 空中雨丝', label_en: 'Wet character vs streaks', leftId: 'rain/character-rain', rightId: 'rain/streak-splash' },
     { label: 'GPU 实例化雨丝 vs 屏幕空间像素雨', label_en: 'GPU instancing vs screen-space rain', leftId: 'rain/streak-splash', rightId: 'rain/pixel-rain' },
     { label: 'GPU 实例化飞溅 vs 法线扰动涟漪', label_en: 'Instanced splashes vs ripple normals', leftId: 'rain/streak-splash', rightId: 'rain/wet-pavement' },
   ],
   'vfx-decals': [
+    { label: 'GPU+VAT 万级动画合批 vs Compute 方块重组', label_en: 'GPU+VAT 10K instanced crowd vs compute blocks', leftId: 'vfx-decals/vat-instanced-animation', rightId: 'vfx-decals/compute-blocks' },
+    { label: 'JFA+1 精确 2D 欧氏 SDF 水波 vs Mip 模糊近似 SDF 波纹', label_en: 'Exact JFA+1 Euclidean SDF vs Mip-blur approx SDF', leftId: 'vfx-decals/jfa-exact-2d-sdf', rightId: 'vfx-decals/silhouette-contour-ripples' },
+    { label: 'GPU UV 空间实时网格彩绘 vs 屏幕空间延迟贴花', label_en: 'UV-space mesh painting vs screen-space decals', leftId: 'vfx-decals/realtime-uv-mesh-painting', rightId: 'vfx-decals/screen-space-decals' },
+    { label: '史瓦西黑洞引力透镜 vs 屏幕空间热浪折射', label_en: 'Schwarzschild black hole lensing vs screen-space refraction', leftId: 'vfx-decals/black-hole-lensing', rightId: 'vfx-decals/heat-refraction-distortion' },
     { label: 'WebGPU 体素化粒子自阴影 vs 百万粒子深度碰撞', label_en: 'WebGPU voxelized particle shadows vs 1M depth particles', leftId: 'vfx-decals/voxelized-particles', rightId: 'vfx-decals/gpu-compute-particles' },
     { label: '剪影 Mip 等高线扩散波 vs 噪声燃烧溶解', label_en: 'Mip silhouette contour ripples vs burn-edge dissolve', leftId: 'vfx-decals/silhouette-contour-ripples', rightId: 'vfx-decals/dissolve-burn-edge' },
     { label: 'WebGPU 3D 力场火焰 vs 2D 流体火把', label_en: 'WebGPU 3D force-field fire vs 2D fluid fire', leftId: 'vfx-decals/force-field-fire', rightId: 'vfx-decals/fluid-fire' },

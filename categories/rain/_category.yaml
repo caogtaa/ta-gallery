@@ -26,3 +26,6 @@ decision_guide:
   - scenario: 走动角色的近景雨水
     recommended_id: rain/character-rain
     reason: 让早川葵走动，冻结水滴并切换投影时机，观察水珠、流痕和水膜能否贴住衣料。
+  - scenario: 车窗玻璃、第一人称头盔或雨夜霓虹过场特写
+    recommended_id: rain/rain-on-glass
+    reason: 四层解析法线雨滴折射窗外霓虹散景，用硬件 Mip 代替高斯模糊实现雾窗与擦拭回凝。

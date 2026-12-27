@@ -275,11 +275,10 @@ export function createCopperplateEngravingRuntime(): TechniqueRuntime {
       renderer.setScissorTest(false);
       renderer.setClearColor(0x000000, 0);
 
-      // Pass 1a: Planar ground shadow into mipmapped shadow buffer
+      // Pass 1a: Planar ground shadow into mipmapped shadow buffer (NO setViewport after setRenderTarget!)
       teapotMesh.material = shadowMat;
       gobletMesh.material = shadowMat;
       renderer.setRenderTarget(shadowRT);
-      renderer.setViewport(0, 0, w, h);
       renderer.clear(true, false, false);
       renderer.render(scene, camera);
 
@@ -287,7 +286,6 @@ export function createCopperplateEngravingRuntime(): TechniqueRuntime {
       teapotMesh.material = gbufMat;
       gobletMesh.material = gbufMat;
       renderer.setRenderTarget(gbufRT);
-      renderer.setViewport(0, 0, w, h);
       renderer.clear(true, true, false);
       renderer.render(scene, camera);
 

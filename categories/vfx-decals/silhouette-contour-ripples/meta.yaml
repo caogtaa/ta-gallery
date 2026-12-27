@@ -49,7 +49,7 @@ tradeoffs:
   best_for: 风格化角色选定/受击光环、战术声呐/雷达扫描波纹、能量蓄力外扩波、品牌创意视觉与低开销 2D 轮廓光晕
   avoid_when: 需要严格像素级欧氏距离测量的物理碰撞或需要超大屏幕外范围精确距离场的场合（应换用 Jump Flooding Algorithm）。
   fallback_to: npr/screen-space-outline
-  upgrade_to: null
+  upgrade_to: vfx-decals/jfa-exact-2d-sdf
 
 porting_hazards:
   - mipmap_lod_clamping_and_square_artifacts

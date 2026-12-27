@@ -1,0 +1,65 @@
+id: rain/rain-on-glass
+title: 解析法线玻璃雨滴折射与雾窗散景 · 夜航车窗
+title_en: Analytical-Normal Rain on Glass & Frosted Neon Bokeh
+category: rain
+order: 5
+tags:
+  - rain
+  - glass
+  - refraction
+  - bokeh
+  - mipmap
+  - screen-space
+  - interactive
+summary: 四层程序化雨滴（双旋转静态微凝结 + 双尺度粘滑蜿蜒泪滴与尾迹微珠）通过解析凸透镜法线计算 180° 倒像折射与背光菲涅尔高光；硬件 Mipmap 5-Tap 采样取代多趟高斯模糊实现低开销雾窗散景，支持左键实时擦拭雾窗并随时间回凝。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - render_to_texture
+  precision:
+    position: highp
+mobile:
+  suitability: recommended
+  tier_guidance: 低档自动将窗外散景缓冲降至 0.5× 并复用硬件 Mip 金字塔，无需额外模糊 Pass，手机端可稳定 60fps。
+  tbdr_notes: 背景与擦拭缓冲均为紧凑 RGBA8 格式，且水滴法线完全解析求导，避免 dFdx 2×2 块状伪影与 3× 有限差分 ALU 暴涨。
+  early_z_impact: none
+  overdraw_risk: low
+cost_profile:
+  extra_passes: 2
+  render_targets:
+    - name: mip_backdrop
+      scale: "0.75 (low: 0.5)"
+      format: RGBA8
+      bytes_per_pixel: 4
+    - name: fog_wipe_pingpong
+      scale: "0.25 × 2"
+      format: RGBA8
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: 滴外 5-Tap Vogel Mip 采样，滴内 3 次 LOD-0 色散折射采样 + 1 次擦拭掩码采样
+  alu_level: medium
+  bandwidth_level: low
+  memory_notes: 0.75× Mipmapped RGBA8 含完整金字塔约 1.33× 基准带宽，四分之一分辨率擦拭双缓冲仅占极小片上内存。
+tradeoffs:
+  gains: 零多趟高斯模糊实现雾窗散景与焦内/焦外连续切换；解析法线无 2×2 块状边缘且 ALU 仅为有限差分方案的三分之一；支持左键连续擦拭除雾与自动回凝。
+  sacrifices: 程序化网格域雨滴相互独立，不模拟真实液滴合并与质量守恒；窗外透视为屏幕空间折射与相机视差偏移，未对复杂近景 3D 遮挡物做双层深度剥离。
+  best_for: 车窗/座舱玻璃、第一人称头盔雨滴、赛博霓虹雨夜过场与 UI 玻璃材质
+  avoid_when: 需要真实液滴融合碰撞或近景 3D 物体穿透玻璃焦面的高精度光学模拟
+  fallback_to: rain/pixel-rain
+  upgrade_to: null
+porting_hazards:
+  - "WebGL2 / GLES3 原生支持非二次幂纹理 generateMipmaps 与 textureLod；移植至 WebGL1 时必须退化为 2 的幂次 RT 或预烘焙模糊图。"
+  - "不同引擎 UV 纵轴方向不同（OpenGL 底部为 0，DX/Metal 顶部为 0），重力下滑方向与凸透镜倒像偏移需同步翻转 Y 分量。"
+demo:
+  mode: webgl2
+  scene: rain-glass
+  entry: ./demo.ts
+  external_repos:
+    - title: HCD · Visual Worlds #92 夜航车窗 · 霓虹雨滴 (RAIN ON GLASS)
+      engine: WebGL2 · GLSL
+      url: https://hcd-visual-worlds.pages.dev/
+      notes: 视觉与交互参考来源（霓虹散景、多尺度泪滴折射与边缘高光）。
+    - title: The Art of Code · Heartfelt / Rain on Glass Tutorial
+      engine: Shadertoy · GLSL
+      url: https://www.shadertoy.com/view/ltffzl
+      notes: 经典程序化滑落泪滴、粘滑节律与尾迹微珠数学模型参考。

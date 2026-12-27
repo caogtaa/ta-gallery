@@ -37,3 +37,6 @@ decision_guide:
   - scenario: 次世代 4K/60fps 开放世界全天候云海与地表动态云影耦合
     recommended_id: sky-clouds/realtime-volumetric-sky-pipeline
     reason: 引入 4×4 Checkerboard 16 帧时域重投影、3×3 邻域方差钳位与 256² 动态云影图投影至地形/植被/Froxel 体积雾。
+  - scenario: 可骑乘筋斗云、Boss 迷雾或需精确控形的局部英雄体积云
+    recommended_id: sky-clouds/sdf-localized-cloud
+    reason: 紧包围盒 AABB 剔除 + Smooth-Min 多球动态 SDF + 32³ Perlin-Worley 3D 侵蚀，支持悬停/腾云形态平滑变形与长按加速。

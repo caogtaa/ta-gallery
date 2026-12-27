@@ -299,17 +299,15 @@ export function createSilhouetteContourRipplesRuntime(): TechniqueRuntime {
       const prevClearColor = renderer.getClearColor(new THREE.Color());
       const prevClearAlpha = renderer.getClearAlpha();
 
-      // Pass 1: 4x MSAA G-Buffer (view normal XY + part ID + silhouette coverage)
+      // Pass 1: 4x MSAA G-Buffer (view normal XY + part ID + silhouette coverage; NO setViewport after setRenderTarget!)
       renderer.setScissorTest(false);
       renderer.setRenderTarget(gbufRT);
-      renderer.setViewport(0, 0, w, h);
       renderer.setClearColor(0x000000, 0);
       renderer.clear(true, true, false);
       renderer.render(scene, camera);
 
       // Pass 2: Downsample coverage to half-res RGBA8 target & trigger hardware generateMipmap
       renderer.setRenderTarget(silMipRT);
-      renderer.setViewport(0, 0, mw, mh);
       renderer.clear(true, false, false);
       renderer.render(copyScene, orthoCam);
 

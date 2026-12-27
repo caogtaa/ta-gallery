@@ -460,7 +460,7 @@ export const LabViewport: React.FC<LabViewportProps> = ({
           />
           {/* 3D WebGL Canvas Stage */}
           <div className="relative min-h-[420px] w-full flex-1 overflow-hidden bg-[#17150f]">
-            <div ref={canvasHostRef} className={activeScene === 'pixel-ruins' || activeScene === 'pixel-campfire' || activeScene === 'force-field-fire' || activeScene === 'contour-ripples' || activeScene === 'voxel-particles' || activeScene === 'splat-relight' || activeScene === 'thin-film-chrome' || activeScene === 'print-studio' || activeScene === 'wet-foam' || activeScene === 'groom-fur' ? 'absolute inset-0' : 'h-full w-full'} />
+            <div ref={canvasHostRef} className={activeScene === 'pixel-ruins' || activeScene === 'pixel-campfire' || activeScene === 'force-field-fire' || activeScene === 'contour-ripples' || activeScene === 'voxel-particles' || activeScene === 'black-hole' || activeScene === 'splat-relight' || activeScene === 'thin-film-chrome' || activeScene === 'print-studio' || activeScene === 'wet-foam' || activeScene === 'groom-fur' ? 'absolute inset-0' : 'h-full w-full'} />
             {activeScene === 'print-studio' && (
               <div className="pointer-events-none absolute inset-x-0 bottom-3 z-40 flex justify-center xl:bottom-14">
                 <span className="rounded-lg bg-[#0d0b08]/90 px-3 py-1 text-xs text-amber-100/95">
@@ -503,6 +503,60 @@ export const LabViewport: React.FC<LabViewportProps> = ({
                   {lang === 'en'
                     ? 'LMB drag to vortex/repulse 96K-262K voxelized particles · Hold RMB to orbit · Compare Trilinear ON vs OFF on right'
                     : '左键拖动施加漩涡/冲击力场搅动体素化粒子云 · 按住右键旋转视角 · 右侧可一键分屏对比三线性自阴影开关'}
+                </span>
+              </div>
+            )}
+            {activeScene === 'vat-legion' && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-3 z-40 flex justify-center xl:bottom-14">
+                <span className="rounded-lg bg-[#0d0b08]/90 px-3 py-1 text-xs text-fuchsia-100/95">
+                  {lang === 'en'
+                    ? 'LMB click floor to fire radial shockwave (triggers RBD shatter inside 1 DrawCall) · Hold RMB + WASD to swoop down into the 10K legion · Inspect VAT Atlas on right'
+                    : '左键点击地面激发冲击波（单 DrawCall 内跨片段切播刚体瓦解）· 按住右键+WASD 俯冲检视个体动画 · 右侧可查看 RGBA16F VAT 图集与万级压测'}
+                </span>
+              </div>
+            )}
+            {activeScene === 'jfa-water' && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-3 z-40 flex justify-center xl:bottom-14">
+                <span className="rounded-lg bg-[#0d0b08]/90 px-3 py-1 text-xs text-cyan-100/95">
+                  {lang === 'en'
+                    ? 'LMB drag on water to move the tilted cube and merge JFA shoreline waves · Hold RMB to orbit · Compare JFA Exact vs Mip Approx on right'
+                    : '左键点击/拖动水面移动方块，实时融合与分裂 JFA 岸线水波 · 按住右键环绕视角 · 右侧可分屏对比 JFA 精确欧氏 SDF 与 Mip 近似'}
+                </span>
+              </div>
+            )}
+            {activeScene === 'sakura-paint' && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-3 z-40 flex justify-center xl:bottom-14">
+                <span className="rounded-lg bg-[#0d0b08]/90 px-3 py-1 text-xs text-rose-100/95">
+                  {lang === 'en'
+                    ? 'LMB drag on the moving 3D Kitsune to paint glowing runes in UV space · Hold RMB to orbit · Compare UV Seam Padding ON vs OFF on right'
+                    : '左键直接在旋转的 3D 灵狐表面画符彩绘 · 按住右键 360° 环绕观察背面接缝 · 右侧可切换 2D UV 图集与接缝扩边分屏对比'}
+                </span>
+              </div>
+            )}
+            {activeScene === 'nimbus-cloud' && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-3 z-40 flex justify-center xl:bottom-14">
+                <span className="rounded-lg bg-[#0d0b08]/90 px-3 py-1 text-xs text-sky-100/95">
+                  {lang === 'en'
+                    ? 'Hold LMB to turbo-boost wind plume · Hold RMB to orbit 360° around cloud · Switch Hover / Flight / Studio & SDF Core on right'
+                    : '长按左键加速腾云与拉丝尾迹 · 按住右键 360° 环绕观察逆光银边 · 右侧可切换悬停/腾云、山岚/纯色与 SDF 骨架诊断'}
+                </span>
+              </div>
+            )}
+            {activeScene === 'rain-glass' && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-3 z-40 flex justify-center xl:bottom-14">
+                <span className="rounded-lg bg-[#0d0b08]/90 px-3 py-1 text-xs text-cyan-100/95">
+                  {lang === 'en'
+                    ? 'LMB drag to wipe condensation fog (re-condenses over time) · Hold RMB to pan exterior neon parallax · Inspect Focus LOD & Layers on right'
+                    : '左键拖动擦拭车窗雾气（随后缓慢回凝）· 按住右键微调窗外霓虹视差 · 右侧可切换雨夜街景与光学焦面热图'}
+                </span>
+              </div>
+            )}
+            {activeScene === 'black-hole' && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-3 z-40 flex justify-center xl:bottom-14">
+                <span className="rounded-lg bg-[#0d0b08]/90 px-3 py-1 text-xs text-amber-100/95">
+                  {lang === 'en'
+                    ? 'LMB click to trigger plasma flare & polar jets · Hold RMB to orbit grazing / equatorial / polar views · Inspect lensing split on right'
+                    : '左键点击激发吸积盘耀斑与极区青蓝喷流 · 按住右键环绕掠影/赤道/俯瞰视角 · 右侧可分屏对比引力偏折开关与步数热图'}
                 </span>
               </div>
             )}

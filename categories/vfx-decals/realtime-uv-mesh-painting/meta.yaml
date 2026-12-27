@@ -1,0 +1,70 @@
+id: vfx-decals/realtime-uv-mesh-painting
+title: GPU UV 空间实时网格彩绘与接缝扩边 · 灵狐画符
+title_en: Real-Time GPU UV-Space Mesh Painting & Seam Dilation
+category: vfx-decals
+order: 20
+tags:
+  - mesh-painting
+  - uv-unwrap
+  - seam-dilation
+  - decals
+  - interactive
+  - vfx
+  - sakura
+summary: 面向可动角色彩绘、战损焦痕与互动涂装的工业级 GPU UV 空间实时绘制管线：利用 UV 展开顶点着色器（gl_Position = uv*2-1）将 3D 物体空间胶囊笔刷与背面法线剔除直接光栅化到 512² 持久贴图，再经 4 环 8 邻域孤岛扩边消除 Mipmap 接缝黑边；仅在绘制帧触发离屏更新，闲置零写入开销，笔迹永久紧贴旋转运动的 3D 网格。
+backend:
+  min_api: GLES3
+  webgl_support: webgl2
+  required_features:
+    - render_to_texture
+  precision:
+    uv_and_brush: highp
+    lighting: mediump
+mobile:
+  suitability: recommended
+  tier_guidance: 彩绘写入与接缝扩边均采用事件驱动（仅在左键落笔帧执行），静止或展示旋转阶段离屏写入开销为 0 ms；移动端可将彩绘 RT 设为 512² RGBA8，内存仅约 3.6 MB。
+  tbdr_notes: 512² UV 孤岛掩码仅在启动时烘焙一次；开启 generateMipmaps 后必须配合孤岛外扩填充 UV 沟槽，否则远景缩小时硬件三线性 Mip 采样会把透明黑底混入接缝。
+  early_z_impact: none
+  overdraw_risk: low
+cost_profile:
+  extra_passes: 2
+  render_targets:
+    - name: UV_Island_Mask
+      scale: "512×512 (once)"
+      format: RGBA8
+      bytes_per_pixel: 4
+    - name: UV_Paint_Raw
+      scale: "512×512 (on paint)"
+      format: RGBA8
+      bytes_per_pixel: 4
+    - name: UV_Paint_Dilated
+      scale: "512×512 mipmapped (on paint)"
+      format: RGBA8
+      bytes_per_pixel: 4
+  texture_taps_per_pixel: 主场景仅 1 次 Mipmap 彩绘采样；扩边 Pass 仅在落笔帧对沟槽像素搜索 1–4 环 8 邻域
+  alu_level: low
+  bandwidth_level: low
+  memory_notes: 三张 512² RGBA8（含 Mip 金字塔）总显存仅约 3.67 MB，且零外部二进制模型资产。
+tradeoffs:
+  gains: 与屏幕空间延迟贴花不同，UV 空间彩绘永久附着于旋转、骨骼蒙皮或形变网格；3D 物体空间胶囊距离确保笔触无拉伸跨越 UV 接缝；法线背面守卫防止薄耳朵正反穿透；扩边彻底根治 Mipmap 黑缝。
+  sacrifices: 要求目标模型具备不重叠的 [0,1]² 展开 UV（类似光照贴图 UV2），且每张独立受绘角色需要独占一份持久 RT 显存。
+  best_for: 角色实时彩绘、泼墨占地（Splatoon）、动态血迹/焦痕/泥渍、载具喷漆与互动贴花
+  avoid_when: 大量共享 UV 或重叠镜像 UV 的静态环境网格（此类场景请改用 vfx-decals/screen-space-decals）
+  fallback_to: vfx-decals/screen-space-decals
+  upgrade_to: null
+porting_hazards:
+  - "UV 展开光栅化时必须关闭背面剔除（side: DoubleSide）与深度测试，否则手性翻转的 UV 三角形会被硬件丢弃导致漏画。"
+  - "DX/Metal/Vulkan 与 OpenGL 的 RT 纵轴方向差异可能导致 UV 贴图上下翻转，务必确保 UV 写入 Pass 与主场景采样使用完全一致的 V 轴约定。"
+demo:
+  mode: webgl2
+  scene: sakura-paint
+  entry: ./demo.ts
+  external_repos:
+    - title: HCD · Visual Worlds #08 樱铃召唤 · 全屏画符与灵狐彩绘 (Sakura Bell)
+      engine: WebGL2 · Three.js
+      url: https://hcd-visual-worlds.pages.dev/experiments/sakura-bell/
+      notes: 美术氛围与彩绘灵感参考（夜樱神社、3D 蓝瞳灵狐与夜樱/蜜柑/青瓷/草莓/雪团 5 套原版配色、发光灵符笔触与竖向悬浮金纹法阵）。
+    - title: Real-Time Mesh Painting & UV Seam Dilation (GPU Gems / Splatoon Technique)
+      engine: Cross-Engine · GLSL / HLSL
+      url: https://developer.nvidia.com/gpugems/gpugems/part-iv-image-processing/chapter-24-high-quality-filtering
+      notes: 物体空间距离投影到 UV 展开缓冲 + 孤岛外扩消除 Mipmap 接缝溢色的工业管线标准。

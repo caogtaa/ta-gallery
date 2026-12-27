@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-26T04:56:54.805Z",
+  "generated_at": "2026-12-27T06:10:49.084Z",
   "porting_guides": [
     {
       "id": "_conventions",
@@ -405,6 +405,11 @@
           "scenario": "走动角色的近景雨水",
           "recommended_id": "rain/character-rain",
           "reason": "让早川葵走动，冻结水滴并切换投影时机，观察水珠、流痕和水膜能否贴住衣料。"
+        },
+        {
+          "scenario": "车窗玻璃、第一人称头盔或雨夜霓虹过场特写",
+          "recommended_id": "rain/rain-on-glass",
+          "reason": "四层解析法线雨滴折射窗外霓虹散景，用硬件 Mip 代替高斯模糊实现雾窗与擦拭回凝。"
         }
       ]
     },
@@ -486,6 +491,11 @@
           "scenario": "次世代 4K/60fps 开放世界全天候云海与地表动态云影耦合",
           "recommended_id": "sky-clouds/realtime-volumetric-sky-pipeline",
           "reason": "引入 4×4 Checkerboard 16 帧时域重投影、3×3 邻域方差钳位与 256² 动态云影图投影至地形/植被/Froxel 体积雾。"
+        },
+        {
+          "scenario": "可骑乘筋斗云、Boss 迷雾或需精确控形的局部英雄体积云",
+          "recommended_id": "sky-clouds/sdf-localized-cloud",
+          "reason": "紧包围盒 AABB 剔除 + Smooth-Min 多球动态 SDF + 32³ Perlin-Worley 3D 侵蚀，支持悬停/腾云形态平滑变形与长按加速。"
         }
       ]
     },
@@ -536,6 +546,26 @@
       "title": "实时特效与屏幕交互",
       "title_en": "VFX, Particles & Decals",
       "decision_guide": [
+        {
+          "scenario": "数千至上万个动画角色、无双杂兵潮或刚体坍塌需要压榨至单个 GPU Instanced DrawCall 且零 CPU 骨骼开销",
+          "recommended_id": "vfx-decals/vat-instanced-animation",
+          "reason": "将多套关节与刚体破碎动画的位置与法线烘焙进 324 KB 的双 216×96 RGBA16F 顶点动画纹理，以 texelFetch 帧间插值在 1 次 DrawCall 内驱动万级错峰动画军团。"
+        },
+        {
+          "scenario": "动态 3D 障碍物水面岸线水波、精确欧氏 2D 有符号距离场与实时 Voronoi 剖分（大半径等距不形变）",
+          "recommended_id": "vfx-decals/jfa-exact-2d-sdf",
+          "reason": "以 256² RGBA16F 9 趟跳洪（JFA+1）实时求出严格像素级精确的 2D 欧氏距离与外推法向梯度，驱动障碍交汇融合水波，并内置与 Mip 近似 SDF 的同屏分屏对照。"
+        },
+        {
+          "scenario": "可动角色表面实时彩绘、泼墨占地、战损焦痕或贴花永久附着于旋转/形变网格",
+          "recommended_id": "vfx-decals/realtime-uv-mesh-painting",
+          "reason": "利用 UV 展开顶点着色器把 3D 物体空间胶囊笔刷直接光栅化进持久 512² 贴图，并经 8 邻域孤岛扩边消除 Mipmap 接缝黑边；事件驱动写入，闲置零离屏开销。"
+        },
+        {
+          "scenario": "黑洞引力透镜、科幻空间扭曲或非线性光线弯曲（吸积盘上下拱形弯曲、多阶光子环与相对论多普勒增亮）",
+          "recommended_id": "vfx-decals/black-hole-lensing",
+          "reason": "利用史瓦西时空角动量守恒实时积分三维零测地线，配合自适应步长、赤道面解析求交与四分之一分辨率 Bloom，零贴图呈现精准引力透镜与极区喷流。"
+        },
         {
           "scenario": "十万级粒子需要真实立体厚度、方向太阳自阴影、三维环境遮蔽与地面体积投影",
           "recommended_id": "vfx-decals/voxelized-particles",
@@ -4570,6 +4600,57 @@
       }
     },
     {
+      "id": "rain/rain-on-glass",
+      "title": "解析法线玻璃雨滴折射与雾窗散景 · 夜航车窗",
+      "title_en": "Analytical-Normal Rain on Glass & Frosted Neon Bokeh",
+      "category": "rain",
+      "tags": [
+        "rain",
+        "glass",
+        "refraction",
+        "bokeh",
+        "mipmap",
+        "screen-space",
+        "interactive"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "render_to_texture"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 2,
+      "texture_taps": "滴外 5-Tap Vogel Mip 采样，滴内 3 次 LOD-0 色散折射采样 + 1 次擦拭掩码采样",
+      "alu_level": "medium",
+      "bandwidth_level": "low",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "零多趟高斯模糊实现雾窗散景与焦内/焦外连续切换；解析法线无 2×2 块状边缘且 ALU 仅为有限差分方案的三分之一；支持左键连续擦拭除雾与自动回凝。",
+      "sacrifices": "程序化网格域雨滴相互独立，不模拟真实液滴合并与质量守恒；窗外透视为屏幕空间折射与相机视差偏移，未对复杂近景 3D 遮挡物做双层深度剥离。",
+      "fallback_to": "rain/pixel-rain",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "WebGL2 / GLES3 原生支持非二次幂纹理 generateMipmaps 与 textureLod；移植至 WebGL1 时必须退化为 2 的幂次 RT 或预烘焙模糊图。",
+        "不同引擎 UV 纵轴方向不同（OpenGL 底部为 0，DX/Metal 顶部为 0），重力下滑方向与凸透镜倒像偏移需同步翻转 Y 分量。"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/rain/rain-on-glass/meta.yaml",
+        "spec": "categories/rain/rain-on-glass/spec.md",
+        "core_files": [
+          "categories/rain/rain-on-glass/core/backdrop.frag.glsl",
+          "categories/rain/rain-on-glass/core/fog-mask.frag.glsl",
+          "categories/rain/rain-on-glass/core/fullscreen.vert.glsl",
+          "categories/rain/rain-on-glass/core/rain-on-glass.frag.glsl"
+        ]
+      }
+    },
+    {
       "id": "shadows/blob-shadow",
       "title": "贴地圆斑阴影 (Blob Shadow)",
       "title_en": "Blob Shadow (Analytical Ground Decal)",
@@ -5238,6 +5319,59 @@
         "spec": "categories/sky-clouds/realtime-volumetric-sky-pipeline/spec.md",
         "core_files": [
           "categories/sky-clouds/realtime-volumetric-sky-pipeline/core/volumetric-cloud-reproject.compute.hlsl.txt"
+        ]
+      }
+    },
+    {
+      "id": "sky-clouds/sdf-localized-cloud",
+      "title": "多球 Smooth-Min SDF 局部英雄体积云 · 筋斗云",
+      "title_en": "Localized Smooth-Min SDF Volumetric Cloud (Nimbus)",
+      "category": "sky-clouds",
+      "tags": [
+        "volumetric-clouds",
+        "sdf",
+        "raymarching",
+        "smooth-min",
+        "perlin-worley",
+        "multi-scattering",
+        "silver-lining",
+        "interactive"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "texture_3d",
+        "color_buffer_half_float"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 1,
+      "texture_taps": "包围盒外 0 次；盒内平均 25–45 步 × (2 次 3D 噪声 + 4 步阴影锥采样)",
+      "alu_level": "medium",
+      "bandwidth_level": "low",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "任意 360° 环绕观察的局部立体体积云，支持悬停/腾云气动形变、长按加速与精确艺术控形；包围盒外零步进，远轻于全局天穹体积云。",
+      "sacrifices": "仅服务单个或少量局域英雄云物体，不能替代全天候覆盖地平线的全局云海；低步数下依赖 IGN 抖动与 5-Tap 柔化上采样消除层带。",
+      "fallback_to": "sky-clouds/billboard-parallax-clouds",
+      "upgrade_to": "sky-clouds/volumetric-raymarched-clouds",
+      "porting_hazards": [
+        "WebGL2 / GLES3 原生支持 sampler3D 与 Data3DTexture；移植至 Unity/UE 时可直接替换为 Asset 3D Texture 或 Compute 预烘焙 3D 体积图。",
+        "局域体积云与场景 3D 几何体穿插时，需在主光线步进循环中读取线性深度截断 tFar，否则会出现穿帮硬边。"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/sky-clouds/sdf-localized-cloud/meta.yaml",
+        "spec": "categories/sky-clouds/sdf-localized-cloud/spec.md",
+        "core_files": [
+          "categories/sky-clouds/sdf-localized-cloud/core/cloud-volume.frag.glsl",
+          "categories/sky-clouds/sdf-localized-cloud/core/composite.frag.glsl",
+          "categories/sky-clouds/sdf-localized-cloud/core/fullscreen.vert.glsl",
+          "categories/sky-clouds/sdf-localized-cloud/core/noise3d.ts"
         ]
       }
     },
@@ -6454,7 +6588,7 @@
       "gains": "无需多轮 JFA 或重型卷积即可在单次全屏 Pass 内实时生成光滑、无锯齿、随物体动态形变且支持多剪影自然融合的 2D 距离场等高线波纹；9-Tap 二项核彻底消除直接采样粗 Mip 的方块网格伪影。",
       "sacrifices": "近似距离场本质上是多尺度低通模糊衰减而非严格欧氏 SDF，远距离等高线间距会随模糊衰减略微拉宽；受屏幕空间视口裁剪限制，移出画面的物体边界无法产生画面外扩散波。",
       "fallback_to": "npr/screen-space-outline",
-      "upgrade_to": null,
+      "upgrade_to": "vfx-decals/jfa-exact-2d-sdf",
       "porting_hazards": [
         "mipmap_lod_clamping_and_square_artifacts",
         "npot_mipmap_texel_aspect_drift"
@@ -6522,6 +6656,227 @@
         "spec": "categories/vfx-decals/voxelized-particles/spec.md",
         "core_files": [
           "categories/vfx-decals/voxelized-particles/core/voxel-particles.wgsl"
+        ]
+      }
+    },
+    {
+      "id": "vfx-decals/black-hole-lensing",
+      "title": "史瓦西黑洞引力透镜与吸积盘光线弯曲",
+      "title_en": "Schwarzschild Black Hole Gravitational Lensing & Accretion Disk",
+      "category": "vfx-decals",
+      "tags": [
+        "vfx",
+        "raymarching",
+        "black-hole",
+        "gravitational-lensing",
+        "schwarzschild",
+        "geodesic",
+        "doppler",
+        "accretion-disk",
+        "bloom",
+        "relativistic"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "half_float_render_targets"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 4,
+      "texture_taps": "主测地线步进 Pass 为 0 次纹理采样（纯程序化 2D 极坐标 fBM 与 3D 单元哈希星场）；四分之一分辨率 Bloom 合计 22 次纹理采样；合成 Pass 2 次采样。",
+      "alu_level": "high",
+      "bandwidth_level": "low",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "无需贴图资产即可呈现严格符合史瓦西度规的黑洞视界阴影（b_crit ≈ 2.598 R_s）、上下拱形吸积盘、多阶光子环、相对论多普勒增亮与星场爱因斯坦弧；赤道面解析求交以 72~96 自适应步即可消除薄盘切片条纹。",
+      "sacrifices": "光子球附近（b ≈ 2.6 R_s）的光线会发生大角度偏折，局部像素仍需消耗接近上限的步进 ALU（可在「自适应步数热图」中直观看到环形热点）；未模拟旋转克尔（Kerr）黑洞参考系拖拽的不对称阴影。",
+      "fallback_to": "vfx-decals/heat-refraction-distortion",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "geodesic_highp_r5_underflow",
+        "thin_disk_slicing_without_plane_intersect"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/vfx-decals/black-hole-lensing/meta.yaml",
+        "spec": "categories/vfx-decals/black-hole-lensing/spec.md",
+        "core_files": [
+          "categories/vfx-decals/black-hole-lensing/core/black-hole.frag.glsl",
+          "categories/vfx-decals/black-hole-lensing/core/bloom.frag.glsl",
+          "categories/vfx-decals/black-hole-lensing/core/composite.frag.glsl",
+          "categories/vfx-decals/black-hole-lensing/core/fullscreen.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "vfx-decals/realtime-uv-mesh-painting",
+      "title": "GPU UV 空间实时网格彩绘与接缝扩边 · 灵狐画符",
+      "title_en": "Real-Time GPU UV-Space Mesh Painting & Seam Dilation",
+      "category": "vfx-decals",
+      "tags": [
+        "mesh-painting",
+        "uv-unwrap",
+        "seam-dilation",
+        "decals",
+        "interactive",
+        "vfx",
+        "sakura"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "render_to_texture"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 2,
+      "texture_taps": "主场景仅 1 次 Mipmap 彩绘采样；扩边 Pass 仅在落笔帧对沟槽像素搜索 1–4 环 8 邻域",
+      "alu_level": "low",
+      "bandwidth_level": "low",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "与屏幕空间延迟贴花不同，UV 空间彩绘永久附着于旋转、骨骼蒙皮或形变网格；3D 物体空间胶囊距离确保笔触无拉伸跨越 UV 接缝；法线背面守卫防止薄耳朵正反穿透；扩边彻底根治 Mipmap 黑缝。",
+      "sacrifices": "要求目标模型具备不重叠的 [0,1]² 展开 UV（类似光照贴图 UV2），且每张独立受绘角色需要独占一份持久 RT 显存。",
+      "fallback_to": "vfx-decals/screen-space-decals",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "UV 展开光栅化时必须关闭背面剔除（side: DoubleSide）与深度测试，否则手性翻转的 UV 三角形会被硬件丢弃导致漏画。",
+        "DX/Metal/Vulkan 与 OpenGL 的 RT 纵轴方向差异可能导致 UV 贴图上下翻转，务必确保 UV 写入 Pass 与主场景采样使用完全一致的 V 轴约定。"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/vfx-decals/realtime-uv-mesh-painting/meta.yaml",
+        "spec": "categories/vfx-decals/realtime-uv-mesh-painting/spec.md",
+        "core_files": [
+          "categories/vfx-decals/realtime-uv-mesh-painting/core/dilate.frag.glsl",
+          "categories/vfx-decals/realtime-uv-mesh-painting/core/fullscreen.vert.glsl",
+          "categories/vfx-decals/realtime-uv-mesh-painting/core/kitsune-mesh.ts",
+          "categories/vfx-decals/realtime-uv-mesh-painting/core/kitsune.frag.glsl",
+          "categories/vfx-decals/realtime-uv-mesh-painting/core/kitsune.vert.glsl",
+          "categories/vfx-decals/realtime-uv-mesh-painting/core/shrine-fx.frag.glsl",
+          "categories/vfx-decals/realtime-uv-mesh-painting/core/uv-paint.frag.glsl",
+          "categories/vfx-decals/realtime-uv-mesh-painting/core/uv-paint.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "vfx-decals/jfa-exact-2d-sdf",
+      "title": "跳洪算法 (JFA+1) 精确 2D 欧氏距离场与实时岸线水波",
+      "title_en": "Jump Flooding Algorithm (JFA+1) Exact 2D Euclidean SDF & Shoreline Ripples",
+      "category": "vfx-decals",
+      "tags": [
+        "jfa",
+        "sdf",
+        "jump-flooding",
+        "shoreline",
+        "ripples",
+        "water",
+        "voronoi",
+        "interactive",
+        "vfx"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "color_buffer_half_float",
+        "render_to_texture"
+      ],
+      "mobile_suitability": "conditional",
+      "extra_passes": 11,
+      "texture_taps": "每趟 JFA 3×3 采样（9 taps × 9 趟 @ 256²）；主水面着色仅 1 次 JFA 采样",
+      "alu_level": "low",
+      "bandwidth_level": "medium",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "任意复杂/动态移动 3D 障碍物都能在 O(log₂ N) 趟内得到严格像素级精确的欧氏 2D 有符号距离、准确的外推波浪法向梯度以及无变形的远程等高线间距；双通道内外种子同时支持正负符号距离。",
+      "sacrifices": "需要 log₂(N)+1 次离屏 Ping-Pong Pass 切换（256² 需 9 趟），移动端 TBDR RenderPass 切换成本高于单 Pass Mip 近似方案；顶视正交区域存在固定世界包围范围。",
+      "fallback_to": "vfx-decals/silhouette-contour-ripples",
+      "upgrade_to": null,
+      "porting_hazards": [
+        "JFA 坐标缓冲必须使用 NearestFilter 且禁用 Mipmap，绝不可开启 LinearFilter，否则跨 Voronoi 边界的插值会把两个不同种子的坐标混合成错误中点。",
+        "RGBA8 精度（8-bit 仅 256 级）在 ≥512² 分辨率下会引入明显阶梯量化误差；生产环境务必使用 RG16F / RGBA16F 或 RG16UNorm 存储最近种子坐标。"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/vfx-decals/jfa-exact-2d-sdf/meta.yaml",
+        "spec": "categories/vfx-decals/jfa-exact-2d-sdf/spec.md",
+        "core_files": [
+          "categories/vfx-decals/jfa-exact-2d-sdf/core/fullscreen.vert.glsl",
+          "categories/vfx-decals/jfa-exact-2d-sdf/core/jfa-init.frag.glsl",
+          "categories/vfx-decals/jfa-exact-2d-sdf/core/jfa-step.frag.glsl",
+          "categories/vfx-decals/jfa-exact-2d-sdf/core/mask.frag.glsl",
+          "categories/vfx-decals/jfa-exact-2d-sdf/core/mask.vert.glsl",
+          "categories/vfx-decals/jfa-exact-2d-sdf/core/water-jfa.frag.glsl",
+          "categories/vfx-decals/jfa-exact-2d-sdf/core/water-jfa.vert.glsl"
+        ]
+      }
+    },
+    {
+      "id": "vfx-decals/vat-instanced-animation",
+      "title": "GPU 实例化与顶点动画纹理 (VAT) 万级军团合批",
+      "title_en": "GPU Instancing & Vertex Animation Texture (VAT) Crowd Batching",
+      "category": "vfx-decals",
+      "tags": [
+        "vat",
+        "gpu-instancing",
+        "crowd",
+        "batching",
+        "animation",
+        "rigid-body",
+        "half-float",
+        "optimization",
+        "vfx"
+      ],
+      "min_api": "GLES3",
+      "webgl_support": "webgl2",
+      "required_features": [
+        "instancing",
+        "vertex_texture_fetch"
+      ],
+      "mobile_suitability": "recommended",
+      "extra_passes": 0,
+      "texture_taps": "片元 0 次纹理采样；顶点着色器每次 texelFetch 采样 2 帧位置 + 2 帧法线做帧间线性插值",
+      "alu_level": "low",
+      "bandwidth_level": "low",
+      "malioc_gpu": null,
+      "malioc_longest_bound": null,
+      "cpu_level": null,
+      "cpu_complexity": null,
+      "gc_alloc_bytes": null,
+      "multithreading_friendly": null,
+      "cpu_bench_500_ms": null,
+      "gains": "把数千至上万个动画角色的 DrawCall 与 CPU 骨骼更新从 O(N) 压缩至 O(1) 单次实例化提交；一套 VAT 管线通吃骨骼蒙皮、软体布料与刚体破碎（RBD）；支持逐实例错峰相位与着色器内跨片段无痕融合。",
+      "sacrifices": "离线或启动烘焙需要固定顶点拓扑，且不适合任意复杂状态机融合或精细 IK 贴地；高顶点数主角的 VAT 贴图横向尺寸较大，须配合 LOD 减面。",
+      "fallback_to": null,
+      "upgrade_to": null,
+      "porting_hazards": [
+        "顶点纹理采样（VTF）读取 RGBA16F VAT 时应优先使用 texelFetch + 手动 mix(frame0, frame1, frac)，避免移动端缺少 OES_texture_float_linear 扩展引发纹理采样全零。",
+        "使用 VAT 变形顶点后必须同步读取烘焙的 VAT 法线贴图（视图 1 可直接左右分屏验证），否则刚体翻转或挥臂时光照高光会僵死在初始姿态。"
+      ],
+      "demo_mode": "webgl2",
+      "paths": {
+        "meta": "categories/vfx-decals/vat-instanced-animation/meta.yaml",
+        "spec": "categories/vfx-decals/vat-instanced-animation/spec.md",
+        "core_files": [
+          "categories/vfx-decals/vat-instanced-animation/core/vat-atlas-preview.frag.glsl",
+          "categories/vfx-decals/vat-instanced-animation/core/vat-atlas-preview.vert.glsl",
+          "categories/vfx-decals/vat-instanced-animation/core/vat-baker.ts",
+          "categories/vfx-decals/vat-instanced-animation/core/vat-crowd.frag.glsl",
+          "categories/vfx-decals/vat-instanced-animation/core/vat-crowd.vert.glsl"
         ]
       }
     },

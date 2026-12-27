@@ -252,11 +252,10 @@ export function createRisographPrintRuntime(): TechniqueRuntime {
       renderer.setScissorTest(false);
       renderer.setClearColor(0x000000, 0);
 
-      // Pass 1a: Planar cast shadow into mipmapped shadow buffer
+      // Pass 1a: Planar cast shadow into mipmapped shadow buffer (NO setViewport after setRenderTarget!)
       teapotMesh.material = shadowMat;
       cupMesh.material = shadowMat;
       renderer.setRenderTarget(shadowRT);
-      renderer.setViewport(0, 0, w, h);
       renderer.clear(true, false, false);
       renderer.render(scene, camera);
 
@@ -264,7 +263,6 @@ export function createRisographPrintRuntime(): TechniqueRuntime {
       teapotMesh.material = gbufMat;
       cupMesh.material = gbufMat;
       renderer.setRenderTarget(gbufRT);
-      renderer.setViewport(0, 0, w, h);
       renderer.clear(true, true, false);
       renderer.render(scene, camera);
 

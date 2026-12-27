@@ -124,6 +124,31 @@
         }
       ]
     },
+    "vfx-decals/black-hole-lensing": {
+      "summary": "Integrates exact Schwarzschild null geodesics in real time using conserved angular momentum h² = |r × d|², pairing adaptive step sizing and analytic equatorial plane crossings with Keplerian sheared filaments, relativistic Doppler beaming, Einstein-arc starfield lensing, quarter-res HDR bloom, and LMB polar jets.",
+      "mobileTier": "Zero external textures or meshes; cost scales purely with raymarch pixel count and step budget. On mobile, use 0.75x resolution (low quality, 72 adaptive steps) or restrict raymarching to a screen-space bounding sphere proxy to cut fill-rate by ~65%.",
+      "tbdrNotes": "Writes one RGBA16F HDR target plus two quarter-res RGBA16F bloom targets (~17.8 MiB at 1080p, ~10 MiB at 0.75x). Strongly ALU-bound rather than bandwidth-bound.",
+      "textureTaps": "0 texture lookups in the primary geodesic raymarch (pure procedural 2D polar fBM and 3D star hash); 22 taps across quarter-res bloom and 2 taps in final composite.",
+      "memoryNotes": "Zero static texture or mesh VRAM; ~17.8 MiB runtime HDR + quarter-res bloom targets at 1080p.",
+      "gains": "Reproduces exact Schwarzschild shadow radius (b_crit ≈ 2.598 R_s), upper/lower bent accretion arches, multi-order photon rings, asymmetric Doppler beaming, and sheared starfield Einstein arcs with zero external assets; analytic plane crossing avoids thin-disk slicing at low step counts.",
+      "sacrifices": "Rays grazing the photon sphere (b ≈ 2.6 R_s) still approach the step cap (inspectable in the Adaptive Step Heatmap); models static Schwarzschild spacetime rather than asymmetric Kerr frame-dragging.",
+      "bestFor": "Sci-fi black hole landmarks, gravitational ultimates, spatial rifts, and non-Euclidean raymarching / relativistic optics education.",
+      "avoidWhen": "Full-screen 4K on low-end mobile GPUs or many overlapping black holes in one frame (use a tight proxy sphere mesh or screen-space distortion fallback).",
+      "externalRepos": [
+        {
+          "engine": "Three.js / WebGL",
+          "title": "HCD Visual Worlds — LIMEN Gravitational Eye (#13)",
+          "url": "https://hcd-visual-worlds.pages.dev/experiments/limen/",
+          "notes": "Visual and interaction inspiration: grazing Schwarzschild silhouette, Doppler-asymmetric accretion disk, Einstein-arc starfield, and click-triggered polar flare."
+        },
+        {
+          "engine": "Paper / Reference",
+          "title": "James et al. (2015) — Gravitational Lensing by Spinning Black Holes in Astrophysics, and in the Movie Interstellar",
+          "url": "https://iopscience.iop.org/article/10.1088/0264-9381/32/6/065001",
+          "notes": "Foundational reference for real-time relativistic raytracing and Doppler beaming of Gargantua."
+        }
+      ]
+    },
     "vfx-decals/silhouette-contour-ripples": {
       "summary": "Skips multi-pass Jump Flooding by downsampling a 3D silhouette into a hardware mipmap pyramid and applying a 4-octave 9-tap binomial kernel to reconstruct a smooth approximate 2D SDF for outward-rippling fwidth-AA iso-contours, multi-object contour merging, and normal-guided interior stripes.",
       "mobileTier": "Well suited for stylized mobile combat highlights, charging auras, sonar scans, and UI/3D overlays: the half-res mip base uses 25% bandwidth, and coarse LOD 4-7 textures fit entirely in L1 cache.",
@@ -350,6 +375,81 @@
           "engine": "Cross-Engine / Paper",
           "url": "https://gpuopen.com/",
           "notes": "Classic open-source GPU particle architecture covering atomic free-list pools, frustum culling, tiled lighting, and GPU sorting."
+        }
+      ]
+    },
+    "vfx-decals/realtime-uv-mesh-painting": {
+      "summary": "Industrial GPU UV-space mesh painting for animated characters, splat ink, and persistent battle scorch: renders the 3D mesh into a 512-squared UV atlas via a UV-unwrap vertex shader, stamps 3D object-space capsule strokes with a normal backface guard, and runs an 8-neighbor UV gutter dilation pass to eliminate hardware mipmap seam bleed. Event-driven updates incur zero offscreen cost when idle.",
+      "mobileTier": "Event-driven painting and seam dilation execute only on active LMB brush frames (0 ms write cost while idle/rotating). Three 512-squared RGBA8 targets occupy just ~3.67 MB total on mobile.",
+      "tbdrNotes": "The UV island mask is baked once at startup; hardware mipmapping on the paint atlas requires UV gutter dilation padding, otherwise distant trilinear mip fetches bleed empty black gutter texels into mesh seams.",
+      "textureTaps": "1 mipmapped paint fetch in the main 3D scene; 1-4 ring 8-neighbor gutter lookup during dilation on active paint frames only.",
+      "memoryNotes": "Three 512-squared RGBA8 targets (with mip chains) total ~3.67 MB VRAM with zero external binary mesh assets.",
+      "gains": "Unlike screen-space decals, UV-space strokes stick permanently to rotating or skinned meshes; 3D object-space capsule distance wraps seamlessly across UV seams without distortion; normal backface guard prevents thin-ear bleed; gutter dilation eliminates mipmap dark seams.",
+      "sacrifices": "Requires non-overlapping [0,1]^2 UV charts (like lightmap UVs) and per-character dedicated paint render target memory.",
+      "bestFor": "Real-time character painting, ink turf wars (Splatoon), persistent battle scars/mud, vehicle livery painting, and interactive 3D runes",
+      "avoidWhen": "Large sets of static props sharing overlapping tiled UVs (use vfx-decals/screen-space-decals instead)",
+      "externalRepos": [
+        {
+          "title": "HCD · Visual Worlds #08 Sakura Bell — Rune Drawing & Spirit Fox",
+          "engine": "WebGL2 · Three.js",
+          "url": "https://hcd-visual-worlds.pages.dev/experiments/sakura-bell/",
+          "notes": "Aesthetic and glowing talisman/kitsune shrine inspiration (night sakura lanterns, golden ritual circle, ceramic coat presets)."
+        },
+        {
+          "title": "Real-Time UV Mesh Painting & Seam Dilation (GPU Gems / Splatoon Technique)",
+          "engine": "Cross-Engine · GLSL / HLSL",
+          "url": "https://developer.nvidia.com/gpugems/gpugems/part-iv-image-processing/chapter-24-high-quality-filtering",
+          "notes": "Production reference for 3D object-space UV unwrap stamping and gutter dilation padding against mipmap seam bleed."
+        }
+      ]
+    },
+    "vfx-decals/jfa-exact-2d-sdf": {
+      "summary": "Reconstructs a pixel-exact 2D Euclidean Signed Distance Field and outward shoreline gradient in O(log2 N) GPU Jump Flooding passes (256-squared RGBA16F dual interior/exterior seeds, step 128 down to 1 plus JFA+1 refinement) to drive dynamically merging shoreline water ripples around moving 3D obstacles, paired with a live split comparison against Mip-blurred approximate SDF.",
+      "mobileTier": "A 256-squared RGBA16F grid touches just 65K texels per pass, keeping 9 JFA+1 passes under ~1 ms on modern mobile GPUs. If mobile render-pass switches must be minimized for short soft halos, fall back to vfx-decals/silhouette-contour-ripples.",
+      "tbdrNotes": "Requires 9 offscreen ping-pong render-pass switches on TBDR GPUs; keep grid size compact (256-squared to 512-squared) and always use NearestFilter without mipmaps on coordinate targets.",
+      "textureTaps": "9 taps (3x3) per JFA pass across 9 passes at 256-squared; only 1 JFA lookup per pixel in the main water pass.",
+      "memoryNotes": "256-squared mask + dual RGBA16F ping-pong targets total ~1.33 MB VRAM with zero external texture assets.",
+      "gains": "Exact Euclidean signed distances, true perpendicular outward shoreline normals, and distortion-free large-radius concentric waves for arbitrary moving 3D obstacles in O(log2 N) passes.",
+      "sacrifices": "Requires log2(N)+1 render-pass switches per update (heavier TBDR pass overhead than single-pass Mip approx) and operates within a fixed top-down orthographic simulation extent.",
+      "bestFor": "Dynamic shoreline water ripples, stylized obstacle foam merging, exact 2D collision/avoidance fields, real-time Voronoi diagrams, and large-radius uniform contours",
+      "avoidWhen": "Ultra-low-end mobile scenes that only need short soft glow halos with minimal render passes (use vfx-decals/silhouette-contour-ripples)",
+      "externalRepos": [
+        {
+          "title": "HCD · Visual Worlds #34 Real-Time SDF JFA Water Ripples (Benyful / BV1xwgp6iE4k)",
+          "engine": "Unity · URP · HLSL",
+          "url": "https://www.bilibili.com/video/BV1xwgp6iE4k/",
+          "notes": "Visual reference for shoreline wave bands, merging sphere/capsule/cube contours, and cobalt/teal/magenta palettes."
+        },
+        {
+          "title": "Rong & Tan (2006) — Jump Flooding in GPU with Applications to Voronoi Diagram and Distance Transform",
+          "engine": "I3D 2006 Paper",
+          "url": "https://www.comp.nus.edu.sg/~tants/jfa.html",
+          "notes": "Foundational JFA and JFA+1 algorithm and O(log2 N) convergence analysis."
+        }
+      ]
+    },
+    "vfx-decals/vat-instanced-animation": {
+      "summary": "Bakes 3 full 32-frame animation clips (articulated sprint march, cheer jump wave, and ballistic RBD fracture/reassembly = 96 rows) into compact dual 216x96 RGBA16F Vertex Animation Textures (324 KB total) to drive 4,096 to 10,000 independently desynchronized animated characters in ONE single GPU Instanced DrawCall with zero CPU skinning overhead and interactive LMB shockwave clip cross-fading.",
+      "mobileTier": "Core batching workhorse for mobile SLG armies, musou crowds, and swarms: zero offscreen render targets, zero CPU bone skinning, and a single instanced DrawCall. Low tier caps instances to 1,024 to protect vertex/fragment budgets.",
+      "tbdrNotes": "Zero offscreen passes and zero RT bandwidth. Using RGBA16F with NearestFilter + vertex texelFetch and manual mix(f0, f1, frac) avoids missing mobile OES_texture_float_linear extensions while keeping both 216x96 VAT textures resident in GPU L2 cache (324 KB).",
+      "textureTaps": "0 fragment taps; 4 vertex texelFetch reads (2 position frames + 2 normal frames for sub-frame interpolation).",
+      "memoryNotes": "Dual 216x96 RGBA16F VAT textures total 324 KB; 10,000 instance attributes occupy ~320 KB with zero external mesh binaries.",
+      "gains": "Collapses thousands to 10,000 animated characters from O(N) CPU skinning and draw calls down to O(1) single-DrawCall GPU instancing; one unified VAT pipeline drives both skeletal articulation and non-skeletal rigid-body destruction with per-instance phase desync and live shockwave clip blending.",
+      "sacrifices": "Requires fixed vertex topology baked offline or at startup, cannot run arbitrary complex IK/ragdoll state machines, and needs LOD decimation on high-poly assets to keep VAT width compact.",
+      "bestFor": "SLG 10K-unit armies, musou crowds, bird/insect/fish swarms, batched rigid-body destruction, and extreme DrawCall optimization",
+      "avoidWhen": "Hero characters needing real-time foot IK, ragdoll physics, or complex multi-layer bone sockets (use standard SkinnedMesh)",
+      "externalRepos": [
+        {
+          "title": "HCD · Visual Worlds #123 GPU+VAT Animation Batching Optimization (Benyful / BV1i9fPY8EFn)",
+          "engine": "Unity · URP · HLSL",
+          "url": "https://www.bilibili.com/video/BV1i9fPY8EFn/",
+          "notes": "Visual inspiration for the massive high-angle magenta GPU+VAT instanced legion stress test."
+        },
+        {
+          "title": "SideFX Houdini Labs — Vertex Animation Textures (VAT 3.0)",
+          "engine": "Houdini · Unity / UE5",
+          "url": "https://www.sidefx.com/tutorials/vertex-animation-textures-for-unreal/",
+          "notes": "Industry-standard VAT 3.0 specification for baking soft-body, skeletal, and rigid-body animations into textures."
         }
       ]
     }

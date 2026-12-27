@@ -13,8 +13,13 @@ const SCENE_PRESETS: Record<string, SceneCameraPreset> = {
   'water-cove': 'water-cove',
   'gi-gallery': 'gi-gallery',
   'rain-court': 'rain-court',
+  'rain-glass': 'rain-glass',
   'sky-vista': 'sky-vista',
+  'nimbus-cloud': 'nimbus-cloud',
   'vfx-arena': 'vfx-arena',
+  'sakura-paint': 'sakura-paint',
+  'jfa-water': 'jfa-water',
+  'vat-legion': 'vat-legion',
 };
 
 export const usesAoi = (id: string) => ['npr/face-shadow-lab','rain/character-rain','npr/toon-sss'].includes(id);
@@ -41,6 +46,12 @@ export function scenePresetFor(scene: string, ...techniques: string[]): SceneCam
   if (techniques.includes('vfx-decals/force-field-fire') && techniques.every(id => !id || id === 'vfx-decals/force-field-fire')) return 'force-field-fire';
   if (techniques.includes('vfx-decals/silhouette-contour-ripples') && techniques.every(id => !id || id === 'vfx-decals/silhouette-contour-ripples')) return 'contour-ripples';
   if (techniques.includes('vfx-decals/voxelized-particles') && techniques.every(id => !id || id === 'vfx-decals/voxelized-particles')) return 'voxel-particles';
+  if (techniques.includes('sky-clouds/sdf-localized-cloud') && techniques.every(id => !id || id === 'sky-clouds/sdf-localized-cloud')) return 'nimbus-cloud';
+  if (techniques.includes('rain/rain-on-glass') && techniques.every(id => !id || id === 'rain/rain-on-glass')) return 'rain-glass';
+  if (techniques.includes('vfx-decals/vat-instanced-animation') && techniques.every(id => !id || id === 'vfx-decals/vat-instanced-animation')) return 'vat-legion';
+  if (techniques.includes('vfx-decals/jfa-exact-2d-sdf') && techniques.every(id => !id || id === 'vfx-decals/jfa-exact-2d-sdf')) return 'jfa-water';
+  if (techniques.includes('vfx-decals/realtime-uv-mesh-painting') && techniques.every(id => !id || id === 'vfx-decals/realtime-uv-mesh-painting')) return 'sakura-paint';
+  if (techniques.includes('vfx-decals/black-hole-lensing') && techniques.every(id => !id || id === 'vfx-decals/black-hole-lensing')) return 'black-hole';
   if (techniques.includes('vfx-decals/pixel-campfire') && techniques.every(id => !id || id === 'vfx-decals/pixel-campfire')) return 'pixel-campfire';
   if (techniques.includes('vfx-decals/domain-blend') && techniques.every(id=>!id || id==='vfx-decals/domain-blend')) return 'rain-court';
   if (techniques.includes('fog/tiled-spheres') && techniques.every(id => !id || id === 'fog/tiled-spheres')) return 'fog-garden';
